@@ -2,7 +2,6 @@ package com.app.refirm.inspector.service;
 
 import com.app.refirm.inspector.dto.InspectorDTOs.DrawerPage;
 import com.app.refirm.inspector.repository.PrecedentIndexRepository;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
@@ -21,11 +20,9 @@ import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 
-import java.io.InputStream;
 import java.net.URI;
 import java.util.List;
 import java.util.Optional;
-import java.util.zip.GZIPInputStream;
 
 /**
  * Cloudflare R2 implementation of PrecedentContentStore.
@@ -98,11 +95,9 @@ public class R2PrecedentContentStore implements PrecedentContentStore {
                         .build();
 
                 try (ResponseInputStream<GetObjectResponse> rawIn = s3Client.getObject(getReq)) {
-                    InputStream in = rawIn;
-                    if (r2ObjectKey.endsWith(".gz")) {
-                        in = new GZIPInputStream(rawIn);
-                    }
-                    List<DrawerPage> pages = objectMapper.readValue(in, new TypeReference<List<DrawerPage>>() {});
+                    byte[] rawBytes = rawIn.readAllBytes();
+                    List<DrawerPage> pages = PrecedentIndexRepository.parseDrawerPagesPayload(
+                            objectMapper, rawBytes, r2ObjectKey.endsWith(".gz"));
                     if (pages != null && !pages.isEmpty()) {
                         return Optional.of(pages);
                     }

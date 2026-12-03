@@ -146,4 +146,23 @@ class R2PrecedentContentStoreTest {
         assertEquals("Direct postgres content", result.get().get(0).pageMarkdown());
         verify(precedentIndexRepository, times(1)).findDrawerPagesByAuthorityId("auth-123");
     }
+
+    @Test
+    @DisplayName("R2PrecedentContentStore parses wrapped {drawerPages: [...]} gzipped payloads")
+    void shouldLoadWrappedDrawerPagesGzipFromR2() throws Exception {
+        String wrappedJson = "{\"authorityId\":\"SC_WRAP_001\",\"drawerPages\":[{\"pageNumber\":1,\"pageMarkdown\":\"Wrapped Page 1\",\"highlightedRatioPassages\":[]}]}";
+        byte[] gzippedBytes = gzipCompress(wrappedJson);
+
+        ResponseInputStream<GetObjectResponse> responseStream = new ResponseInputStream<>(
+                GetObjectResponse.builder().build(),
+                AbortableInputStream.create(new ByteArrayInputStream(gzippedBytes))
+        );
+        when(s3Client.getObject(any(GetObjectRequest.class))).thenReturn(responseStream);
+
+        Optional<List<DrawerPage>> result = r2ContentStore.loadPages("SC_WRAP_001", "precedents/SC/SC_WRAP_001.json.gz");
+
+        assertTrue(result.isPresent());
+        assertEquals(1, result.get().size());
+        assertEquals("Wrapped Page 1", result.get().get(0).pageMarkdown());
+    }
 }

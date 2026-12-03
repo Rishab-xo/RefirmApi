@@ -182,15 +182,9 @@ public class PrecedentIndexRepository {
                 END,
                 legal_propositions = CASE
                     WHEN legal_precedent_index.enrichment_status = 'IRAC_ENRICHED' AND cardinality(legal_precedent_index.legal_propositions) > 0 THEN legal_precedent_index.legal_propositions
-                    ELSE EXCLUDED.legal_propositions
+                    ELSE ARRAY(SELECT DISTINCT UNNEST(COALESCE(legal_precedent_index.legal_propositions, '{}') || COALESCE(EXCLUDED.legal_propositions, '{}')))
                 END,
-                trigger_keywords = COALESCE(EXCLUDED.trigger_keywords, legal_precedent_index.trigger_keywords),
-                irac_json = CASE
-                    WHEN legal_precedent_index.enrichment_status = 'IRAC_ENRICHED' THEN legal_precedent_index.irac_json
-                    ELSE COALESCE(EXCLUDED.irac_json, legal_precedent_index.irac_json)
-                END,
-                legal_propositions = ARRAY(SELECT DISTINCT UNNEST(legal_precedent_index.legal_propositions || EXCLUDED.legal_propositions)),
-                trigger_keywords = ARRAY(SELECT DISTINCT UNNEST(legal_precedent_index.trigger_keywords || EXCLUDED.trigger_keywords)),
+                trigger_keywords = ARRAY(SELECT DISTINCT UNNEST(COALESCE(legal_precedent_index.trigger_keywords, '{}') || COALESCE(EXCLUDED.trigger_keywords, '{}'))),
                 irac_json = CASE
                     WHEN legal_precedent_index.enrichment_status = 'IRAC_ENRICHED' THEN legal_precedent_index.irac_json
                     ELSE COALESCE(EXCLUDED.irac_json, legal_precedent_index.irac_json)
@@ -351,23 +345,25 @@ public class PrecedentIndexRepository {
                 return objectMapper.readValue(results.get(0), new TypeReference<List<DrawerPage>>() {});
             }
 
-            // Fallback to Cloudflare R2 object storage if Table 2 is offloaded
+            // Fallback to Cloudflare R2 public URL if Table 2 is offloaded
             String r2Sql = "SELECT r2_url FROM legal_precedent_index WHERE authority_id = :authorityId";
             List<String> r2Urls = namedJdbcTemplate.query(r2Sql, params, (rs, rowNum) -> rs.getString("r2_url"));
             if (!r2Urls.isEmpty() && r2Urls.get(0) != null && !r2Urls.get(0).isBlank()) {
                 String r2Url = r2Urls.get(0);
                 try {
-                    java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
+                    java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                            .connectTimeout(java.time.Duration.ofSeconds(3))
+                            .build();
                     java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder()
                             .uri(java.net.URI.create(r2Url))
+                            .timeout(java.time.Duration.ofSeconds(5))
                             .GET()
                             .build();
-                    java.net.http.HttpResponse<String> resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofString());
-                    if (resp.statusCode() == 200) {
-                        com.fasterxml.jackson.databind.JsonNode rootNode = objectMapper.readTree(resp.body());
-                        com.fasterxml.jackson.databind.JsonNode pagesNode = rootNode.get("drawerPages");
-                        if (pagesNode != null && pagesNode.isArray()) {
-                            return objectMapper.readValue(pagesNode.toString(), new TypeReference<List<DrawerPage>>() {});
+                    java.net.http.HttpResponse<byte[]> resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+                    if (resp.statusCode() == 200 && resp.body() != null && resp.body().length > 0) {
+                        List<DrawerPage> parsed = parseDrawerPagesPayload(objectMapper, resp.body(), r2Url.endsWith(".gz"));
+                        if (!parsed.isEmpty()) {
+                            return parsed;
                         }
                     }
                 } catch (Exception ex) {
@@ -379,6 +375,27 @@ public class PrecedentIndexRepository {
             log.warn("Notice querying drawer pages for {}: {}", authorityId, e.getMessage());
             return List.of();
         }
+    }
+
+    /**
+     * Parses drawer pages from raw or gzip-compressed JSON bytes, supporting both
+     * top-level JSON arrays and {"drawerPages": [...]} wrapper objects.
+     */
+    public static List<DrawerPage> parseDrawerPagesPayload(ObjectMapper mapper, byte[] rawBytes, boolean hintGzip) throws java.io.IOException {
+        if (mapper == null || rawBytes == null || rawBytes.length == 0) {
+            return List.of();
+        }
+        boolean isGzipMagic = rawBytes.length >= 2 && (rawBytes[0] == (byte) 0x1f) && (rawBytes[1] == (byte) 0x8b);
+        try (java.io.InputStream bais = new java.io.ByteArrayInputStream(rawBytes);
+             java.io.InputStream in = (hintGzip || isGzipMagic) ? new java.util.zip.GZIPInputStream(bais) : bais) {
+            com.fasterxml.jackson.databind.JsonNode rootNode = mapper.readTree(in);
+            com.fasterxml.jackson.databind.JsonNode arrayNode = rootNode.isArray() ? rootNode : rootNode.get("drawerPages");
+            if (arrayNode != null && arrayNode.isArray()) {
+                List<DrawerPage> pages = mapper.convertValue(arrayNode, new TypeReference<List<DrawerPage>>() {});
+                return pages != null ? pages : List.of();
+            }
+        }
+        return List.of();
     }
 
     /**
