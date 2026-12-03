@@ -10,6 +10,7 @@ import com.app.refirm.inspector.service.AuthorityDrawerService;
 import com.app.refirm.inspector.service.JudgmentLibraryService;
 import com.app.refirm.inspector.service.RelatedJudgmentsService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,6 +26,14 @@ public class JudgmentLibraryController {
     private final JudgmentLibraryService judgmentLibraryService;
     private final AuthorityDrawerService authorityDrawerService;
     private final RelatedJudgmentsService relatedJudgmentsService;
+
+    /**
+     * The public search endpoint must not expose internal ranking scores. The {@code debug}
+     * request parameter is honoured only when this server-side flag is explicitly enabled
+     * (e.g. REFIRM_SEARCH_DEBUG_ENABLED=true on a local machine). Off by default.
+     */
+    @Value("${refirm.search.debug-enabled:false}")
+    private boolean searchDebugEnabled;
 
     @Autowired
     public JudgmentLibraryController(
@@ -82,7 +91,8 @@ public class JudgmentLibraryController {
             @RequestParam(defaultValue = "20") int limit,
             @RequestParam(defaultValue = "false") boolean debug
     ) {
-        return ResponseEntity.ok(judgmentLibraryService.searchJudgments(q, domain, court, topic, issue, limit, debug));
+        boolean includeDebug = debug && searchDebugEnabled;
+        return ResponseEntity.ok(judgmentLibraryService.searchJudgments(q, domain, court, topic, issue, limit, includeDebug));
     }
 
     /**

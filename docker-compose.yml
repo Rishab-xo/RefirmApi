@@ -9,8 +9,10 @@ services:
       - "9000:9000"
       - "9001:9001"
     environment:
-      MINIO_ROOT_USER: cloudshare_admin
-      MINIO_ROOT_PASSWORD: cloudshare_password
+      # Credentials come from the git-ignored .env file (the same values the backend
+      # reads as MINIO_ACCESS_KEY / MINIO_SECRET_KEY). Compose refuses to start if unset.
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in .env}
     command: server /data --console-address ":9001"
     volumes:
       - minio_data:/data

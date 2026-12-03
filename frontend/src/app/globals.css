@@ -1,0 +1,261 @@
+/*
+ * Global design tokens and base styles (ported from the original app's index.css).
+ * The Inter font is self-hosted through next/font — no third-party font requests.
+ */
+
+:root {
+  --font-main:
+    var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
+
+  /* Brand colours */
+  --color-primary: #111827;
+  --color-primary-hover: #1f2937;
+  --color-secondary: #f59e0b;
+  --color-accent: #6366f1;
+  --color-purple: #7e22ce;
+  --color-purple-light: #f3e8ff;
+  --color-purple-border: #e9d5ff;
+  --color-danger: #b91c1c;
+  --color-danger-light: #fef2f2;
+
+  /* Backgrounds */
+  --bg-primary: #f9fafb;
+  --bg-card: #ffffff;
+  --bg-secondary: #f3f4f6;
+  --bg-subtle: #f8fafc;
+
+  /* Text */
+  --text-main: #111827;
+  --text-muted: #6b7280;
+  --text-light: #9ca3af;
+
+  /* Borders & shadows */
+  --border-light: #e5e7eb;
+  --border-subtle: #f1f5f9;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.08);
+  --shadow-xl: 0 20px 40px rgba(0, 0, 0, 0.1);
+
+  /* Layout */
+  --container-width: 1240px;
+  --header-height: 64px;
+  --focus-ring: 0 0 0 3px rgba(99, 102, 241, 0.35);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-main);
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+  font-family: inherit;
+  color: inherit;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* Visible keyboard focus everywhere (mouse clicks keep the clean look). */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: 6px;
+}
+
+.container {
+  max-width: var(--container-width);
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -48px;
+  z-index: 2000;
+  background: var(--color-primary);
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+/* Common pill & tag utilities */
+.chip-purple {
+  background-color: var(--color-purple-light);
+  color: var(--color-purple);
+  border: 1px solid var(--color-purple-border);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+
+.highlight-yellow {
+  background-color: #fef08a;
+  color: #854d0e;
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+
+.badge-subheading {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b7280;
+  margin-bottom: 12px;
+  display: block;
+}
+
+/* Discreet scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+/* Animations */
+.fade-in {
+  animation: fadeIn 0.4s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Spinning loader icon (the original app referenced this class but never defined it). */
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ─── Native <dialog> modals (see components/ui/Dialog.tsx) ─── */
+.app-dialog {
+  border: none;
+  padding: 0;
+  margin: auto;
+  background: transparent;
+  overflow: visible;
+  width: min(480px, calc(100vw - 32px));
+}
+
+.app-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.5);
+}
+
+/* Right-hand slide-over panel. */
+.app-drawer-dialog {
+  border: none;
+  padding: 0;
+  margin: 0 0 0 auto;
+  background: transparent;
+  width: min(580px, 90vw);
+  height: 100dvh;
+  max-height: 100dvh;
+}
+
+.app-drawer-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+/* Accessible dropdown menus (see components/ui/DropdownMenu.tsx). */
+.dropdown-menu-list {
+  list-style: none;
+}
+
+.dropdown-menu-list [role='menuitem'] {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+}
+
+.coming-soon-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: #f4f4f5;
+  color: #71717a;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
