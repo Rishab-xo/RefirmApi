@@ -405,10 +405,56 @@
   }
 }
 
-/* Mobile-only height-aware focal visual sizing so the hand + chip sit cleanly beneath CTAs */
+/* Responsive Hero stage scaling across mobile, laptops, tablets, and large desktops */
 @media (max-width: 767px) {
   .hero-focal-hand {
     width: min(96vw, calc((100svh - 295px) * 0.72));
     min-width: 205px;
+  }
+}
+
+@media (min-width: 768px) {
+  .hero-stage {
+    --hero-hand-w: clamp(230px, min(33vw, 48svh), 435px);
+    --hero-card-scale: clamp(0.52, min(calc(100vw / 1400), calc(100svh / 880)), 1);
+  }
+
+  .hero-focal-hand {
+    width: var(--hero-hand-w);
+  }
+
+  .hero-card-slot {
+    transform: scale(var(--hero-card-scale));
+  }
+
+  .hero-h1-wrap {
+    padding-top: clamp(14px, 3.6svh, 45px);
+  }
+
+  .hero-h1 {
+    font-size: clamp(26px, min(2.9vw, 4.8svh), 42px);
+  }
+
+  .hero-sub-desktop {
+    bottom: clamp(68px, 9.8svh, 96px);
+    left: clamp(20px, 4.4vw, 64px);
+    max-width: clamp(235px, 26vw, 365px);
+    font-size: clamp(12.5px, min(1.15vw, 1.85svh), 15.5px);
+  }
+
+  .hero-cta-left {
+    bottom: clamp(16px, 3.6svh, 36px);
+    right: calc(50% + var(--hero-hand-w) * 0.26 + clamp(14px, 2vw, 28px));
+  }
+
+  .hero-cta-right {
+    bottom: clamp(16px, 3.6svh, 36px);
+    left: calc(50% + var(--hero-hand-w) * 0.594 + clamp(12px, 1.8vw, 24px));
+  }
+
+  .hero-cta-pill {
+    height: clamp(36px, 4.8svh, 44px);
+    padding-inline: clamp(15px, 1.5vw, 22px);
+    font-size: clamp(12.5px, min(1vw, 1.6svh), 14px);
   }
 }
