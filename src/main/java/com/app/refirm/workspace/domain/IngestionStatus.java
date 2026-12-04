@@ -7,5 +7,18 @@ public enum IngestionStatus {
     PENDING,
     PROCESSING,
     READY,
-    FAILED_LOW_QUALITY
+    READY_WITH_WARNINGS,
+    FAILED_LOW_QUALITY,
+    FAILED_EMPTY_FILE,
+    FAILED_PASSWORD_PROTECTED,
+    FAILED_CORRUPTED,
+    FAILED_UNSUPPORTED_FORMAT;
+
+    /**
+     * Returns true when the document passed ingestion quality gates and is usable
+     * for retrieval, assistant Q&A, cache cloning, and precedent lookup.
+     */
+    public boolean isUsable() {
+        return this == READY || this == READY_WITH_WARNINGS;
+    }
 }

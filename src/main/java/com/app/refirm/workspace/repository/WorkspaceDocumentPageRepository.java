@@ -27,6 +27,16 @@ public interface WorkspaceDocumentPageRepository extends JpaRepository<Workspace
 
     List<WorkspaceDocumentPage> findByDocumentIdOrderByPageNumberAsc(UUID documentId);
 
+    List<WorkspaceDocumentPage> findTop10ByWorkspaceIdAndDocumentIdInAndPageMarkdownContainingIgnoreCaseOrderByPageNumberAsc(
+            UUID workspaceId,
+            Collection<UUID> documentIds,
+            String keyword
+    );
+
+    @Modifying
+    @Query("DELETE FROM WorkspaceDocumentPage p WHERE p.documentId = :documentId AND p.workspaceId = :workspaceId")
+    void deleteByDocumentIdAndWorkspaceId(@Param("documentId") UUID documentId, @Param("workspaceId") UUID workspaceId);
+
     @Modifying
     @Query("DELETE FROM WorkspaceDocumentPage p WHERE p.workspaceId = :workspaceId")
     void deleteByWorkspaceId(@Param("workspaceId") UUID workspaceId);

@@ -14,6 +14,7 @@ import com.app.refirm.workspace.entity.LegalWorkspace;
 import com.app.refirm.workspace.entity.WorkspaceDocument;
 import com.app.refirm.workspace.repository.LegalWorkspaceRepository;
 import com.app.refirm.workspace.repository.WorkspaceDocumentRepository;
+import com.app.refirm.workspace.service.DocumentIntegrityPromptFormatter;
 import com.app.refirm.core.service.LegalRetrievalService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -50,6 +51,7 @@ public class ArgumentPrepService {
     private final ChatClient chatClient;
     private final ObjectMapper objectMapper;
     private final LegalRetrievalService legalRetrievalService;
+    private final DocumentIntegrityPromptFormatter integrityFormatter;
 
     @Autowired
     public ArgumentPrepService(
@@ -61,7 +63,8 @@ public class ArgumentPrepService {
             ArgumentMarkdownRenderer markdownRenderer,
             @Qualifier("reasoningChatClient") ChatClient chatClient,
             ObjectMapper objectMapper,
-            @Autowired(required = false) LegalRetrievalService legalRetrievalService
+            @Autowired(required = false) LegalRetrievalService legalRetrievalService,
+            @Autowired(required = false) DocumentIntegrityPromptFormatter integrityFormatter
     ) {
         this.workspaceRepository = workspaceRepository;
         this.documentRepository = documentRepository;
@@ -72,6 +75,22 @@ public class ArgumentPrepService {
         this.chatClient = chatClient;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
         this.legalRetrievalService = legalRetrievalService;
+        this.integrityFormatter = integrityFormatter != null ? integrityFormatter : new DocumentIntegrityPromptFormatter();
+    }
+
+    public ArgumentPrepService(
+            LegalWorkspaceRepository workspaceRepository,
+            WorkspaceDocumentRepository documentRepository,
+            WorkspaceArgumentSheetRepository argumentSheetRepository,
+            PrecedentAuthorityProvider precedentProvider,
+            AuthorityFirewallSanitizer firewallSanitizer,
+            ArgumentMarkdownRenderer markdownRenderer,
+            ChatClient chatClient,
+            ObjectMapper objectMapper,
+            LegalRetrievalService legalRetrievalService
+    ) {
+        this(workspaceRepository, documentRepository, argumentSheetRepository,
+                precedentProvider, firewallSanitizer, markdownRenderer, chatClient, objectMapper, legalRetrievalService, null);
     }
 
     public ArgumentPrepService(
@@ -85,7 +104,7 @@ public class ArgumentPrepService {
             ObjectMapper objectMapper
     ) {
         this(workspaceRepository, documentRepository, argumentSheetRepository,
-                precedentProvider, firewallSanitizer, markdownRenderer, chatClient, objectMapper, null);
+                precedentProvider, firewallSanitizer, markdownRenderer, chatClient, objectMapper, null, null);
     }
 
     public ArgumentPrepService(
@@ -97,7 +116,7 @@ public class ArgumentPrepService {
             ArgumentMarkdownRenderer markdownRenderer
     ) {
         this(workspaceRepository, documentRepository, argumentSheetRepository,
-                precedentProvider, firewallSanitizer, markdownRenderer, null, new ObjectMapper(), null);
+                precedentProvider, firewallSanitizer, markdownRenderer, null, new ObjectMapper(), null, null);
     }
 
     /**
@@ -908,6 +927,13 @@ public class ArgumentPrepService {
             sb.append("NO RELEVANT CASE DOCUMENTS UPLOADED. Submit evidentiary annexures as PDF to anchor submissions.\n");
         }
 
+        if (integrityFormatter != null) {
+            String integrityHeader = integrityFormatter.formatIntegrityHeader(relevantDocs);
+            if (!integrityHeader.isBlank()) {
+                sb.append("\n").append(integrityHeader).append("\n");
+            }
+        }
+
         if (triggeredBarDirectives != null && !triggeredBarDirectives.isEmpty()) {
             sb.append("\n### TRIGGERED STATUTORY BAR / MAINTAINABILITY WARNINGS (MUST CONFRONT & DISTINGUISH):\n");
             for (String directive : triggeredBarDirectives) {
@@ -1294,6 +1320,13 @@ public class ArgumentPrepService {
                 sb.append("\n");
             }
             sb.append("\n");
+        }
+
+        if (integrityFormatter != null) {
+            String integrityHeader = integrityFormatter.formatIntegrityHeader(relevantDocs);
+            if (!integrityHeader.isBlank()) {
+                sb.append(integrityHeader).append("\n\n");
+            }
         }
 
         // ── BLOCK 2: DYNAMIC ──

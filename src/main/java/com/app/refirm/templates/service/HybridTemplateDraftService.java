@@ -8,6 +8,7 @@ import com.app.refirm.workspace.entity.LegalWorkspace;
 import com.app.refirm.workspace.entity.WorkspaceDocument;
 import com.app.refirm.workspace.repository.LegalWorkspaceRepository;
 import com.app.refirm.workspace.repository.WorkspaceDocumentRepository;
+import com.app.refirm.workspace.service.DocumentIntegrityPromptFormatter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -36,6 +37,7 @@ public class HybridTemplateDraftService {
     private final TemplateFactResolver factResolver;
     private final TemplateRenderer renderer;
     private final ChatClient chatClient;
+    private final DocumentIntegrityPromptFormatter integrityFormatter;
 
     @Autowired
     public HybridTemplateDraftService(
@@ -45,7 +47,8 @@ public class HybridTemplateDraftService {
             TemplateRegistryService registryService,
             TemplateFactResolver factResolver,
             TemplateRenderer renderer,
-            @Qualifier("conversationChatClient") ChatClient chatClient
+            @Qualifier("conversationChatClient") ChatClient chatClient,
+            @Autowired(required = false) DocumentIntegrityPromptFormatter integrityFormatter
     ) {
         this.workspaceRepository = workspaceRepository;
         this.draftRepository = draftRepository;
@@ -54,6 +57,20 @@ public class HybridTemplateDraftService {
         this.factResolver = factResolver;
         this.renderer = renderer;
         this.chatClient = chatClient;
+        this.integrityFormatter = integrityFormatter != null ? integrityFormatter : new DocumentIntegrityPromptFormatter();
+    }
+
+    public HybridTemplateDraftService(
+            LegalWorkspaceRepository workspaceRepository,
+            WorkspaceDraftRepository draftRepository,
+            WorkspaceDocumentRepository documentRepository,
+            TemplateRegistryService registryService,
+            TemplateFactResolver factResolver,
+            TemplateRenderer renderer,
+            ChatClient chatClient
+    ) {
+        this(workspaceRepository, draftRepository, documentRepository, registryService,
+                factResolver, renderer, chatClient, null);
     }
 
     public HybridTemplateDraftService(
@@ -64,7 +81,8 @@ public class HybridTemplateDraftService {
             TemplateFactResolver factResolver,
             TemplateRenderer renderer
     ) {
-        this(workspaceRepository, draftRepository, documentRepository, registryService, factResolver, renderer, null);
+        this(workspaceRepository, draftRepository, documentRepository, registryService,
+                factResolver, renderer, null, null);
     }
 
     /**
@@ -180,6 +198,7 @@ public class HybridTemplateDraftService {
                 .findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(workspaceId, clerkUserId);
 
         String annexuresList = buildAnnexureSummary(documents);
+        String integrityHeader = integrityFormatter != null ? integrityFormatter.formatIntegrityHeader(documents) : "";
 
         for (TemplateAiBlockSpec blockSpec : manifest.aiBlocks()) {
             // Strictly protect locked AI blocks against bulk overwrite
@@ -194,6 +213,7 @@ public class HybridTemplateDraftService {
                     workspace,
                     draft,
                     annexuresList,
+                    integrityHeader,
                     customLawyerInstruction
             );
             if (blockContent != null && !blockContent.isBlank()) {
@@ -250,6 +270,7 @@ public class HybridTemplateDraftService {
         List<WorkspaceDocument> documents = documentRepository
                 .findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(workspaceId, clerkUserId);
         String annexuresList = buildAnnexureSummary(documents);
+        String integrityHeader = integrityFormatter != null ? integrityFormatter.formatIntegrityHeader(documents) : "";
 
         String currentBlockText = draft.getGeneratedAiBlocks() != null ? draft.getGeneratedAiBlocks().get(blockKey) : null;
 
@@ -259,6 +280,7 @@ public class HybridTemplateDraftService {
                 workspace,
                 draft,
                 annexuresList,
+                integrityHeader,
                 currentBlockText,
                 lawyerInstruction
         );
@@ -354,6 +376,7 @@ public class HybridTemplateDraftService {
             LegalWorkspace workspace,
             WorkspaceDraft draft,
             String annexuresList,
+            String integrityHeader,
             String customLawyerInstruction
     ) {
         String systemPrompt = """
@@ -418,6 +441,10 @@ public class HybridTemplateDraftService {
 
         userPrompt.append("\n### VERIFIED DOCUMENT ANNEXURES:\n").append(annexuresList).append("\n");
 
+        if (integrityHeader != null && !integrityHeader.isBlank()) {
+            userPrompt.append("\n").append(integrityHeader).append("\n");
+        }
+
         if (customLawyerInstruction != null && !customLawyerInstruction.isBlank()) {
             userPrompt.append("\n### ADVOCATE SPECIFIC INSTRUCTION:\n").append(customLawyerInstruction.trim()).append("\n");
         }
@@ -444,6 +471,7 @@ public class HybridTemplateDraftService {
             LegalWorkspace workspace,
             WorkspaceDraft draft,
             String annexuresList,
+            String integrityHeader,
             String currentBlockText,
             String lawyerInstruction
     ) {
@@ -517,6 +545,10 @@ public class HybridTemplateDraftService {
         }
 
         userPrompt.append("\n### VERIFIED DOCUMENT ANNEXURES:\n").append(annexuresList).append("\n");
+
+        if (integrityHeader != null && !integrityHeader.isBlank()) {
+            userPrompt.append("\n").append(integrityHeader).append("\n");
+        }
 
         userPrompt.append("\nGenerate the refined narrative block for '").append(blockSpec.title()).append("' now:\n");
 
