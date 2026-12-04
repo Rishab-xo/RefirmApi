@@ -36,7 +36,7 @@ function BlockContent({
       {block.text.slice(0, block.hlStart)}
       <mark
         ref={markRef}
-        className="rounded-sm bg-warning-50 px-1 py-0.5 text-gray-900 ring-1 ring-warning-700/30"
+        className="rounded-sm bg-[#963417]/12 px-1 py-0.5 text-[#111110] ring-1 ring-[#963417]/30"
       >
         {block.text.slice(block.hlStart, block.hlEnd)}
       </mark>

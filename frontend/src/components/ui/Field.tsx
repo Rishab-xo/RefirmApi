@@ -73,12 +73,20 @@ export function SearchInput({
 }) {
   const showClear = Boolean(onClear && typeof value === 'string' && value.length > 0);
   return (
-    <div className="search-input-wrap">
-      <Search size={16} className="search-input-icon" aria-hidden="true" />
+    <div className="relative flex w-full items-center">
+      <Search
+        size={16}
+        className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[#3A3A3A]/60"
+        aria-hidden="true"
+      />
       <input
         type="search"
         value={value}
-        className={cn('input input-search', showClear && 'pr-10', className)}
+        className={cn(
+          'h-11 w-full rounded-full border border-[#E7E7E4] bg-white pr-4 pl-10 text-base text-[#111110] shadow-sm transition-[border-color,box-shadow] placeholder:text-[#3A3A3A]/50 focus:border-[#963417] focus:shadow-[var(--focus-ring)] focus:outline-none',
+          showClear && 'pr-10',
+          className,
+        )}
         {...props}
       />
       {showClear && onClear && (
@@ -86,7 +94,7 @@ export function SearchInput({
           type="button"
           onClick={onClear}
           aria-label={clearLabel}
-          className="absolute right-2.5 inline-flex h-7 w-7 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+          className="absolute top-1/2 right-2.5 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-[#3A3A3A]/70 transition-colors hover:bg-[#F3F2EF] hover:text-[#111110]"
         >
           <X size={14} aria-hidden="true" />
         </button>

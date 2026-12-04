@@ -433,28 +433,6 @@
     color: var(--danger-600);
   }
 
-  .search-input-wrap {
-    position: relative;
-    display: flex;
-    align-items: center;
-    width: 100%;
-  }
-
-  .search-input-wrap .search-input-icon {
-    position: absolute;
-    left: var(--space-4);
-    color: var(--gray-400);
-    pointer-events: none;
-  }
-
-  .search-input-wrap .input-search {
-    height: var(--space-12);
-    padding: 0 var(--space-4) 0 var(--space-10);
-    border-radius: var(--radius-full);
-    font-size: var(--text-md);
-    box-shadow: var(--shadow-sm);
-  }
-
   /* ─── Tabs / Segmented Control ─── */
   .tabs {
     display: inline-flex;

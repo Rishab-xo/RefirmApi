@@ -61,21 +61,21 @@
   --gray-800: #232323;
   --gray-900: #111110;
 
-  /* Brand accent — burnt-orange (#963417) */
-  --accent-50: #fdf3ef;
-  --accent-100: #f7dfd6;
+  /* Brand accent — burnt orange (#963417) */
+  --accent-50: rgba(150, 52, 23, 0.08);
+  --accent-100: rgba(150, 52, 23, 0.16);
   --accent-500: #b04423;
   --accent-600: #963417;
   --accent-700: #7a2810;
 
-  /* Semantic */
-  --success-50: #ecfdf5;
-  --success-700: #047857;
-  --warning-50: #fffbeb;
-  --warning-700: #b45309;
-  --danger-50: #fef2f2;
-  --danger-600: #dc2626;
-  --danger-700: #b91c1c;
+  /* Semantic — aligned cleanly to brand palette */
+  --success-50: rgba(17, 17, 16, 0.05);
+  --success-700: #111110;
+  --warning-50: rgba(150, 52, 23, 0.08);
+  --warning-700: #963417;
+  --danger-50: rgba(150, 52, 23, 0.08);
+  --danger-600: #963417;
+  --danger-700: #7a2810;
 
   /* Surfaces & text (map existing names onto the brand palette) */
   --bg-primary: var(--gray-50);
@@ -170,6 +170,7 @@
   h2,
   h3 {
     font-family: var(--font-display);
+    letter-spacing: -0.025em;
   }
 
   button {
@@ -220,6 +221,16 @@
 
 .skip-link:focus {
   top: var(--space-3);
+}
+
+/* Hide native scrollbars while preserving touch/wheel scrolling */
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 /* Discreet scrollbars */
@@ -339,4 +350,57 @@
   width: 100%;
   text-align: left;
   font: inherit;
+}
+
+/* Minimal specular shine sweep for primary hero CTAs */
+@keyframes hero-cta-sheen {
+  0%,
+  72% {
+    transform: translateX(-140%) skewX(-20deg);
+    opacity: 0;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(240%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.hero-cta-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.24) 50%,
+    transparent 100%
+  );
+  transform: translateX(-140%) skewX(-20deg);
+  animation: hero-cta-sheen 5.5s ease-in-out infinite;
+}
+
+.hero-cta-shine-light::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.72) 50%,
+    transparent 100%
+  );
+  animation-delay: 0.45s;
+}
+
+.hero-cta-shine:hover::after {
+  opacity: 0.95;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-cta-shine::after {
+    animation: none;
+    opacity: 0;
+  }
 }

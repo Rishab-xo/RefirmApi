@@ -50,7 +50,7 @@ export function JudgmentReader({ authorityId, initialAnchor }: JudgmentReaderPro
   const equivalentCitations = judgment?.equivalentCitations ?? [];
 
   return (
-    <div className="mx-auto max-w-[1320px] px-4 pt-10 pb-16 sm:px-6">
+    <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
       {caseTitle && <title>{`${caseTitle} · Refirm`}</title>}
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -97,11 +97,11 @@ export function JudgmentReader({ authorityId, initialAnchor }: JudgmentReaderPro
       </div>
 
       {loading ? (
-        <Card>
+        <Card className="border-[#963417]/25">
           <StateView kind="loading" title="Loading judgment…" />
         </Card>
       ) : error || !judgment ? (
-        <Card>
+        <Card className="border-[#963417]/25">
           <StateView
             kind="error"
             title="Unable to load this judgment"

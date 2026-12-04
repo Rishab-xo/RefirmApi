@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Briefcase, FileText, Plus, RotateCcw, Scale } from 'lucide-react';
+import { ArrowRight, Briefcase, Calendar, FileText, Plus, RotateCcw, Scale } from 'lucide-react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   useCallback,
@@ -11,18 +11,13 @@ import {
   type ChangeEvent,
   type ReactNode,
 } from 'react';
+import { useWorkspaceShell } from '@/components/layout/WorkspaceShellContext';
 import { Button } from '@/components/ui/Button';
 import { StateView } from '@/components/ui/StateView';
 import { useToast } from '@/components/ui/Toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { getErrorMessage, isAbortError, useApiClient } from '@/lib/api';
-import {
-  deleteWorkspace,
-  getWorkspace,
-  listWorkspaces,
-  submitWorkspacePrompt,
-  uploadDocument,
-} from '@/lib/workspaces/api';
+import { getWorkspace, submitWorkspacePrompt, uploadDocument } from '@/lib/workspaces/api';
 import {
   mergeHistory,
   messagesFromHistory,
@@ -37,7 +32,6 @@ import type {
 } from '@/lib/workspaces/types';
 import { PDF_ACCEPT, validatePdfUpload } from '@/lib/workspaces/upload';
 import {
-  formatDateShort,
   parseWorkspaceView,
   promptModeLabel,
   workspaceHref,
@@ -45,28 +39,23 @@ import {
   type WorkspaceView,
 } from '@/lib/workspaces/view';
 import { ChatStudio } from './ChatStudio';
-import { ConfirmDeleteDialog, type DeleteTarget } from './ConfirmDeleteDialog';
 import { MatterDashboard } from './MatterDashboard';
+import type { PromptState } from './PromptState';
+import { WorkspaceContextBar } from './WorkspaceContextBar';
+import { WorkspaceHome } from './WorkspaceHome';
+import { WorkspaceLoading } from './WorkspaceLoading';
 import { ArgumentsStudio } from './arguments/ArgumentsStudio';
 import { DocumentReviewStudio } from './documents/DocumentReviewStudio';
-import { DraftingStudio } from './drafting/DraftingStudio';
 import { DocumentsStudio } from './documents/DocumentsStudio';
-import { MatterFormDialog } from './MatterFormDialog';
-import type { PromptState } from './PromptState';
-import { WorkspaceLoading } from './WorkspaceLoading';
-import { WorkspaceContextBar } from './WorkspaceContextBar';
-import { WorkspaceHeader } from './WorkspaceHeader';
-import { WorkspaceHome } from './WorkspaceHome';
-import { WorkspaceSidebar, type SidebarChatItem } from './WorkspaceSidebar';
+import { DraftingStudio } from './drafting/DraftingStudio';
 
 /** In-memory chat key for a conversation that has no workspace yet. */
 const NEW_CHAT_KEY = '__new__';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * The signed-in workspace. Mounted once in `app/workspaces/layout.tsx`, so its
- * state (including the in-memory chat) survives navigation between
- * `/workspaces` and `/workspaces/[id]`.
+ * The signed-in workspace content mounted inside the unified <AppShell />.
+ * Keeps in-memory chat state intact across workspace navigations.
  */
 export function WorkspaceApp() {
   const router = useRouter();
@@ -74,6 +63,19 @@ export function WorkspaceApp() {
   const searchParams = useSearchParams();
   const client = useApiClient();
   const showToast = useToast();
+
+  const {
+    workspaces,
+    workspacesLoading,
+    workspacesError,
+    reloadWorkspaces,
+    openNewMatterDialog,
+    setActiveMatterTitle,
+    setTemporaryBanner,
+    registerNewChatHandler,
+    registerMatterSavedHandler,
+    registerDeletedHandler,
+  } = useWorkspaceShell();
 
   const rawId = typeof params.workspaceId === 'string' ? params.workspaceId : null;
   const workspaceId = rawId && UUID_RE.test(rawId) ? rawId : null;
@@ -89,14 +91,7 @@ export function WorkspaceApp() {
     [router, workspaceId],
   );
 
-  // ─── Data ──────────────────────────────────────────────────────────────
-
-  const listFetcher = useCallback(
-    (signal: AbortSignal) => listWorkspaces(client, signal),
-    [client],
-  );
-  const workspaceList = useAsyncResource(listFetcher);
-  const workspaces = useMemo(() => workspaceList.data ?? [], [workspaceList.data]);
+  // ─── Detail Data ───────────────────────────────────────────────────────
 
   const detailFetcher = useCallback(
     (signal: AbortSignal) => getWorkspace(client, workspaceId as string, signal),
@@ -132,6 +127,7 @@ export function WorkspaceApp() {
   const [mode, setMode] = useState<PromptExecutionMode>('AUTO');
   const [temporary, setTemporary] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [documentsStandalone, setDocumentsStandalone] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => requestRef.current?.abort(), []);
@@ -182,7 +178,7 @@ export function WorkspaceApp() {
             text: `Created **${artifact.title || 'Courtroom Argument Sheet'}** (v${artifact.version}). Opening the Arguments Studio…`,
             timestamp: new Date().toISOString(),
           });
-          workspaceList.reload();
+          reloadWorkspaces();
           go('free-arguments', targetId, { sheetId: artifact.artifactId });
           return;
         }
@@ -198,10 +194,10 @@ export function WorkspaceApp() {
         });
 
         if (targetId && targetId !== workspaceId) {
-          workspaceList.reload();
+          reloadWorkspaces();
           router.replace(workspaceHref(targetId, 'chat'));
         } else if (targetId) {
-          workspaceList.reload();
+          reloadWorkspaces();
         }
       } catch (error) {
         if (controller.signal.aborted || isAbortError(error)) return;
@@ -220,7 +216,7 @@ export function WorkspaceApp() {
         }
       }
     },
-    [appendMessage, client, go, router, temporary, view, workspaceId, workspaceList],
+    [appendMessage, client, go, reloadWorkspaces, router, temporary, view, workspaceId],
   );
 
   // ─── Uploads from the prompt bar ───────────────────────────────────────
@@ -249,62 +245,67 @@ export function WorkspaceApp() {
     }
   };
 
-  // ─── Dialogs & layout state ────────────────────────────────────────────
+  // ─── Shell Integration ─────────────────────────────────────────────────
 
-  const [matterDialog, setMatterDialog] = useState<{ promoteId: string | null } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
-  const [documentsStandalone, setDocumentsStandalone] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1024px)').matches : false,
-  );
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [chatSearch, setChatSearch] = useState('');
-
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 1024px)');
-    const onChange = (event: MediaQueryListEvent) => {
-      setSidebarCollapsed(event.matches);
-      if (event.matches) setMobileSidebarOpen(false);
-    };
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  useEffect(() => {
-    if (!mobileSidebarOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileSidebarOpen(false);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [mobileSidebarOpen]);
-
-  const startNewTask = () => {
+  const startNewTask = useCallback(() => {
     requestRef.current?.abort();
+    setDocumentsStandalone(false);
     setMessagesByKey((prev) => ({ ...prev, [NEW_CHAT_KEY]: [] }));
     setInput('');
     setMode('AUTO');
     go('home', null);
-  };
+  }, [go]);
 
-  const confirmDeleteWorkspace = (id: string, title: string) =>
-    setDeleteTarget({
-      title,
-      heading: 'Delete Consultation?',
-      warning:
-        'This will permanently delete this conversation and all associated documents, briefs and notes. This cannot be undone.',
-      onConfirm: async () => {
-        await deleteWorkspace(client, id);
-        setMessagesByKey((prev) => {
-          const next = { ...prev };
-          delete next[id];
-          return next;
-        });
-        workspaceList.reload();
-        showToast(`Deleted “${title}”`);
-        if (id === workspaceId) go('home', null);
-      },
+  useEffect(() => {
+    registerNewChatHandler(startNewTask);
+    return () => registerNewChatHandler(null);
+  }, [registerNewChatHandler, startNewTask]);
+
+  useEffect(() => {
+    registerMatterSavedHandler((id) => {
+      setTemporary(false);
+      if (id === workspaceId) detail.reload();
+      go('matter', id);
     });
+    return () => registerMatterSavedHandler(null);
+  }, [detail, go, registerMatterSavedHandler, workspaceId]);
+
+  useEffect(() => {
+    registerDeletedHandler((deletedId) => {
+      setMessagesByKey((prev) => {
+        const next = { ...prev };
+        delete next[deletedId];
+        return next;
+      });
+    });
+    return () => registerDeletedHandler(null);
+  }, [registerDeletedHandler]);
+
+  const selectedTitle =
+    workspace?.title ?? workspaces.find((w) => w.workspaceId === workspaceId)?.title ?? null;
+  const isTemporaryWorkspace = Boolean(workspace?.temporary) || temporary;
+  const promoteWorkspaceId = workspace?.temporary ? workspace.workspaceId : null;
+
+  useEffect(() => {
+    setActiveMatterTitle(selectedTitle);
+    return () => setActiveMatterTitle(null);
+  }, [selectedTitle, setActiveMatterTitle]);
+
+  useEffect(() => {
+    setTemporaryBanner(
+      isTemporaryWorkspace
+        ? {
+            isTemporary: true,
+            onSaveTemporary: promoteWorkspaceId
+              ? () => openNewMatterDialog(promoteWorkspaceId)
+              : undefined,
+          }
+        : null,
+    );
+    return () => setTemporaryBanner(null);
+  }, [isTemporaryWorkspace, openNewMatterDialog, promoteWorkspaceId, setTemporaryBanner]);
+
+  // ─── Actions ───────────────────────────────────────────────────────────
 
   const handleTask = (task: TaskCard) => {
     if (task.action.kind === 'prompt') {
@@ -330,26 +331,10 @@ export function WorkspaceApp() {
   const openArguments = (sheet: MatterArgumentSheetSummary | null) =>
     go('free-arguments', workspaceId, sheet ? { sheetId: sheet.sheetId } : undefined);
 
-  // ─── Derived ───────────────────────────────────────────────────────────
-
-  const sidebarItems: SidebarChatItem[] = workspaces.map((ws) => ({
-    id: ws.workspaceId,
-    title: ws.title || 'Untitled Matter',
-    subtitle: [ws.clientName, formatDateShort(ws.updatedAt)].filter(Boolean).join(' · '),
-    mode: ws.mode,
-    active: ws.workspaceId === workspaceId && (view === 'chat' || view === 'matter'),
-    hasArgumentSheet: Boolean(ws.hasArgumentSheet),
-    onOpen: () => go(ws.mode === 'CASE_PROJECT' ? 'matter' : 'chat', ws.workspaceId),
-    onDelete: () => confirmDeleteWorkspace(ws.workspaceId, ws.title || 'Untitled Matter'),
-  }));
-
   const mattersOnly = useMemo(
     () => workspaces.filter((ws) => ws.mode === 'CASE_PROJECT'),
     [workspaces],
   );
-
-  const selectedTitle =
-    workspace?.title ?? workspaces.find((w) => w.workspaceId === workspaceId)?.title ?? null;
 
   const prompt: PromptState = {
     input,
@@ -364,12 +349,10 @@ export function WorkspaceApp() {
     selectedWorkspaceId: workspaceId,
     selectedWorkspaceTitle: selectedTitle,
     selectWorkspace: (id) => go(view === 'home' ? 'matter' : view, id),
-    createMatter: () => setMatterDialog({ promoteId: null }),
+    createMatter: () => openNewMatterDialog(null),
     attachFile: workspaceId ? () => fileInputRef.current?.click() : null,
     isUploading,
   };
-
-  const isTemporaryWorkspace = Boolean(workspace?.temporary) || temporary;
 
   // ─── Render ────────────────────────────────────────────────────────────
 
@@ -408,26 +391,36 @@ export function WorkspaceApp() {
           />
         );
       case 'matter':
+      case 'case-tracking': {
+        const isTracking = view === 'case-tracking';
         if (!workspaceId) {
-          if (workspaceList.error && workspaces.length === 0) {
+          if (workspacesError && workspaces.length === 0) {
             return (
               <WorkspaceErrorState
                 title="Matters could not be loaded"
-                text={workspaceList.error}
-                onRetry={workspaceList.reload}
+                text={workspacesError}
+                onRetry={reloadWorkspaces}
               />
             );
           }
+          if (workspacesLoading && workspaces.length === 0) {
+            return <WorkspaceLoading />;
+          }
           return (
             <WorkspaceEmptyState
-              title="Select or create a matter"
-              text="Matters keep the chats, files, drafts and authorities for one case together."
+              icon={isTracking ? <Calendar size={24} aria-hidden="true" /> : undefined}
+              title={isTracking ? 'Select a matter for case tracking' : 'Select or create a matter'}
+              text={
+                isTracking
+                  ? 'View linked CNR court records and upcoming hearing dates inside a matter.'
+                  : 'Matters keep the chats, files, drafts and authorities for one case together.'
+              }
               actionLabel="Create new matter"
-              onAction={() => setMatterDialog({ promoteId: null })}
+              onAction={() => openNewMatterDialog(null)}
               matters={mattersOnly.map((ws) => ({
                 id: ws.workspaceId,
                 title: ws.title || 'Untitled Matter',
-                onOpen: () => go('matter', ws.workspaceId),
+                onOpen: () => go(view, ws.workspaceId),
               }))}
             />
           );
@@ -455,19 +448,20 @@ export function WorkspaceApp() {
               onOpenArguments={openArguments}
               onWorkspaceChanged={() => {
                 detail.reload();
-                workspaceList.reload();
+                reloadWorkspaces();
               }}
             />
           </div>
         );
+      }
       case 'drafting': {
         if (!workspaceId) {
-          if (workspaceList.error && workspaces.length === 0) {
+          if (workspacesError && workspaces.length === 0) {
             return (
               <WorkspaceErrorState
                 title="Matters could not be loaded"
-                text={workspaceList.error}
-                onRetry={workspaceList.reload}
+                text={workspacesError}
+                onRetry={reloadWorkspaces}
               />
             );
           }
@@ -477,7 +471,7 @@ export function WorkspaceApp() {
               title="Choose a matter to draft in"
               text="Drafts use the facts of a matter. Select one or create a new matter to start drafting."
               actionLabel="Create new matter"
-              onAction={() => setMatterDialog({ promoteId: null })}
+              onAction={() => openNewMatterDialog(null)}
               matters={workspaces.map((ws) => ({
                 id: ws.workspaceId,
                 title: ws.title || 'Untitled Matter',
@@ -513,12 +507,12 @@ export function WorkspaceApp() {
           );
         }
         if (!workspaceId && !documentsStandalone) {
-          if (workspaceList.error && workspaces.length === 0) {
+          if (workspacesError && workspaces.length === 0) {
             return (
               <WorkspaceErrorState
                 title="Matters could not be loaded"
-                text={workspaceList.error}
-                onRetry={workspaceList.reload}
+                text={workspacesError}
+                onRetry={reloadWorkspaces}
               />
             );
           }
@@ -528,7 +522,7 @@ export function WorkspaceApp() {
               title="Choose a matter for your documents"
               text="Keep uploaded PDFs and OCR reviews inside a matter, or upload into a quick consultation."
               actionLabel="Create new matter"
-              onAction={() => setMatterDialog({ promoteId: null })}
+              onAction={() => openNewMatterDialog(null)}
               secondaryActionLabel="Start without a matter"
               onSecondaryAction={() => setDocumentsStandalone(true)}
               matters={mattersOnly.map((ws) => ({
@@ -547,7 +541,7 @@ export function WorkspaceApp() {
               loading={detail.loading}
               onUploaded={(targetId, document) => {
                 setDocumentsStandalone(false);
-                workspaceList.reload();
+                reloadWorkspaces();
                 if (targetId === workspaceId) detail.reload();
                 go('review', targetId, { documentId: document.documentId });
               }}
@@ -589,7 +583,7 @@ export function WorkspaceApp() {
               sheetId={sheetParam && UUID_RE.test(sheetParam) ? sheetParam : null}
               suggestGenerate={searchParams.get('generate') === '1'}
               onWorkspaceCreated={(id) => {
-                workspaceList.reload();
+                reloadWorkspaces();
                 router.replace(workspaceHref(id, 'free-arguments'));
               }}
               onOpenSheet={(sheetId, targetWorkspaceId) =>
@@ -613,74 +607,19 @@ export function WorkspaceApp() {
   };
 
   return (
-    <div className="flex h-dvh w-full max-w-[100vw] flex-col overflow-hidden bg-white text-gray-900">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[#F3F2EF] text-[#111110]">
       <input ref={fileInputRef} type="file" accept={PDF_ACCEPT} hidden onChange={handleAttach} />
 
-      <WorkspaceHeader
-        isTemporary={isTemporaryWorkspace}
-        onSaveTemporary={
-          workspace?.temporary
-            ? () => setMatterDialog({ promoteId: workspace.workspaceId })
-            : undefined
-        }
-        mobileMenuOpen={mobileSidebarOpen}
-        onToggleMobileMenu={() => setMobileSidebarOpen((value) => !value)}
+      <WorkspaceContextBar
+        view={view}
+        workspaces={workspaces}
+        selectedWorkspaceId={workspaceId}
+        selectedWorkspaceTitle={selectedTitle}
+        onSelectWorkspace={(id) => go(view === 'home' ? 'matter' : view, id)}
+        onCreateMatter={() => openNewMatterDialog(null)}
       />
 
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        {mobileSidebarOpen && (
-          <button
-            type="button"
-            className="fixed inset-0 z-[90] cursor-pointer bg-gray-900/45 sm:hidden"
-            aria-label="Close navigation menu"
-            onClick={() => setMobileSidebarOpen(false)}
-          />
-        )}
-        <WorkspaceSidebar
-          collapsed={sidebarCollapsed}
-          onCollapsedChange={setSidebarCollapsed}
-          mobileOpen={mobileSidebarOpen}
-          onCloseMobile={() => setMobileSidebarOpen(false)}
-          activeView={view}
-          onNavigate={(target) => {
-            setDocumentsStandalone(false);
-            go(target);
-          }}
-          onNewChat={startNewTask}
-          onNewMatter={() => setMatterDialog({ promoteId: null })}
-          items={sidebarItems}
-          loading={workspaceList.loading}
-          error={workspaceList.error}
-          onRetry={workspaceList.reload}
-          searchQuery={chatSearch}
-          onSearchChange={setChatSearch}
-        />
-        <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-white">
-          <WorkspaceContextBar
-            view={view}
-            workspaces={workspaces}
-            selectedWorkspaceId={workspaceId}
-            selectedWorkspaceTitle={selectedTitle}
-            onSelectWorkspace={(id) => go(view === 'home' ? 'matter' : view, id)}
-            onCreateMatter={() => setMatterDialog({ promoteId: null })}
-          />
-          {renderMain()}
-        </div>
-      </div>
-
-      <MatterFormDialog
-        open={matterDialog !== null}
-        promoteWorkspaceId={matterDialog?.promoteId}
-        onClose={() => setMatterDialog(null)}
-        onSaved={(id) => {
-          setMatterDialog(null);
-          setTemporary(false);
-          workspaceList.reload();
-          if (id === workspaceId) detail.reload();
-          go('matter', id);
-        }}
-      />
-      <ConfirmDeleteDialog target={deleteTarget} onClose={() => setDeleteTarget(null)} />
+      {renderMain()}
     </div>
   );
 }
@@ -709,47 +648,49 @@ function WorkspaceEmptyState({
   return (
     <div className="h-full flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[560px] px-4 py-12">
-        <StateView
-          kind="empty"
-          accentIcon
-          icon={icon ?? <Briefcase size={24} aria-hidden="true" />}
-          title={title}
-          text={text}
-          action={
-            <>
-              <Button variant="primary" size="md" onClick={onAction}>
-                {isNavigation ? (
-                  <>
-                    <span>{actionLabel}</span>
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </>
-                ) : (
-                  <>
-                    <Plus size={14} aria-hidden="true" />
-                    <span>{actionLabel}</span>
-                  </>
-                )}
-              </Button>
-              {secondaryActionLabel && onSecondaryAction && (
-                <Button variant="secondary" size="md" onClick={onSecondaryAction}>
-                  <span>{secondaryActionLabel}</span>
-                  <ArrowRight size={14} aria-hidden="true" />
+        <div className="rounded-lg border border-[#E7E7E4] bg-white p-2 shadow-sm">
+          <StateView
+            kind="empty"
+            accentIcon
+            icon={icon ?? <Briefcase size={24} aria-hidden="true" />}
+            title={title}
+            text={text}
+            action={
+              <>
+                <Button variant="primary" size="md" onClick={onAction}>
+                  {isNavigation ? (
+                    <>
+                      <span>{actionLabel}</span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </>
+                  ) : (
+                    <>
+                      <Plus size={14} aria-hidden="true" />
+                      <span>{actionLabel}</span>
+                    </>
+                  )}
                 </Button>
-              )}
-            </>
-          }
-        />
+                {secondaryActionLabel && onSecondaryAction && (
+                  <Button variant="secondary" size="md" onClick={onSecondaryAction}>
+                    <span>{secondaryActionLabel}</span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </Button>
+                )}
+              </>
+            }
+          />
+        </div>
         {matters && matters.length > 0 && (
-          <ul className="mt-4 flex list-none flex-col divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
+          <ul className="mt-4 flex list-none flex-col divide-y divide-[#E7E7E4] rounded-lg border border-[#E7E7E4] bg-white">
             {matters.map((matter) => (
               <li key={matter.id}>
                 <button
                   type="button"
-                  className="list-row w-full text-left text-base font-medium text-gray-900"
+                  className="list-row w-full text-left text-base font-medium text-[#111110]"
                   onClick={matter.onOpen}
                 >
                   <span>{matter.title}</span>
-                  <ArrowRight size={14} className="text-gray-400" aria-hidden="true" />
+                  <ArrowRight size={14} className="text-[#3A3A3A]/50" aria-hidden="true" />
                 </button>
               </li>
             ))}
@@ -772,17 +713,19 @@ function WorkspaceErrorState({
   return (
     <div className="h-full flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[560px] px-4 py-12">
-        <StateView
-          kind="error"
-          title={title}
-          text={text}
-          action={
-            <Button variant="primary" size="md" onClick={onRetry}>
-              <RotateCcw size={14} aria-hidden="true" />
-              <span>Try again</span>
-            </Button>
-          }
-        />
+        <div className="rounded-lg border border-[#963417]/25 bg-white p-2 shadow-sm">
+          <StateView
+            kind="error"
+            title={title}
+            text={text}
+            action={
+              <Button variant="secondary" size="md" onClick={onRetry}>
+                <RotateCcw size={14} aria-hidden="true" />
+                <span>Try again</span>
+              </Button>
+            }
+          />
+        </div>
       </div>
     </div>
   );

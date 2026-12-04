@@ -1,30 +1,120 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { ToastProvider } from '@/components/ui/Toast';
+import { cn } from '@/lib/cn';
+import { AppSidebar } from './AppSidebar';
+import { AppTopbar } from './AppTopbar';
 import { Navbar } from './Navbar';
+import { WorkspaceShellProvider } from './WorkspaceShellContext';
 
-/** Workspace screens are full-height tools with their own chrome, so they hide the marketing navbar. */
-function isWorkspaceRoute(pathname: string): boolean {
+/** Functional routes render inside the unified App Shell (Shell B: Sidebar + Topbar). */
+function isAppShellRoute(pathname: string): boolean {
+  return (
+    pathname.startsWith('/workspace') ||
+    pathname === '/input' ||
+    pathname === '/judgments' ||
+    pathname.startsWith('/judgments/') ||
+    pathname === '/acts' ||
+    pathname.startsWith('/acts/') ||
+    pathname === '/intake' ||
+    pathname.startsWith('/intake/')
+  );
+}
+
+/** Routes whose content fills full height with fixed internal scroll panes (studios/chat). */
+function isWorkspaceStudioRoute(pathname: string): boolean {
   return pathname.startsWith('/workspace') || pathname === '/input';
 }
 
+function AppShellInner({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    setMobileSidebarOpen(false);
+  }
+
+  useEffect(() => {
+    if (!mobileSidebarOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileSidebarOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileSidebarOpen]);
+
+  const fullHeightStudio = isWorkspaceStudioRoute(pathname);
+
+  return (
+    <WorkspaceShellProvider>
+      <div className="flex h-dvh w-full max-w-[100vw] overflow-hidden bg-[#F3F2EF] text-[#111110]">
+        {mobileSidebarOpen && (
+          <button
+            type="button"
+            className="fixed inset-0 z-[90] cursor-pointer bg-[#111110]/45 sm:hidden"
+            aria-label="Close navigation menu"
+            onClick={() => setMobileSidebarOpen(false)}
+          />
+        )}
+
+        <AppSidebar
+          collapsed={sidebarCollapsed}
+          onCollapsedChange={setSidebarCollapsed}
+          mobileOpen={mobileSidebarOpen}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
+        />
+
+        <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-[#F3F2EF]">
+          <AppTopbar
+            mobileSidebarOpen={mobileSidebarOpen}
+            onToggleMobileSidebar={() => setMobileSidebarOpen((v) => !v)}
+          />
+
+          <main
+            id="main-content"
+            className={cn(
+              'min-h-0 flex-1 bg-[#F3F2EF]',
+              fullHeightStudio ? 'flex flex-col overflow-hidden' : 'overflow-y-auto',
+            )}
+          >
+            {children}
+          </main>
+        </div>
+      </div>
+    </WorkspaceShellProvider>
+  );
+}
+
+/**
+ * Dual-shell application router:
+ * - Shell A: Marketing Navbar for landing (/) and auth (/sign-in, /sign-up) pages
+ * - Shell B: Unified App Shell (Sidebar + App Topbar) for all functional product pages
+ */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const isWorkspace = isWorkspaceRoute(pathname);
+  const inAppShell = isAppShellRoute(pathname);
 
   return (
     <ToastProvider>
-      <div className={`app-layout${isWorkspace ? ' is-workspace-layout' : ''}`}>
-        <a href="#main-content" className="skip-link">
-          Skip to content
-        </a>
-        {!isWorkspace && <Navbar />}
-        <main id="main-content" className={isWorkspace ? 'workspace-main-wrapper' : undefined}>
-          {children}
-        </main>
-      </div>
+      <a href="#main-content" className="skip-link">
+        Skip to content
+      </a>
+
+      {inAppShell ? (
+        <Suspense fallback={<main id="main-content">{children}</main>}>
+          <AppShellInner>{children}</AppShellInner>
+        </Suspense>
+      ) : (
+        <div className="min-h-dvh bg-[#F3F2EF] text-[#111110]">
+          <Navbar />
+          <main id="main-content">{children}</main>
+        </div>
+      )}
     </ToastProvider>
   );
 }

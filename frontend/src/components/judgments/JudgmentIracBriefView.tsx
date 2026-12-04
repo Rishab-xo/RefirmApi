@@ -68,11 +68,11 @@ export function JudgmentIracBriefView({ iracBrief }: { iracBrief: IracBrief | nu
       )}
 
       {ratioDecidendi && (
-        <div className="rounded-md border border-success-700/20 bg-success-50 p-4">
-          <span className="mb-1 block text-xs font-semibold tracking-wider text-success-700 uppercase">
+        <div className="rounded-md border border-[#963417]/25 bg-[#963417]/8 p-4">
+          <span className="mb-1 block text-xs font-semibold tracking-wider text-[#963417] uppercase">
             Ratio Decidendi
           </span>
-          <p className="font-semibold text-gray-900">{ratioDecidendi}</p>
+          <p className="font-semibold text-[#111110]">{ratioDecidendi}</p>
         </div>
       )}
 

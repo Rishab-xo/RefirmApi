@@ -3,19 +3,11 @@
 import { BookOpen, Check, ChevronRight, Copy, RefreshCw, Scale } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button, buttonClassName } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { SearchInput, Select } from '@/components/ui/Field';
+import { SearchInput } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StateView } from '@/components/ui/StateView';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -190,14 +182,13 @@ export function JudgmentsLibrary() {
     navigate({ court: filters.court, domain: DEFAULT_DOMAIN, topic: '', issue: ALL_ISSUES, q: '' });
   };
 
-  const courtSelectId = useId();
   const isSearching = filters.q !== '';
   const hasNarrowingFilter =
     filters.domain !== DEFAULT_DOMAIN || Boolean(filters.topic) || filters.issue !== ALL_ISSUES;
 
   return (
-    <div className="mx-auto max-w-[1320px] px-4 pt-10 pb-16 sm:px-6">
-      {/* ─── HEADER & COURT SELECTOR ─── */}
+    <div className="mx-auto max-w-[1120px] px-4 py-8 sm:px-6">
+      {/* ─── HEADER ─── */}
       <PageHeader
         eyebrow="Verified Precedent Library"
         title={topicDetail?.title ?? `${court.shortName} Judgments`}
@@ -206,29 +197,59 @@ export function JudgmentsLibrary() {
           'Search verified Indian precedents by case title, statutory section, or legal proposition.'
         }
         actions={
-          <div className="flex flex-wrap items-center gap-3">
-            <label htmlFor={courtSelectId} className="sr-only">
-              Court jurisdiction
-            </label>
-            <Select
-              id={courtSelectId}
-              className="w-auto min-w-[220px]"
-              value={filters.court}
-              onChange={(event) =>
-                applyFilters({ court: event.target.value, topic: '', issue: ALL_ISSUES })
-              }
-            >
-              {COURTS.map((option) => (
-                <option key={option.code} value={option.code}>
-                  {option.active
-                    ? `${option.name} (${option.count.toLocaleString('en-IN')})`
-                    : `${option.name} (Coming soon)`}
-                </option>
-              ))}
-            </Select>
-          </div>
+          <Badge variant="accent">
+            {court.active ? `${totalMatches.toLocaleString('en-IN')} Judgments` : 'Coming soon'}
+          </Badge>
         }
       />
+
+      {/* ─── COURT SELECTOR PILLS (NO NATIVE SCROLLBAR) ─── */}
+      <div
+        className="scrollbar-none mb-5 flex flex-wrap gap-2 overflow-x-auto"
+        role="tablist"
+        aria-label="Court jurisdiction"
+      >
+        {COURTS.map((option) => {
+          const isSelected = option.code === filters.court;
+          return (
+            <button
+              key={option.code}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              title={option.name}
+              onClick={() => applyFilters({ court: option.code, topic: '', issue: ALL_ISSUES })}
+              className={cn(
+                'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
+                isSelected
+                  ? 'border-[#111110] bg-[#111110] text-white'
+                  : 'border-[#E7E7E4] bg-white text-[#3A3A3A] hover:border-[#D4D3CE] hover:bg-[#EAE9E4]/50 hover:text-[#111110]',
+              )}
+            >
+              <span>{option.shortName}</span>
+              {option.active ? (
+                <span
+                  className={cn(
+                    'rounded-full px-2 py-0.5 text-xs font-semibold',
+                    isSelected ? 'bg-white/15 text-white' : 'bg-[#963417]/10 text-[#963417]',
+                  )}
+                >
+                  {option.count.toLocaleString('en-IN')}
+                </span>
+              ) : (
+                <span
+                  className={cn(
+                    'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                    isSelected ? 'bg-white/15 text-white' : 'bg-[#E7E7E4] text-[#3A3A3A]/75',
+                  )}
+                >
+                  Soon
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
 
       {/* ─── SEARCH & STATUS STRIP ─── */}
       <div className="mb-6 flex flex-col gap-3">
@@ -244,8 +265,8 @@ export function JudgmentsLibrary() {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-          <span className="font-semibold text-gray-900">{court.name}</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#3A3A3A]/75">
+          <span className="font-semibold text-[#111110]">{court.name}</span>
           <span aria-hidden="true">·</span>
           <span>
             {court.active
@@ -255,7 +276,7 @@ export function JudgmentsLibrary() {
           {court.active && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="font-semibold text-success-700">Full-text reader available</span>
+              <span className="font-semibold text-[#963417]">Full-text reader available</span>
             </>
           )}
           {hasNarrowingFilter && (
@@ -263,7 +284,7 @@ export function JudgmentsLibrary() {
               <span aria-hidden="true">·</span>
               <button
                 type="button"
-                className="inline-flex items-center gap-1 font-semibold text-accent-600 transition-colors hover:text-accent-700"
+                className="inline-flex items-center gap-1 font-semibold text-[#963417] transition-colors hover:text-[#7A2810]"
                 onClick={resetAll}
               >
                 <span>Clear filters</span>
@@ -276,34 +297,34 @@ export function JudgmentsLibrary() {
       {/* ─── ACTIVE BREADCRUMB (WHEN NARROWED) ─── */}
       {hasNarrowingFilter && (
         <nav
-          className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500"
+          className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-[#3A3A3A]/75"
           aria-label="Active filter trail"
         >
           <button
             type="button"
-            className="font-medium text-gray-700 transition-colors hover:text-gray-900"
+            className="font-medium text-[#3A3A3A] transition-colors hover:text-[#111110]"
             onClick={resetAll}
           >
             All Domains
           </button>
           {filters.domain !== DEFAULT_DOMAIN && (
             <>
-              <ChevronRight size={12} className="text-gray-400" aria-hidden="true" />
-              <span className="font-semibold text-gray-900">{domain.label}</span>
+              <ChevronRight size={12} className="text-[#3A3A3A]/45" aria-hidden="true" />
+              <span className="font-semibold text-[#111110]">{domain.label}</span>
             </>
           )}
           {filters.topic && (
             <>
-              <ChevronRight size={12} className="text-gray-400" aria-hidden="true" />
-              <span className="font-semibold text-gray-900">
+              <ChevronRight size={12} className="text-[#3A3A3A]/45" aria-hidden="true" />
+              <span className="font-semibold text-[#111110]">
                 {topicDetail?.title ?? filters.topic.replace(/-/g, ' ')}
               </span>
             </>
           )}
           {filters.issue !== ALL_ISSUES && (
             <>
-              <ChevronRight size={12} className="text-gray-400" aria-hidden="true" />
-              <span className="font-semibold text-accent-700">
+              <ChevronRight size={12} className="text-[#3A3A3A]/45" aria-hidden="true" />
+              <span className="font-semibold text-[#963417]">
                 {filters.issue.replace(/-/g, ' ')}
               </span>
             </>
@@ -311,8 +332,12 @@ export function JudgmentsLibrary() {
         </nav>
       )}
 
-      {/* ─── DOMAIN FILTER ─── */}
-      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Legal domains">
+      {/* ─── DOMAIN FILTER (NO NATIVE SCROLLBAR) ─── */}
+      <div
+        className="scrollbar-none mb-4 flex flex-wrap gap-2 overflow-x-auto"
+        role="tablist"
+        aria-label="Legal domains"
+      >
         {DOMAINS.map((option) => {
           const isSelected = filters.domain === option.id;
           return (
@@ -324,16 +349,16 @@ export function JudgmentsLibrary() {
               className={cn(
                 'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
                 isSelected
-                  ? 'border-gray-900 bg-gray-900 text-white'
-                  : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-100',
+                  ? 'border-[#111110] bg-[#111110] text-white'
+                  : 'border-[#E7E7E4] bg-white text-[#3A3A3A] hover:border-[#D4D3CE] hover:bg-[#EAE9E4]/50 hover:text-[#111110]',
               )}
               onClick={() => applyFilters({ domain: option.id, topic: '', issue: ALL_ISSUES })}
             >
               <span>{option.label}</span>
               <span
                 className={cn(
-                  'text-xs font-semibold',
-                  isSelected ? 'text-gray-300' : 'text-gray-500',
+                  'rounded-full px-2 py-0.5 text-xs font-semibold',
+                  isSelected ? 'bg-white/15 text-white' : 'bg-[#963417]/10 text-[#963417]',
                 )}
               >
                 {option.count.toLocaleString('en-IN')}
@@ -345,15 +370,19 @@ export function JudgmentsLibrary() {
 
       {/* ─── TOPICS ─── */}
       {visibleTopics.length > 0 && filters.domain !== DEFAULT_DOMAIN && (
-        <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Topics">
+        <div
+          className="scrollbar-none mb-6 flex flex-wrap gap-2 overflow-x-auto"
+          role="group"
+          aria-label="Topics"
+        >
           <button
             type="button"
             aria-pressed={!filters.topic}
             className={cn(
               'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
               !filters.topic
-                ? 'border-gray-900 bg-gray-900 text-white'
-                : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-100',
+                ? 'border-[#111110] bg-[#111110] text-white'
+                : 'border-[#E7E7E4] bg-white text-[#3A3A3A] hover:border-[#D4D3CE] hover:bg-[#EAE9E4]/50',
             )}
             onClick={() => applyFilters({ topic: '', issue: ALL_ISSUES })}
           >
@@ -369,8 +398,8 @@ export function JudgmentsLibrary() {
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
                   isSelected
-                    ? 'border-gray-900 bg-gray-900 text-white'
-                    : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-100',
+                    ? 'border-[#111110] bg-[#111110] text-white'
+                    : 'border-[#E7E7E4] bg-white text-[#3A3A3A] hover:border-[#D4D3CE] hover:bg-[#EAE9E4]/50',
                 )}
                 onClick={() =>
                   applyFilters({ topic: isSelected ? '' : topic.topicSlug, issue: ALL_ISSUES })
@@ -378,7 +407,7 @@ export function JudgmentsLibrary() {
               >
                 <span>{topic.title.replace(/\s+Judgments$/i, '')}</span>
                 {topic.totalJudgments > 0 && (
-                  <span className={isSelected ? 'text-gray-300' : 'text-gray-500'}>
+                  <span className={isSelected ? 'text-white/75' : 'text-[#963417]'}>
                     {topic.totalJudgments.toLocaleString('en-IN')}
                   </span>
                 )}
@@ -392,20 +421,20 @@ export function JudgmentsLibrary() {
       {topicDetail && topicDetail.issuePills.length > 0 && (
         <section className="mb-6" aria-labelledby="issue-filter-heading">
           <h2
-            className="mb-2.5 text-xs font-semibold tracking-wider text-gray-500 uppercase"
+            className="mb-2.5 text-xs font-semibold tracking-wider text-[#3A3A3A]/70 uppercase"
             id="issue-filter-heading"
           >
             Narrow by legal issue
           </h2>
-          <div className="flex flex-wrap gap-2">
+          <div className="scrollbar-none flex flex-wrap gap-2 overflow-x-auto">
             <button
               type="button"
               aria-pressed={filters.issue === ALL_ISSUES}
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
                 filters.issue === ALL_ISSUES
-                  ? 'border-accent-600 bg-accent-50 text-accent-700'
-                  : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-100',
+                  ? 'border-[#963417] bg-[#963417]/10 text-[#963417]'
+                  : 'border-[#E7E7E4] bg-white text-[#3A3A3A] hover:border-[#D4D3CE] hover:bg-[#EAE9E4]/50',
               )}
               onClick={() => applyFilters({ issue: ALL_ISSUES })}
             >
@@ -421,13 +450,13 @@ export function JudgmentsLibrary() {
                   className={cn(
                     'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
                     isActive
-                      ? 'border-accent-600 bg-accent-50 text-accent-700'
-                      : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-100',
+                      ? 'border-[#963417] bg-[#963417]/10 text-[#963417]'
+                      : 'border-[#E7E7E4] bg-white text-[#3A3A3A] hover:border-[#D4D3CE] hover:bg-[#EAE9E4]/50',
                   )}
                   onClick={() => applyFilters({ issue: pill.issueSlug })}
                 >
                   <span>{pill.label}</span>
-                  <span className={isActive ? 'text-accent-600' : 'text-gray-400'}>
+                  <span className={isActive ? 'text-[#963417]' : 'text-[#3A3A3A]/55'}>
                     {pill.count.toLocaleString('en-IN')}
                   </span>
                 </button>
@@ -478,7 +507,7 @@ export function JudgmentsLibrary() {
               <StateView kind="loading" title="Loading judgments…" />
             </Card>
           ) : results.error ? (
-            <Card>
+            <Card className="border-[#963417]/25">
               <StateView
                 kind="error"
                 title="Could not load judgments"

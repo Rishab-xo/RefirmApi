@@ -44,7 +44,7 @@ export function ActsBrowser() {
   const canToggle = !trimmedQuery && IPC_SECTIONS.length > PREVIEW_SECTION_COUNT;
 
   return (
-    <div className="mx-auto max-w-[1320px] px-4 pt-10 pb-16 sm:px-6">
+    <div className="mx-auto max-w-[1120px] px-4 py-8 sm:px-6">
       <PageHeader
         eyebrow="Statutory Crosswalk"
         title="Indian Acts & Sections"

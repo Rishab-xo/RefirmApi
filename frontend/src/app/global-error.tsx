@@ -15,22 +15,22 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
           alignItems: 'center',
           justifyContent: 'center',
           fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-          background: '#f9fafb',
-          color: '#111827',
+          background: '#F3F2EF',
+          color: '#111110',
         }}
       >
         <title>Something went wrong · Refirm</title>
         <div role="alert" style={{ textAlign: 'center', maxWidth: 420, padding: 24 }}>
           <h1 style={{ fontSize: '1.35rem', marginBottom: 8 }}>Something went wrong</h1>
-          <p style={{ color: '#6b7280', marginBottom: 24 }}>
+          <p style={{ color: '#3A3A3A', marginBottom: 24 }}>
             Refirm could not load. Please try again in a moment.
           </p>
           <button
             type="button"
             onClick={() => retry()}
             style={{
-              background: '#111827',
-              color: '#fff',
+              background: '#111110',
+              color: '#FFFFFF',
               border: 'none',
               borderRadius: 9999,
               padding: '9px 20px',

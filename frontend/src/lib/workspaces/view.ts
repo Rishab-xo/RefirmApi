@@ -2,12 +2,21 @@ import type { PromptExecutionMode } from './types';
 
 /** Screens inside the workspace, selected by the `?tab=` URL parameter. */
 export type WorkspaceView =
-  'home' | 'matter' | 'chat' | 'drafting' | 'documents' | 'review' | 'free-arguments';
+  | 'home'
+  | 'matter'
+  | 'case-tracking'
+  | 'chat'
+  | 'drafting'
+  | 'documents'
+  | 'review'
+  | 'free-arguments';
 
 const TAB_ALIASES: Record<string, WorkspaceView> = {
   home: 'home',
   matter: 'matter',
   hub: 'matter',
+  'case-tracking': 'case-tracking',
+  tracking: 'case-tracking',
   chat: 'chat',
   research: 'chat',
   drafting: 'drafting',

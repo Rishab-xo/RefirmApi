@@ -1,7 +1,7 @@
 import { SignIn } from '@clerk/nextjs';
 import { Briefcase, Scale, ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
-import { BrandLogo } from '@/components/ui/BrandLogo';
+import { RefirmLogo } from '@/components/ui/RefirmLogo';
 
 export const metadata: Metadata = {
   title: 'Sign in',
@@ -17,7 +17,7 @@ export default function SignInPage() {
           aria-hidden="true"
         />
         <div className="relative flex flex-col items-start gap-5">
-          <BrandLogo tone="light" />
+          <RefirmLogo tone="light" />
           <div className="text-xs font-semibold tracking-[0.12em] text-accent-500 uppercase">
             Advocate Workspace
           </div>

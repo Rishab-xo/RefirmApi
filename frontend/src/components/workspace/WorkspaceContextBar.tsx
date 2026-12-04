@@ -9,6 +9,7 @@ import type { WorkspaceView } from '@/lib/workspaces/view';
 const VIEW_LABELS: Record<WorkspaceView, string> = {
   home: 'Home',
   matter: 'Matter overview',
+  'case-tracking': 'Case tracking',
   chat: 'Chat',
   documents: 'Documents',
   review: 'Document review',
