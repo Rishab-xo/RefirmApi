@@ -1,5 +1,6 @@
 package com.app.refirm.workspace.repository;
 
+import com.app.refirm.workspace.domain.IngestionStatus;
 import com.app.refirm.workspace.entity.WorkspaceDocument;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -8,6 +9,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,6 +27,36 @@ public interface WorkspaceDocumentRepository extends JpaRepository<WorkspaceDocu
             UUID workspaceId,
             String clerkUserId
     );
+
+    Optional<WorkspaceDocument> findFirstByWorkspaceIdAndClerkUserIdAndSha256HashAndIngestionStatusOrderByCreatedAtDesc(
+            UUID workspaceId,
+            String clerkUserId,
+            String sha256Hash,
+            IngestionStatus status
+    );
+
+    Optional<WorkspaceDocument> findFirstByClerkUserIdAndSha256HashAndIngestionStatusOrderByCreatedAtDesc(
+            String clerkUserId,
+            String sha256Hash,
+            IngestionStatus status
+    );
+
+    Optional<WorkspaceDocument> findFirstByWorkspaceIdAndClerkUserIdAndSha256HashAndIngestionStatusInOrderByCreatedAtDesc(
+            UUID workspaceId,
+            String clerkUserId,
+            String sha256Hash,
+            Collection<IngestionStatus> statuses
+    );
+
+    Optional<WorkspaceDocument> findFirstByClerkUserIdAndSha256HashAndIngestionStatusInOrderByCreatedAtDesc(
+            String clerkUserId,
+            String sha256Hash,
+            Collection<IngestionStatus> statuses
+    );
+
+    boolean existsByStorageObjectKeyAndDocumentIdNot(String storageObjectKey, UUID documentId);
+
+    long countByStorageObjectKey(String storageObjectKey);
 
     List<WorkspaceDocument> findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(
             UUID workspaceId,

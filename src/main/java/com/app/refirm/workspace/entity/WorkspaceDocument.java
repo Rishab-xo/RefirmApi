@@ -1,5 +1,6 @@
 package com.app.refirm.workspace.entity;
 
+import com.app.refirm.workspace.domain.DocumentIngestionTelemetry;
 import com.app.refirm.workspace.domain.DocumentOkfManifest;
 import com.app.refirm.workspace.domain.DocumentType;
 import com.app.refirm.workspace.domain.IngestionStatus;
@@ -21,7 +22,8 @@ import java.util.UUID;
 @Entity
 @Table(name = "workspace_documents", indexes = {
         @Index(name = "idx_doc_workspace_user_included", columnList = "workspace_id, clerk_user_id, included_in_case_context"),
-        @Index(name = "idx_doc_workspace_id", columnList = "workspace_id")
+        @Index(name = "idx_doc_workspace_id", columnList = "workspace_id"),
+        @Index(name = "idx_doc_user_sha256", columnList = "clerk_user_id, sha256_hash")
 })
 @Getter
 @Setter
@@ -47,9 +49,25 @@ public class WorkspaceDocument implements Persistable<UUID> {
     @Column(name = "total_pages", nullable = false)
     private int totalPages = 0;
 
+    @Column(name = "processed_pages", nullable = false, columnDefinition = "integer default 0")
+    private Integer processedPages = 0;
+
+    @Column(name = "sha256_hash", length = 64)
+    private String sha256Hash;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "ingestion_status", nullable = false)
     private IngestionStatus ingestionStatus = IngestionStatus.PENDING;
+
+    @Column(name = "failure_reason", columnDefinition = "TEXT")
+    private String failureReason;
+
+    @Column(name = "storage_object_key", length = 512)
+    private String storageObjectKey;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "ingestion_telemetry", columnDefinition = "jsonb")
+    private DocumentIngestionTelemetry ingestionTelemetry;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "okf_manifest", columnDefinition = "jsonb")

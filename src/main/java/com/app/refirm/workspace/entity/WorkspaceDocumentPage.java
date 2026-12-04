@@ -37,6 +37,12 @@ public class WorkspaceDocumentPage implements Persistable<UUID> {
     @Column(name = "page_markdown", columnDefinition = "TEXT", nullable = false)
     private String pageMarkdown;
 
+    @Column(name = "extraction_source", length = 32, nullable = false, columnDefinition = "varchar(32) default 'TEXT'")
+    private String extractionSource = "TEXT";
+
+    @Column(name = "illegible", nullable = false, columnDefinition = "boolean default false")
+    private boolean illegible = false;
+
     // ─── PERSISTABLE CONFIGURATION FOR PRE-ASSIGNED UUIDS ───
 
     @Transient

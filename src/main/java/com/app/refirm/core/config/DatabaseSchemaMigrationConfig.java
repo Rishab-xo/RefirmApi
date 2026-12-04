@@ -32,6 +32,45 @@ public class DatabaseSchemaMigrationConfig {
             // 1. Ensure legal_workspaces.is_temporary exists with default false so NOT NULL never fails on existing rows
             stmt.execute("ALTER TABLE IF EXISTS legal_workspaces ADD COLUMN IF NOT EXISTS is_temporary BOOLEAN NOT NULL DEFAULT FALSE");
 
+            // 1b. Ensure workspace_documents & workspace_document_pages ingestion tracking / dedup columns & indexes exist
+            stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS sha256_hash VARCHAR(64)");
+            stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS processed_pages INTEGER NOT NULL DEFAULT 0");
+            stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS failure_reason TEXT");
+            stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS storage_object_key VARCHAR(512)");
+            stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS ingestion_telemetry JSONB");
+            stmt.execute("ALTER TABLE IF EXISTS workspace_document_pages ADD COLUMN IF NOT EXISTS extraction_source VARCHAR(32) NOT NULL DEFAULT 'TEXT'");
+            stmt.execute("ALTER TABLE IF EXISTS workspace_document_pages ADD COLUMN IF NOT EXISTS illegible BOOLEAN NOT NULL DEFAULT FALSE");
+            stmt.execute("""
+                DO $$
+                BEGIN
+                    IF to_regclass('workspace_documents') IS NOT NULL THEN
+                        ALTER TABLE workspace_documents DROP CONSTRAINT IF EXISTS workspace_documents_ingestion_status_check;
+                        ALTER TABLE workspace_documents ADD CONSTRAINT workspace_documents_ingestion_status_check
+                            CHECK (ingestion_status IN (
+                                'PENDING', 'PROCESSING', 'READY', 'READY_WITH_WARNINGS', 'FAILED_LOW_QUALITY',
+                                'FAILED_EMPTY_FILE', 'FAILED_PASSWORD_PROTECTED',
+                                'FAILED_CORRUPTED', 'FAILED_UNSUPPORTED_FORMAT'
+                            ));
+                        CREATE INDEX IF NOT EXISTS idx_doc_user_sha256 ON workspace_documents (clerk_user_id, sha256_hash);
+                        CREATE INDEX IF NOT EXISTS idx_doc_storage_object_key ON workspace_documents (storage_object_key);
+                    END IF;
+                END
+                $$;
+            """);
+
+            // 1c. Provision pg_trgm GIN index for fast case-insensitive page_markdown fallback search
+            stmt.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm");
+            stmt.execute("""
+                DO $$
+                BEGIN
+                    IF to_regclass('workspace_document_pages') IS NOT NULL THEN
+                        CREATE INDEX IF NOT EXISTS idx_wdp_page_markdown_trgm
+                            ON workspace_document_pages USING GIN (LOWER(page_markdown) gin_trgm_ops);
+                    END IF;
+                END
+                $$;
+            """);
+
             // 2. Table 1: Hot Search & AI Grounding Index
             stmt.execute("""
                 CREATE TABLE IF NOT EXISTS legal_precedent_index (

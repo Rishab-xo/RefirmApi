@@ -1,18 +1,23 @@
 package com.app.refirm.workspace.controller;
 
+import com.app.refirm.arguments.repository.WorkspaceArgumentSheetRepository;
+import com.app.refirm.dashboard.dto.MatterDashboardDTOs;
+import com.app.refirm.dashboard.service.MatterDashboardService;
 import com.app.refirm.workspace.controller.dto.*;
 import com.app.refirm.workspace.domain.CaseFactLedger;
+import com.app.refirm.workspace.domain.DocumentType;
 import com.app.refirm.workspace.domain.PartyPerspective;
+import com.app.refirm.workspace.domain.WorkspaceChatResponse;
 import com.app.refirm.workspace.domain.WorkspaceMode;
 import com.app.refirm.workspace.entity.LegalWorkspace;
 import com.app.refirm.workspace.entity.WorkspaceDocument;
+import com.app.refirm.workspace.ingestion.OcrProviderUnavailableException;
 import com.app.refirm.workspace.repository.LegalWorkspaceRepository;
 import com.app.refirm.workspace.repository.WorkspaceDocumentRepository;
-import com.app.refirm.workspace.domain.DocumentType;
-import com.app.refirm.workspace.domain.WorkspaceChatResponse;
 import com.app.refirm.workspace.service.FactReconcilerService;
 import com.app.refirm.workspace.service.WorkspaceAssistantService;
 import com.app.refirm.workspace.service.WorkspaceOrchestratorService;
+import com.app.refirm.workspace.service.WorkspacePromptRouterService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,13 +43,9 @@ public class WorkspaceController {
     private static final Logger log = LoggerFactory.getLogger(WorkspaceController.class);
 
     private final WorkspaceOrchestratorService orchestratorService;
-    private final LegalWorkspaceRepository workspaceRepository;
-    private final WorkspaceDocumentRepository documentRepository;
-    private final FactReconcilerService factReconcilerService;
     private final WorkspaceAssistantService assistantService;
-    private final com.app.refirm.workspace.service.WorkspacePromptRouterService promptRouterService;
-    private final com.app.refirm.dashboard.service.MatterDashboardService dashboardService;
-    private final com.app.refirm.arguments.repository.WorkspaceArgumentSheetRepository argumentSheetRepository;
+    private final WorkspacePromptRouterService promptRouterService;
+    private final MatterDashboardService dashboardService;
 
     @Autowired
     public WorkspaceController(
@@ -53,18 +54,14 @@ public class WorkspaceController {
             WorkspaceDocumentRepository documentRepository,
             FactReconcilerService factReconcilerService,
             @Autowired(required = false) WorkspaceAssistantService assistantService,
-            @Autowired(required = false) com.app.refirm.workspace.service.WorkspacePromptRouterService promptRouterService,
-            @Autowired(required = false) com.app.refirm.dashboard.service.MatterDashboardService dashboardService,
-            @Autowired(required = false) com.app.refirm.arguments.repository.WorkspaceArgumentSheetRepository argumentSheetRepository
+            @Autowired(required = false) WorkspacePromptRouterService promptRouterService,
+            @Autowired(required = false) MatterDashboardService dashboardService,
+            @Autowired(required = false) WorkspaceArgumentSheetRepository argumentSheetRepository
     ) {
         this.orchestratorService = orchestratorService;
-        this.workspaceRepository = workspaceRepository;
-        this.documentRepository = documentRepository;
-        this.factReconcilerService = factReconcilerService;
         this.assistantService = assistantService;
         this.promptRouterService = promptRouterService;
         this.dashboardService = dashboardService;
-        this.argumentSheetRepository = argumentSheetRepository;
     }
 
     public WorkspaceController(
@@ -121,24 +118,8 @@ public class WorkspaceController {
             @RequestParam(required = false) WorkspaceMode mode
     ) {
         String clerkUserId = getAuthenticatedUserId();
-        List<LegalWorkspace> workspaces = (mode != null)
-                ? workspaceRepository.findByClerkUserIdAndModeAndTemporaryFalseOrderByUpdatedAtDesc(clerkUserId, mode)
-                : workspaceRepository.findByClerkUserIdAndTemporaryFalseOrderByUpdatedAtDesc(clerkUserId);
-
-        List<WorkspaceSummaryItemDTO> summaryItems = workspaces.stream()
-                .map(ws -> {
-                    String linkedTitle = null;
-                    if (ws.getMode() == WorkspaceMode.QUICK_CONSULT && ws.getClientName() != null) {
-                        linkedTitle = ws.getClientName();
-                    }
-                    boolean hasArgs = argumentSheetRepository != null && argumentSheetRepository.existsByWorkspaceId(ws.getWorkspaceId());
-                    return WorkspaceSummaryItemDTO.from(ws, linkedTitle, hasArgs);
-                })
-                .toList();
-
-        return ResponseEntity.ok(summaryItems);
+        return ResponseEntity.ok(orchestratorService.listWorkspaces(clerkUserId, mode));
     }
-
 
     /**
      * GET /api/v1.0/workspaces/{workspaceId}
@@ -149,17 +130,7 @@ public class WorkspaceController {
             @PathVariable UUID workspaceId
     ) {
         String clerkUserId = getAuthenticatedUserId();
-        LegalWorkspace workspace = workspaceRepository.findByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workspace not found: " + workspaceId));
-
-        List<WorkspaceDocument> docs = documentRepository
-                .findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(workspaceId, clerkUserId);
-
-        List<WorkspaceDocumentSummary> docSummaries = docs.stream()
-                .map(WorkspaceDocumentSummary::fromEntity)
-                .toList();
-
-        return ResponseEntity.ok(new WorkspaceDetailResponse(workspace, docSummaries));
+        return ResponseEntity.ok(orchestratorService.getWorkspaceDetail(workspaceId, clerkUserId));
     }
 
     /**
@@ -191,8 +162,8 @@ public class WorkspaceController {
 
         try {
             if (dashboardService != null) {
-                com.app.refirm.dashboard.dto.MatterDashboardDTOs.PromoteToMatterRequest dtoReq =
-                        new com.app.refirm.dashboard.dto.MatterDashboardDTOs.PromoteToMatterRequest(
+                MatterDashboardDTOs.PromoteToMatterRequest dtoReq =
+                        new MatterDashboardDTOs.PromoteToMatterRequest(
                                 request.caseTitle(),
                                 request.clientName(),
                                 request.perspective(),
@@ -220,7 +191,7 @@ public class WorkspaceController {
      * Merges chat history, reconciles facts, moves documents and drafts into the target matter.
      */
     @PostMapping("/{targetMatterWorkspaceId}/attach-chat/{sourceQuickConsultWorkspaceId}")
-    public ResponseEntity<com.app.refirm.dashboard.dto.MatterDashboardDTOs.MatterDashboardResponse> attachChatToMatter(
+    public ResponseEntity<MatterDashboardDTOs.MatterDashboardResponse> attachChatToMatter(
             @PathVariable UUID targetMatterWorkspaceId,
             @PathVariable UUID sourceQuickConsultWorkspaceId
     ) {
@@ -240,7 +211,7 @@ public class WorkspaceController {
      * Returns full Matter Dashboard War-Room payload (Wireframe 3).
      */
     @GetMapping("/{workspaceId}/dashboard")
-    public ResponseEntity<com.app.refirm.dashboard.dto.MatterDashboardDTOs.MatterDashboardResponse> getMatterDashboard(
+    public ResponseEntity<MatterDashboardDTOs.MatterDashboardResponse> getMatterDashboard(
             @PathVariable UUID workspaceId
     ) {
         String clerkUserId = getAuthenticatedUserId();
@@ -299,7 +270,9 @@ public class WorkspaceController {
         if (workspaceIdStr != null && !workspaceIdStr.isBlank() && !"new".equalsIgnoreCase(workspaceIdStr)) {
             try {
                 workspaceId = UUID.fromString(workspaceIdStr);
-            } catch (IllegalArgumentException e) {
+            } catch (OcrProviderUnavailableException e) {
+            throw e;
+        } catch (IllegalArgumentException e) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid workspaceId: " + workspaceIdStr);
             }
         }
@@ -322,27 +295,7 @@ public class WorkspaceController {
             @RequestBody UpdateWorkspaceFactsRequest request
     ) {
         String clerkUserId = getAuthenticatedUserId();
-        LegalWorkspace workspace = workspaceRepository.findByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workspace not found: " + workspaceId));
-
-        if (request == null) {
-            return ResponseEntity.ok(workspace.getFactLedger());
-        }
-
-        if (request.partyPerspective() != null) {
-            workspace.setPartyPerspective(request.partyPerspective());
-        }
-
-        CaseFactLedger updatedLedger = factReconcilerService.applyLawyerOverride(
-                workspace.getFactLedger(),
-                request.updatedFacts(),
-                request.updatedRuleFacts(),
-                request.fieldsToLock()
-        );
-
-        workspace.setFactLedger(updatedLedger);
-        workspaceRepository.save(workspace);
-        return ResponseEntity.ok(updatedLedger);
+        return ResponseEntity.ok(orchestratorService.updateFactLedger(workspaceId, clerkUserId, request));
     }
 
     /**
@@ -374,9 +327,10 @@ public class WorkspaceController {
                     documentType,
                     bytes
             );
-            LegalWorkspace ws = workspaceRepository.findById(workspaceId).orElse(null);
-            int ledgerVersion = ws != null && ws.getFactLedger() != null ? ws.getFactLedger().version() : 1;
+            int ledgerVersion = orchestratorService.getFactLedgerVersion(workspaceId, clerkUserId);
             return ResponseEntity.status(HttpStatus.CREATED).body(WorkspaceDocumentDTO.from(doc, ledgerVersion));
+        } catch (OcrProviderUnavailableException e) {
+            throw e;
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
         } catch (Exception e) {
@@ -399,16 +353,7 @@ public class WorkspaceController {
                 ? headerUserId
                 : getAuthenticatedUserId();
 
-        WorkspaceDocument doc = documentRepository
-                .findByDocumentIdAndWorkspaceIdAndClerkUserId(documentId, workspaceId, clerkUserId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found: " + documentId));
-
-        return ResponseEntity.ok(new DocumentDetailSummaryResponse(
-                doc.getDocumentId(),
-                doc.getFileName(),
-                doc.getOkfManifest(),
-                doc.getStructuredSummary()
-        ));
+        return ResponseEntity.ok(orchestratorService.getDocumentSummary(workspaceId, documentId, clerkUserId));
     }
 
     /**

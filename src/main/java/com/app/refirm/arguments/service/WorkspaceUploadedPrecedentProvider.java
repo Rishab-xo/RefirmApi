@@ -108,7 +108,7 @@ public class WorkspaceUploadedPrecedentProvider implements PrecedentAuthorityPro
             if (documents != null && !documents.isEmpty()) {
                 for (WorkspaceDocument doc : documents) {
                     if (doc.getDocumentType() == DocumentType.JUDGMENT_PRECEDENT
-                            && doc.getIngestionStatus() == IngestionStatus.READY) {
+                            && doc.getIngestionStatus() != null && doc.getIngestionStatus().isUsable()) {
 
                         String authId = doc.getDocumentId().toString();
                         if (seenIds.add(authId)) {
