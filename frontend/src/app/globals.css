@@ -404,3 +404,11 @@
     opacity: 0;
   }
 }
+
+/* Mobile-only height-aware focal visual sizing so the hand + chip sit cleanly beneath CTAs */
+@media (max-width: 767px) {
+  .hero-focal-hand {
+    width: min(96vw, calc((100svh - 295px) * 0.72));
+    min-width: 205px;
+  }
+}

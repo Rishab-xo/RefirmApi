@@ -24,7 +24,7 @@ export function HeroFocalVisual({
   return (
     <div
       className={cn(
-        'pointer-events-none absolute bottom-0 left-1/2 z-10 w-[265px] -translate-x-[34.1%] translate-y-[5svh] select-none sm:w-[325px] md:w-[355px] lg:w-[395px] xl:w-[435px]',
+        'hero-focal-hand pointer-events-none absolute bottom-0 left-1/2 z-10 -translate-x-[34.1%] select-none md:w-[355px] md:translate-y-[5svh] lg:w-[395px] xl:w-[435px]',
         className,
       )}
     >

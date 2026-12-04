@@ -14,9 +14,9 @@ import { WorkspaceChipFloatCard } from './WorkspaceChipFloatCard';
  */
 export function HeroFloatingLayer() {
   return (
-    <div className="pointer-events-none relative z-20 mx-auto h-full w-full max-w-[1440px]">
+    <div className="pointer-events-none relative z-20 mx-auto hidden h-full w-full max-w-[1440px] md:block">
       {/* Tablet / Laptop / Desktop spatial 3D stage (>= 768px) */}
-      <div className="relative hidden h-full w-full [perspective:1200px] md:block">
+      <div className="relative h-full w-full [perspective:1200px]">
         {/* Card 1: Case Summary (Top-Left) */}
         <div className="pointer-events-auto absolute top-[26%] left-3 origin-left scale-[0.65] lg:top-[25%] lg:left-6 lg:scale-[0.82] xl:left-16 xl:scale-100">
           <CaseSummaryFloatCard className="[transform:rotateZ(7deg)_rotateY(8deg)_rotateX(4deg)]" />
@@ -41,12 +41,6 @@ export function HeroFloatingLayer() {
         <div className="pointer-events-auto absolute top-[73%] right-5 origin-right scale-[0.70] lg:top-[72%] lg:right-10 lg:scale-[0.86] xl:right-24 xl:scale-100">
           <PdfToolsFloatCard className="[transform:rotateZ(10deg)_rotateY(-6deg)]" />
         </div>
-      </div>
-
-      {/* Mobile (< 768px): lightweight top strip below main heading keeping centered hand & chip unobstructed */}
-      <div className="scrollbar-none pointer-events-auto flex items-center justify-start gap-2.5 overflow-x-auto px-4 pt-[122px] sm:justify-center md:hidden">
-        <WorkspaceChipFloatCard className="shrink-0" />
-        <CaseTrackingFloatCard className="w-[260px] shrink-0" />
       </div>
     </div>
   );

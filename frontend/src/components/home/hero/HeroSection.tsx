@@ -12,7 +12,7 @@ import { HeroFocalVisual } from './HeroFocalVisual';
  */
 export function HeroSection() {
   return (
-    <section className="relative -mt-16 h-[100svh] max-h-[1040px] min-h-[680px] w-full overflow-hidden border-b border-[#E7E7E4] pt-16">
+    <section className="relative -mt-16 h-[100svh] max-h-[1040px] min-h-[540px] w-full overflow-hidden border-b border-[#E7E7E4] pt-16 md:min-h-[680px]">
       <HeroBackground />
       <HeroFocalVisual />
       <HeroFloatingLayer />
