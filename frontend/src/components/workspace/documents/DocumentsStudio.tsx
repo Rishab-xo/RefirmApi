@@ -1,14 +1,20 @@
 'use client';
 
-import { Eye, FileText, Languages, RefreshCw, X } from 'lucide-react';
+import { Eye, FileText, RefreshCw, Upload, X } from 'lucide-react';
 import { useId, useRef, useState, type DragEvent } from 'react';
-import { Dialog } from '@/components/ui/Dialog';
+import { AiProgress } from '@/components/ui/AiProgress';
+import { Badge, type BadgeVariant } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Dialog, DialogBody, DialogCard, DialogHeader } from '@/components/ui/Dialog';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { StateView } from '@/components/ui/StateView';
 import { getErrorMessage, useApiClient } from '@/lib/api';
+import { cn } from '@/lib/cn';
 import { createQuickConsult, uploadDocument } from '@/lib/workspaces/api';
 import type { WorkspaceDocument, WorkspaceDocumentSummary } from '@/lib/workspaces/types';
 import { PDF_ACCEPT, validatePdfUpload } from '@/lib/workspaces/upload';
 import { formatDateShort } from '@/lib/workspaces/view';
-import '@/styles/DocumentsStudio.css';
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -16,15 +22,17 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function statusLabel(doc: WorkspaceDocumentSummary): string | null {
+function statusInfo(
+  doc: WorkspaceDocumentSummary,
+): { label: string; variant: BadgeVariant } | null {
   switch (doc.ingestionStatus) {
     case 'READY':
-      return 'Searchable';
+      return { label: 'Searchable', variant: 'success' };
     case 'PENDING':
     case 'PROCESSING':
-      return 'Processing…';
+      return { label: 'Processing…', variant: 'warning' };
     case 'FAILED_LOW_QUALITY':
-      return 'Scan quality too low';
+      return { label: 'Scan quality too low', variant: 'danger' };
     default:
       return null;
   }
@@ -51,114 +59,107 @@ export function DocumentsStudio({
   const titleId = useId();
 
   return (
-    <div className="documents-studio-container">
-      <div className="documents-page-header">
-        <h1 className="documents-main-title">Documents</h1>
-        <p className="documents-main-subtitle">
-          Bring documents into Refirm, make scans searchable, and keep them with your matters.
+    <div className="mx-auto max-w-[1120px] px-4 py-8 sm:px-6">
+      <PageHeader
+        title="Documents"
+        subtitle="Bring documents into Refirm, make scans searchable, and keep them with your matters."
+      />
+
+      <div className="mb-8 flex flex-col gap-3">
+        <button
+          type="button"
+          className="card card-interactive flex items-start gap-4 text-left"
+          onClick={() => setUploadOpen(true)}
+        >
+          <div
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-accent-50 text-accent-600"
+            aria-hidden="true"
+          >
+            <Upload size={20} />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">Upload &amp; OCR a document</h2>
+            <p className="mt-1 text-base text-gray-500">
+              Turn scanned PDFs and court records into searchable working legal documents
+            </p>
+          </div>
+        </button>
+
+        <p className="text-xs text-gray-400">
+          Coming soon: Legal document translation that preserves structure and legal terms.
         </p>
       </div>
 
-      <div className="documents-action-cards-grid">
-        <button type="button" className="doc-feature-card" onClick={() => setUploadOpen(true)}>
-          <div className="doc-card-icon-wrap" aria-hidden="true">
-            <svg
-              className="doc-card-svg-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#18181b"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M4 8V5a1 1 0 0 1 1-1h3" />
-              <path d="M16 4h3a1 1 0 0 1 1 1v3" />
-              <path d="M20 16v3a1 1 0 0 1-1 1h-3" />
-              <path d="M8 20H5a1 1 0 0 1-1-1v-3" />
-              <rect x="8" y="7" width="8" height="10" rx="1" />
-              <path d="M10 10h4" />
-              <path d="M10 13h4" />
-            </svg>
-          </div>
-          <div className="doc-card-text-col">
-            <h2 className="doc-card-title">OCR</h2>
-            <p className="doc-card-desc">Turn scans into working legal documents</p>
-          </div>
-        </button>
-
-        <button type="button" className="doc-feature-card" disabled title="Coming soon">
-          <div className="doc-card-icon-wrap" aria-hidden="true">
-            <Languages size={22} />
-          </div>
-          <div className="doc-card-text-col">
-            <h2 className="doc-card-title">
-              Translation <span className="coming-soon-tag">Coming soon</span>
-            </h2>
-            <p className="doc-card-desc">Legal translation that keeps the document intact</p>
-          </div>
-        </button>
-      </div>
-
-      <section className="your-documents-section" aria-labelledby="your-docs-heading">
-        <h2 className="your-documents-heading" id="your-docs-heading">
+      <section aria-labelledby="your-docs-heading">
+        <h2 className="mb-4 text-lg font-semibold text-gray-900" id="your-docs-heading">
           Your documents
         </h2>
 
         {loading && documents.length === 0 ? (
-          <div className="documents-empty-state" role="status">
-            <RefreshCw size={20} className="spin" aria-hidden="true" />
-          </div>
+          <Card>
+            <StateView kind="loading" compact title="Loading documents…" />
+          </Card>
         ) : documents.length === 0 ? (
-          <div className="documents-empty-state">
-            <div className="empty-state-title">No documents yet</div>
-            <p className="empty-state-body">
-              {workspaceId
-                ? 'Upload a PDF above. Once Refirm has read a document, it stays here, ready for Review and your matter without uploading it again.'
-                : 'Upload a PDF above to start. Refirm will create a consultation to keep it in.'}
-            </p>
-          </div>
+          <Card>
+            <StateView
+              kind="empty"
+              icon={<FileText size={24} aria-hidden="true" />}
+              title="No documents yet"
+              text={
+                workspaceId
+                  ? 'Upload a PDF above. Once Refirm has read a document, it stays here, ready for Review and your matter without uploading it again.'
+                  : 'Upload a PDF above to start. Refirm will create a consultation to keep it in.'
+              }
+            />
+          </Card>
         ) : (
-          <ul className="documents-populated-list" style={{ listStyle: 'none' }}>
-            {documents.map((doc) => {
-              const status = statusLabel(doc);
-              return (
-                <li key={doc.documentId} className="document-list-row">
-                  <div className="doc-row-left">
-                    <div className="doc-type-icon" aria-hidden="true">
-                      <FileText size={20} />
-                    </div>
-                    <div className="doc-row-info">
-                      <strong className="doc-file-name">{doc.fileName}</strong>
-                      <div className="doc-meta-tags">
-                        <span>
-                          {doc.totalPages} page{doc.totalPages !== 1 ? 's' : ''}
-                        </span>
-                        {doc.createdAt && (
-                          <>
-                            <span className="meta-sep" aria-hidden="true">
-                              •
-                            </span>
-                            <span>{formatDateShort(doc.createdAt)}</span>
-                          </>
-                        )}
-                        {status && <span className="doc-job-badge">{status}</span>}
+          <Card className="p-0 overflow-hidden">
+            <ul className="flex list-none flex-col divide-y divide-gray-100">
+              {documents.map((doc) => {
+                const status = statusInfo(doc);
+                return (
+                  <li
+                    key={doc.documentId}
+                    className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-gray-50"
+                  >
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <div
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-gray-100 text-gray-600"
+                        aria-hidden="true"
+                      >
+                        <FileText size={20} />
+                      </div>
+                      <div className="min-w-0">
+                        <strong className="block truncate text-base font-semibold text-gray-900">
+                          {doc.fileName}
+                        </strong>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                          <span>
+                            {doc.totalPages} page{doc.totalPages !== 1 ? 's' : ''}
+                          </span>
+                          {doc.createdAt && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{formatDateShort(doc.createdAt)}</span>
+                            </>
+                          )}
+                          {status && <Badge variant={status.variant}>{status.label}</Badge>}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="doc-row-actions">
-                    <button
-                      type="button"
-                      className="btn-doc-row-action"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => onOpenReview(doc.documentId)}
                     >
-                      <Eye size={15} aria-hidden="true" />
+                      <Eye size={14} aria-hidden="true" />
                       <span>Review</span>
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
         )}
       </section>
 
@@ -166,7 +167,7 @@ export function DocumentsStudio({
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
         labelledBy={titleId}
-        className="app-dialog doc-upload-dialog"
+        className="app-dialog w-[min(520px,calc(100vw-32px))]"
       >
         {uploadOpen && (
           <UploadDocumentForm
@@ -230,119 +231,102 @@ function UploadDocumentForm({
   };
 
   return (
-    <div className="doc-modal-card">
-      <div className="doc-modal-header">
-        <div className="doc-modal-title-col">
-          <h3 className="doc-modal-title" id={titleId}>
-            Scan a document with OCR
-          </h3>
-          <p className="doc-modal-subtitle">
-            Extract searchable, selectable text from scanned legal PDFs and court records.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="doc-modal-close-btn"
-          onClick={onClose}
-          aria-label="Close"
-          disabled={isUploading}
-        >
-          <X size={18} aria-hidden="true" />
-        </button>
-      </div>
-
-      <input
-        ref={inputRef}
-        type="file"
-        accept={PDF_ACCEPT}
-        hidden
-        onChange={(event) => {
-          selectFile(event.target.files?.[0]);
-          event.target.value = '';
-        }}
+    <DialogCard>
+      <DialogHeader
+        title="Scan a document with OCR"
+        titleId={titleId}
+        onClose={isUploading ? undefined : onClose}
       />
 
-      <div
-        className={`doc-dropzone-box${isDragOver ? ' is-drag-over' : ''}${file ? ' has-file' : ''}`}
-        onDragOver={(event) => {
-          event.preventDefault();
-          setIsDragOver(true);
-        }}
-        onDragLeave={() => setIsDragOver(false)}
-        onDrop={handleDrop}
-      >
-        <div className="dropzone-cloud-icon" aria-hidden="true">
-          <svg
-            width="40"
-            height="40"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="#9ca3af"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+      <DialogBody>
+        <p className="text-sm text-gray-500">
+          Extract searchable, selectable text from scanned legal PDFs and court records.
+        </p>
+
+        <input
+          ref={inputRef}
+          type="file"
+          accept={PDF_ACCEPT}
+          hidden
+          onChange={(event) => {
+            selectFile(event.target.files?.[0]);
+            event.target.value = '';
+          }}
+        />
+
+        <div
+          className={cn(
+            'flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed p-8 text-center transition-colors',
+            isDragOver
+              ? 'border-accent-500 bg-accent-50'
+              : file
+                ? 'border-accent-500/40 bg-gray-50'
+                : 'border-gray-200 bg-gray-50',
+          )}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setIsDragOver(true);
+          }}
+          onDragLeave={() => setIsDragOver(false)}
+          onDrop={handleDrop}
+        >
+          <Upload size={32} className="text-gray-400" aria-hidden="true" />
+
+          {file ? (
+            <div className="flex flex-col items-center gap-3">
+              <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-800 shadow-sm">
+                <FileText size={16} className="text-accent-600" aria-hidden="true" />
+                <strong className="font-semibold">{file.name}</strong>
+                <span className="text-gray-500">({formatFileSize(file.size)})</span>
+                <button
+                  type="button"
+                  className="text-gray-400 hover:text-gray-700"
+                  onClick={() => setFile(null)}
+                  aria-label="Remove selected file"
+                  disabled={isUploading}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+              <Button variant="primary" size="md" onClick={handleUpload} disabled={isUploading}>
+                {isUploading ? (
+                  <>
+                    <RefreshCw className="spin" size={14} aria-hidden="true" />
+                    <span>Reading document…</span>
+                  </>
+                ) : (
+                  <span>Run OCR Scan</span>
+                )}
+              </Button>
+              {isUploading && <AiProgress label="Extracting pages and indexing legal facts…" />}
+            </div>
+          ) : (
+            <div className="text-sm text-gray-600">
+              <div className="font-semibold text-gray-900">Drop a PDF here</div>
+              <div className="mt-1">
+                or{' '}
+                <button
+                  type="button"
+                  className="font-semibold text-accent-600 underline hover:text-accent-700"
+                  onClick={() => inputRef.current?.click()}
+                >
+                  browse files
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {error && (
+          <div
+            className="rounded-md border border-danger-600/20 bg-danger-50 px-3 py-2 text-sm text-danger-700"
+            role="alert"
           >
-            <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
-            <path d="M12 12v9" />
-            <path d="m16 16-4-4-4 4" />
-          </svg>
-        </div>
-
-        {file ? (
-          <div className="dropzone-file-selected">
-            <div className="selected-file-badge">
-              <FileText size={16} color="#4f46e5" aria-hidden="true" />
-              <strong>{file.name}</strong>
-              <span>({formatFileSize(file.size)})</span>
-              <button
-                type="button"
-                className="btn-clear-selected-file"
-                onClick={() => setFile(null)}
-                aria-label="Remove selected file"
-                disabled={isUploading}
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
-            <button
-              type="button"
-              className="btn-process-submit"
-              onClick={handleUpload}
-              disabled={isUploading}
-            >
-              {isUploading ? (
-                <>
-                  <RefreshCw className="spin" size={15} aria-hidden="true" />
-                  <span>Reading document…</span>
-                </>
-              ) : (
-                <span>Run OCR Scan</span>
-              )}
-            </button>
+            {error}
           </div>
-        ) : (
-          <>
-            <div className="dropzone-main-text">Drop a PDF here</div>
-            <div className="dropzone-sub-link">
-              or{' '}
-              <button
-                type="button"
-                className="browse-files-link"
-                onClick={() => inputRef.current?.click()}
-              >
-                browse files
-              </button>
-            </div>
-          </>
         )}
-      </div>
-
-      {error && (
-        <div className="delete-modal-error-banner" role="alert" style={{ marginTop: 12 }}>
-          {error}
-        </div>
-      )}
-      <div className="doc-modal-footer-credit-note">PDF only · up to 5 MB</div>
-    </div>
+        <div className="text-center text-xs text-gray-400">PDF only · up to 5 MB</div>
+      </DialogBody>
+    </DialogCard>
   );
 }

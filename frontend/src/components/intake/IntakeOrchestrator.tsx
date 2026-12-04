@@ -1,13 +1,16 @@
 'use client';
 
-import { AlertOctagon, ArrowRight, RotateCcw, Scale, Send } from 'lucide-react';
+import { ArrowRight, RotateCcw, Scale, Send } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Field, Textarea } from '@/components/ui/Field';
+import { StateView } from '@/components/ui/StateView';
 import { getErrorMessage, isAbortError, useApiClient } from '@/lib/api';
 import { submitPipelineBrief } from '@/lib/intake/api';
 import { IntakeProgressIndicator } from './IntakeProgressIndicator';
 import { LegalBriefViewer } from './LegalBriefViewer';
-import '@/styles/IntakeWorkflow.css';
-import '@/styles/JudgmentsPage.css';
 
 const MAX_NARRATIVE_LENGTH = 10_000;
 
@@ -75,70 +78,65 @@ export function IntakeOrchestrator() {
   };
 
   return (
-    <div className="intake-workflow-wrapper fade-in">
+    <div className="fade-in mx-auto max-w-[760px]">
       {phase.kind === 'submitting' && <IntakeProgressIndicator />}
 
-      {phase.kind === 'complete' && <LegalBriefViewer brief={phase.brief} onRestart={restart} />}
+      {phase.kind === 'complete' && (
+        <LegalBriefViewer brief={phase.brief} narrative={trimmed} onRestart={restart} />
+      )}
 
       {phase.kind === 'error' && (
-        <div className="intake-error-card fade-in" role="alert">
-          <div className="error-icon-badge" aria-hidden="true">
-            <AlertOctagon size={28} />
-          </div>
-          <h3 className="error-title">Unable to Generate Legal Battle Plan</h3>
-          <p className="error-message">{phase.message}</p>
-          <div className="error-actions">
-            <button type="button" className="brief-btn brief-btn-primary" onClick={submit}>
-              <ArrowRight size={16} aria-hidden="true" />
-              <span>Try Again</span>
-            </button>
-            <button type="button" className="brief-btn brief-btn-secondary" onClick={restart}>
-              <RotateCcw size={16} aria-hidden="true" />
-              <span>Start Over</span>
-            </button>
-          </div>
-        </div>
+        <Card className="fade-in shadow-md">
+          <StateView
+            kind="error"
+            title="We couldn't create the assessment"
+            text={phase.message}
+            action={
+              <>
+                <Button variant="primary" onClick={submit}>
+                  <ArrowRight size={16} aria-hidden="true" />
+                  <span>Try again</span>
+                </Button>
+                <Button variant="secondary" onClick={restart}>
+                  <RotateCcw size={16} aria-hidden="true" />
+                  <span>Start over</span>
+                </Button>
+              </>
+            }
+          />
+        </Card>
       )}
 
       {phase.kind === 'idle' && (
-        <div className="intake-idle-card">
-          <div className="intake-card-header">
-            <div className="intake-icon-badge" aria-hidden="true">
+        <Card className="p-5 shadow-md sm:p-8">
+          <div className="mb-4 flex items-start gap-4">
+            <div
+              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent-50 text-accent-600"
+              aria-hidden="true"
+            >
               <Scale size={24} />
             </div>
-            <div>
-              <span className="intake-badge">Two-Pass Reasoning Pipeline</span>
-              <h1 className="intake-card-title">Describe Your Legal Dispute</h1>
+            <div className="min-w-0">
+              <Badge variant="accent" className="mb-2">
+                AI case intake
+              </Badge>
+              <h1 className="text-2xl leading-tight font-bold tracking-tight text-gray-900">
+                Describe your legal dispute
+              </h1>
             </div>
           </div>
 
-          <p className="intake-prompt-desc">
+          <p className="mb-6 text-base leading-normal text-gray-500">
             Provide the facts in plain language. Detail the parties involved (who paid vs. who
             suffered the breach), and relevant dates and financial amounts. Our pipeline will
             extract structured facts, pin governing statutes from 163 Bare Acts, and formulate a
-            court-ready strategic battle plan.
+            court-ready pre-litigation assessment.
           </p>
 
           <form onSubmit={handleSubmit}>
-            <div style={{ marginBottom: 16 }}>
-              <label
-                htmlFor={textareaId}
-                style={{
-                  display: 'block',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  color: '#444',
-                  marginBottom: 6,
-                }}
-              >
-                Dispute Narrative{' '}
-                <span style={{ color: '#e65100' }} aria-hidden="true">
-                  *
-                </span>
-              </label>
-              <textarea
+            <Field label="Dispute narrative" htmlFor={textareaId} required className="mb-4">
+              <Textarea
                 id={textareaId}
-                className="intake-story-textarea"
                 value={narrative}
                 onChange={(event) => setNarrative(event.target.value)}
                 placeholder="e.g., I bought a flat from Apex Builders in Gurugram, but my father paid the 10 Lakh booking amount from his SBI account. The builder is 2 years delayed..."
@@ -146,42 +144,46 @@ export function IntakeOrchestrator() {
                 maxLength={MAX_NARRATIVE_LENGTH}
                 required
               />
-            </div>
+            </Field>
 
-            <div className="intake-idle-footer">
-              <span className="intake-counter-hint">
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-xs text-gray-500">
                 {trimmed.length.toLocaleString('en-IN')} /{' '}
                 {MAX_NARRATIVE_LENGTH.toLocaleString('en-IN')} characters
               </span>
-              <button
+              <Button
                 type="submit"
-                className="intake-submit-btn"
+                variant="primary"
+                size="lg"
+                className="w-full sm:w-auto"
                 disabled={!trimmed || isSubmitting}
                 title={trimmed ? undefined : 'Please describe your dispute first'}
               >
-                <span>Synthesize Legal Battle Plan</span>
-                <Send size={18} aria-hidden="true" />
-              </button>
+                <span>Get legal assessment</span>
+                <Send size={16} aria-hidden="true" />
+              </Button>
             </div>
           </form>
 
-          <div className="intake-suggestions">
-            <p className="intake-suggestions-label">Or select a sample situation:</p>
-            <div className="intake-chips-container">
+          <div className="mt-6 border-t border-gray-100 pt-5">
+            <p className="mb-3 text-sm font-semibold text-gray-700">
+              Or select a sample situation:
+            </p>
+            <div className="flex flex-col gap-2">
               {EXAMPLE_DISPUTES.map((example) => (
                 <button
                   key={example}
                   type="button"
-                  className="intake-chip"
+                  className="w-full truncate rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-left text-sm text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-100"
                   title={example}
                   onClick={() => setNarrative(example)}
                 >
-                  {example.slice(0, 60)}…
+                  {example}
                 </button>
               ))}
             </div>
           </div>
-        </div>
+        </Card>
       )}
     </div>
   );

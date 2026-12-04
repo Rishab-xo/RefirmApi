@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/Badge';
 import type { IracBrief } from '@/lib/judgments/types';
 
 /** Structured IRAC brief (Issues, Rules, Application, Conclusion) for a judgment. */
@@ -17,31 +18,33 @@ export function JudgmentIracBriefView({ iracBrief }: { iracBrief: IracBrief | nu
 
   if (!hasContent) {
     return (
-      <div className="irac-content-view">
-        <div className="irac-block">
-          <span className="irac-label">IRAC brief not available</span>
-          <p>
-            A structured brief has not been generated for this judgment yet. You can read the full
-            text or explore its related authorities.
-          </p>
-        </div>
+      <div className="rounded-md border border-gray-200 bg-gray-50 p-4">
+        <div className="mb-1 text-sm font-semibold text-gray-900">IRAC brief not available</div>
+        <p className="text-sm leading-normal text-gray-500">
+          A structured brief has not been generated for this judgment yet. You can read the full
+          text or explore its related authorities.
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="irac-content-view">
+    <div className="flex flex-col gap-4 text-base leading-normal text-gray-700">
       {facts && (
-        <div className="irac-block">
-          <span className="irac-label">Facts:</span>
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-semibold tracking-wider text-gray-500 uppercase">
+            Facts
+          </span>
           <p>{facts}</p>
         </div>
       )}
 
       {issuesFramed.length > 0 && (
-        <div className="irac-block">
-          <span className="irac-label">Issues Framed:</span>
-          <ul>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-semibold tracking-wider text-gray-500 uppercase">
+            Issues Framed
+          </span>
+          <ul className="flex list-disc flex-col gap-1 pl-5">
             {issuesFramed.map((issue, i) => (
               <li key={i}>{issue}</li>
             ))}
@@ -50,32 +53,34 @@ export function JudgmentIracBriefView({ iracBrief }: { iracBrief: IracBrief | nu
       )}
 
       {provisionsCited.length > 0 && (
-        <div className="irac-block">
-          <span className="irac-label">Statutes &amp; Provisions Cited:</span>
-          <div className="prov-tags">
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-semibold tracking-wider text-gray-500 uppercase">
+            Statutes &amp; Provisions Cited
+          </span>
+          <div className="flex flex-wrap gap-1.5">
             {provisionsCited.map((provision, i) => (
-              <span key={i} className="prov-pill">
+              <Badge key={i} variant="neutral">
                 {provision}
-              </span>
+              </Badge>
             ))}
           </div>
         </div>
       )}
 
       {ratioDecidendi && (
-        <div className="irac-block ratio-box">
-          <span className="irac-label" style={{ color: '#047857' }}>
-            Ratio Decidendi:
+        <div className="rounded-md border border-success-700/20 bg-success-50 p-4">
+          <span className="mb-1 block text-xs font-semibold tracking-wider text-success-700 uppercase">
+            Ratio Decidendi
           </span>
-          <p>
-            <strong>{ratioDecidendi}</strong>
-          </p>
+          <p className="font-semibold text-gray-900">{ratioDecidendi}</p>
         </div>
       )}
 
       {finalOrderHeld && (
-        <div className="irac-block">
-          <span className="irac-label">Final Order Held:</span>
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-semibold tracking-wider text-gray-500 uppercase">
+            Final Order Held
+          </span>
           <p>{finalOrderHeld}</p>
         </div>
       )}

@@ -2,15 +2,18 @@
 
 import { Calendar, RefreshCw, Scale } from 'lucide-react';
 import { useCallback, useRef, useState, type ChangeEvent } from 'react';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card, SectionHeader } from '@/components/ui/Card';
+import { StateView } from '@/components/ui/StateView';
 import { useToast } from '@/components/ui/Toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { getErrorMessage, useApiClient } from '@/lib/api';
 import { getMatterDashboard, uploadDocument } from '@/lib/workspaces/api';
 import type { LegalWorkspace, MatterArgumentSheetSummary } from '@/lib/workspaces/types';
 import { PDF_ACCEPT, validatePdfUpload } from '@/lib/workspaces/upload';
-import { formatDateDmy, formatDateShort } from '@/lib/workspaces/view';
+import { formatDateShort } from '@/lib/workspaces/view';
 import { AuthorityDrawer } from './AuthorityDrawer';
-import '@/styles/MatterWarRoomDashboard.css';
 
 interface MatterDashboardProps {
   workspace: LegalWorkspace;
@@ -69,24 +72,25 @@ export function MatterDashboard({
   };
 
   if (loading && !dashboard) {
-    return (
-      <div className="case-file-loading-state" role="status">
-        <RefreshCw className="spin" size={24} aria-hidden="true" />
-        <span>Loading case file…</span>
-      </div>
-    );
+    return <StateView kind="loading" title="Loading case file…" />;
   }
 
   if (error || !dashboard) {
     return (
-      <div className="case-file-view-container">
-        <div className="search-error-banner" role="alert">
-          <span>{error ?? 'This matter could not be loaded.'}</span>
-          <button type="button" className="search-error-retry-btn" onClick={reload}>
-            <RefreshCw size={13} aria-hidden="true" />
-            <span>Retry</span>
-          </button>
-        </div>
+      <div className="mx-auto max-w-[1120px] px-4 py-8 sm:px-6">
+        <Card>
+          <StateView
+            kind="error"
+            title="Could not load matter"
+            text={error ?? 'This matter could not be loaded.'}
+            action={
+              <Button variant="secondary" size="sm" onClick={reload}>
+                <RefreshCw size={14} aria-hidden="true" />
+                <span>Retry</span>
+              </Button>
+            }
+          />
+        </Card>
       </div>
     );
   }
@@ -98,7 +102,7 @@ export function MatterDashboard({
   const courtCases = dashboard.courtCasesTracked;
 
   return (
-    <div className="case-file-view-container">
+    <div className="mx-auto flex max-w-[1120px] flex-col gap-6 px-4 py-8 sm:px-6">
       <input
         ref={fileInputRef}
         type="file"
@@ -107,268 +111,277 @@ export function MatterDashboard({
         onChange={handleFileChange}
       />
 
-      <div className="case-file-dates-row">
-        {workspace.createdAt && <span>Created {formatDateDmy(workspace.createdAt)}</span>}
-        {workspace.updatedAt && <span>Last edited {formatDateDmy(workspace.updatedAt)}</span>}
-      </div>
+      <div>
+        <div className="mb-2 flex flex-wrap gap-3 text-xs text-gray-500">
+          {workspace.createdAt && <span>Created {formatDateShort(workspace.createdAt)}</span>}
+          {workspace.updatedAt && <span>Last edited {formatDateShort(workspace.updatedAt)}</span>}
+        </div>
 
-      <div className="case-file-header-row">
-        <h1 className="case-file-title">{workspace.title || 'Untitled Matter'}</h1>
-        <button type="button" className="btn-new-chat-pill" onClick={onStartChat}>
-          <span>New chat with matter</span>
-        </button>
-      </div>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-2xl leading-tight font-bold tracking-tight text-gray-900">
+            {workspace.title || 'Untitled Matter'}
+          </h1>
+          <Button variant="primary" size="md" onClick={onStartChat}>
+            <span>New chat with matter</span>
+          </Button>
+        </div>
 
-      <div className="case-file-stats-line">
-        <span>
+        <div className="mt-2 text-sm text-gray-500">
           {chats.length} chat{chats.length !== 1 ? 's' : ''} · {files.length} file
           {files.length !== 1 ? 's' : ''}
-        </span>
-      </div>
+        </div>
 
-      <div className="case-file-desc-row">
-        <button type="button" className="btn-add-desc" disabled title="Coming soon">
-          + Add description
-          <span className="coming-soon-tag">Coming soon</span>
-        </button>
+        <div className="mt-3">
+          <Button variant="ghost" size="sm" disabled title="Coming soon">
+            <span>+ Add description</span>
+            <Badge variant="neutral">Coming soon</Badge>
+          </Button>
+        </div>
       </div>
 
       {/* ─── COURT CASES ─── */}
-      <section className="case-file-section" aria-labelledby="court-cases-heading">
-        <div className="case-section-header">
-          <h2 className="section-title" id="court-cases-heading">
-            Court cases
-          </h2>
-          <button type="button" className="btn-section-action" disabled title="Coming soon">
-            + Track a case
-            <span className="coming-soon-tag">Coming soon</span>
-          </button>
-        </div>
+      <Card>
+        <SectionHeader
+          headingId="court-cases-heading"
+          title="Court cases"
+          badge={courtCases.length > 0 ? <Badge variant="warning">Demo data</Badge> : undefined}
+          action={
+            <Button variant="ghost" size="sm" disabled title="Coming soon">
+              <span>+ Track a case</span>
+              <Badge variant="neutral">Coming soon</Badge>
+            </Button>
+          }
+        />
 
         {courtCases.length > 0 ? (
-          <div className="court-cases-cards-wrap">
+          <div className="flex flex-col gap-3">
             {courtCases.map((courtCase, index) => (
-              <div key={courtCase.cnrNumber ?? index} className="court-case-item-card">
-                <div className="court-case-info-group">
-                  {courtCase.cnrNumber && (
-                    <span className="case-cnr-pill">{courtCase.cnrNumber}</span>
-                  )}
-                  <h4 className="case-court-heading">{courtCase.courtName}</h4>
+              <div
+                key={courtCase.cnrNumber ?? index}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-gray-200 bg-gray-50 p-3.5"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  {courtCase.cnrNumber && <Badge variant="accent">{courtCase.cnrNumber}</Badge>}
+                  <h3 className="text-base font-semibold text-gray-900">{courtCase.courtName}</h3>
                 </div>
                 {courtCase.nextHearingDate && (
-                  <div className="case-hearing-pill">
-                    <Calendar size={13} aria-hidden="true" />
+                  <Badge variant="neutral">
+                    <Calendar size={12} aria-hidden="true" />
                     <span>Next: {courtCase.nextHearingDate}</span>
-                  </div>
+                  </Badge>
                 )}
               </div>
             ))}
           </div>
         ) : (
-          <div className="empty-court-cases-banner">
+          <p className="rounded-md bg-gray-50 px-4 py-3 text-sm text-gray-500">
             No court cases in this Matter. Case tracking by CNR is coming soon.
-          </div>
+          </p>
         )}
-      </section>
+      </Card>
 
       {/* ─── CHATS & FILES ─── */}
-      <div className="case-file-two-col-grid">
-        <section className="case-col-card" aria-labelledby="chats-heading">
-          <div className="case-col-header">
-            <div className="col-title-group">
-              <h2 className="col-title" id="chats-heading">
-                Chats
-              </h2>
-              <span className="count-pill">{chats.length}</span>
-            </div>
-            <button type="button" className="btn-col-action" onClick={onStartChat}>
-              + New
-            </button>
-          </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card>
+          <SectionHeader
+            headingId="chats-heading"
+            title="Chats"
+            badge={<Badge variant="neutral">{chats.length}</Badge>}
+            action={
+              <Button variant="ghost" size="sm" onClick={onStartChat}>
+                + New
+              </Button>
+            }
+          />
 
-          <div className="case-col-items-list">
-            {chats.length > 0 ? (
-              chats.map((chat) => (
+          {chats.length > 0 ? (
+            <div className="flex flex-col divide-y divide-gray-100">
+              {chats.map((chat) => (
                 <button
                   key={chat.chatThreadId}
                   type="button"
-                  className="case-list-item-row"
+                  className="list-row flex-col items-start text-left"
                   onClick={() => onOpenChat(chat.chatThreadId)}
                 >
-                  <div className="item-primary-text">{chat.title || 'Discussion'}</div>
-                  <div className="item-secondary-sub">
+                  <div className="text-base font-semibold text-gray-900">
+                    {chat.title || 'Discussion'}
+                  </div>
+                  <div className="text-xs text-gray-500">
                     {chat.subtitleBadges.join(' · ')}
                     {chat.updatedAt ? ` · ${formatDateShort(chat.updatedAt)}` : ''}
                   </div>
                 </button>
-              ))
-            ) : (
-              <div className="case-empty-column-box">
-                <p className="case-empty-column-text">No chats in this Matter yet.</p>
-                <button type="button" className="btn-empty-start-chat" onClick={onStartChat}>
-                  + Start a chat
-                </button>
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section className="case-col-card" aria-labelledby="files-heading">
-          <div className="case-col-header">
-            <div className="col-title-group">
-              <h2 className="col-title" id="files-heading">
-                Files
-              </h2>
-              <span className="count-pill">{files.length}</span>
+              ))}
             </div>
-            <button
-              type="button"
-              className="btn-col-action"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
-            >
-              {isUploading ? 'Uploading…' : '+ Upload'}
-            </button>
-          </div>
+          ) : (
+            <StateView
+              kind="empty"
+              compact
+              title="No chats yet"
+              text="No chats in this Matter yet."
+              action={
+                <Button variant="secondary" size="sm" onClick={onStartChat}>
+                  + Start a chat
+                </Button>
+              }
+            />
+          )}
+        </Card>
 
-          <div className="case-col-items-list">
-            {files.length > 0 ? (
-              files.map((file) => (
+        <Card>
+          <SectionHeader
+            headingId="files-heading"
+            title="Files"
+            badge={<Badge variant="neutral">{files.length}</Badge>}
+            action={
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploading}
+              >
+                {isUploading ? 'Uploading…' : '+ Upload'}
+              </Button>
+            }
+          />
+
+          {files.length > 0 ? (
+            <div className="flex flex-col divide-y divide-gray-100">
+              {files.map((file) => (
                 <button
                   key={file.documentId}
                   type="button"
-                  className="case-list-item-row"
+                  className="list-row flex-col items-start text-left"
                   onClick={() => onOpenDocument(file.documentId)}
                 >
-                  <div className="item-primary-text">{file.fileName || 'Document'}</div>
-                  <div className="item-secondary-sub">
+                  <div className="text-base font-semibold text-gray-900">
+                    {file.fileName || 'Document'}
+                  </div>
+                  <div className="text-xs text-gray-500">
                     {file.totalPages} page{file.totalPages !== 1 ? 's' : ''}
                     {file.ingestionStatus !== 'READY'
                       ? ` · ${file.ingestionStatus.replace(/_/g, ' ').toLowerCase()}`
                       : ''}
                   </div>
                 </button>
-              ))
-            ) : (
-              <div className="case-empty-column-box">
-                <p className="case-empty-column-text">No files in this Matter.</p>
-                <button
-                  type="button"
-                  className="btn-empty-upload-file"
+              ))}
+            </div>
+          ) : (
+            <StateView
+              kind="empty"
+              compact
+              title="No files yet"
+              text="No files in this Matter."
+              action={
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isUploading}
                 >
                   {isUploading ? 'Uploading…' : '+ Upload PDF'}
-                </button>
-              </div>
-            )}
-          </div>
-        </section>
+                </Button>
+              }
+            />
+          )}
+        </Card>
       </div>
 
       {/* ─── ARGUMENT SHEETS ─── */}
-      <section
-        className="case-file-section argument-sheets-section"
-        aria-labelledby="sheets-heading"
-      >
-        <div className="case-section-header">
-          <div className="col-title-group">
-            <Scale size={16} color="#4f46e5" aria-hidden="true" />
-            <h2 className="col-title" id="sheets-heading">
-              Courtroom Argument Sheets
-            </h2>
-            <span className="count-pill">{sheets.length}</span>
-          </div>
-          <button
-            type="button"
-            className="btn-section-action"
-            onClick={() => onOpenArguments(null)}
-          >
-            + New Argument Session
-          </button>
-        </div>
+      <Card>
+        <SectionHeader
+          headingId="sheets-heading"
+          title={
+            <span className="inline-flex items-center gap-2">
+              <Scale size={16} className="text-accent-600" aria-hidden="true" />
+              <span>Courtroom argument sheets</span>
+            </span>
+          }
+          badge={<Badge variant="neutral">{sheets.length}</Badge>}
+          action={
+            <Button variant="ghost" size="sm" onClick={() => onOpenArguments(null)}>
+              + New argument session
+            </Button>
+          }
+        />
 
-        <div className="case-arg-sheets-list">
-          {sheets.length > 0 ? (
-            sheets.map((sheet) => (
+        {sheets.length > 0 ? (
+          <div className="flex flex-col divide-y divide-gray-100">
+            {sheets.map((sheet) => (
               <button
                 key={sheet.sheetId}
                 type="button"
-                className="case-list-item-row arg-sheet-item-row"
+                className="list-row flex-col items-start text-left"
                 onClick={() => onOpenArguments(sheet)}
               >
-                <div
-                  className="item-primary-text"
-                  style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
-                >
-                  <span className="arg-version-badge">v{sheet.version || 1}</span>
-                  <span className="arg-sheet-title">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="accent">v{sheet.version || 1}</Badge>
+                  <span className="text-base font-semibold text-gray-900">
                     {sheet.title || `Argument Sheet v${sheet.version || 1}`}
                   </span>
-                  {sheet.stale && <span className="arg-stale-tag">Needs Refresh</span>}
+                  {sheet.stale && <Badge variant="danger">Needs Refresh</Badge>}
                 </div>
-                <div className="item-secondary-sub">
+                <div className="text-xs text-gray-500">
                   {sheet.updatedAt
                     ? `Updated ${formatDateShort(sheet.updatedAt)}`
                     : 'Ready for hearing'}{' '}
                   · Courtroom Dossier
                 </div>
               </button>
-            ))
-          ) : (
-            <div className="case-empty-column-box">
-              <p className="case-empty-column-text">
-                No courtroom argument sheets generated for this Matter yet.
-              </p>
-              <button
-                type="button"
-                className="btn-empty-start-chat"
-                onClick={() => onOpenArguments(null)}
-              >
+            ))}
+          </div>
+        ) : (
+          <StateView
+            kind="empty"
+            compact
+            title="No argument sheets yet"
+            text="No courtroom argument sheets generated for this Matter yet."
+            action={
+              <Button variant="secondary" size="sm" onClick={() => onOpenArguments(null)}>
                 + Prepare Arguments
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
+              </Button>
+            }
+          />
+        )}
+      </Card>
 
       {/* ─── AUTHORITIES ─── */}
-      <section className="case-file-section authorities-section" aria-labelledby="auth-heading">
-        <div className="case-section-header">
-          <div className="col-title-group">
-            <h2 className="col-title" id="auth-heading">
-              Authorities
-            </h2>
-            <span className="count-pill">{authorities.length}</span>
-          </div>
-        </div>
+      <Card>
+        <SectionHeader
+          headingId="auth-heading"
+          title="Authorities"
+          badge={<Badge variant="neutral">{authorities.length}</Badge>}
+        />
 
-        <div className="case-authorities-list">
-          {authorities.length > 0 ? (
-            authorities.map((authority) => (
+        {authorities.length > 0 ? (
+          <div className="flex flex-col divide-y divide-gray-100">
+            {authorities.map((authority) => (
               <button
                 key={authority.authorityId}
                 type="button"
-                className="case-list-item-row authority-item-row"
+                className="list-row flex-col items-start text-left"
                 onClick={() => setOpenAuthorityId(authority.authorityId)}
               >
-                <div className="item-primary-text">
+                <div className="text-base font-semibold text-gray-900">
                   {authority.caseTitle || authority.authorityId}
                 </div>
-                <div className="item-secondary-sub">
+                <div className="text-xs text-gray-500">
                   {[authority.courtName, authority.judgmentDate, authority.primaryCitation]
                     .filter(Boolean)
                     .join(' · ')}
                 </div>
               </button>
-            ))
-          ) : (
-            <div className="case-empty-column-box authorities-empty-box">
-              <p className="case-empty-column-text">No saved authorities in this Matter yet.</p>
-            </div>
-          )}
-        </div>
-      </section>
+            ))}
+          </div>
+        ) : (
+          <StateView
+            kind="empty"
+            compact
+            title="No saved authorities"
+            text="No saved authorities in this Matter yet."
+          />
+        )}
+      </Card>
 
       <AuthorityDrawer
         workspaceId={workspaceId}

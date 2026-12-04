@@ -16,15 +16,21 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
-  X,
 } from 'lucide-react';
 import { useCallback, useId, useState } from 'react';
-import { Dialog } from '@/components/ui/Dialog';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Dialog, DialogBody, DialogCard, DialogHeader } from '@/components/ui/Dialog';
+import { Drawer, DrawerBody, DrawerHeader } from '@/components/ui/Drawer';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
+import { StateView } from '@/components/ui/StateView';
+import { Tab, TabList } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import { getErrorMessage, useApiClient } from '@/lib/api';
+import { cn } from '@/lib/cn';
 import { getInspector, mutateArgumentCitation, mutateDraftCitation } from '@/lib/drafting/api';
 import type {
   CitationMutation,
@@ -36,7 +42,6 @@ import type {
 import type { JudgmentAuthorityCard } from '@/lib/judgments/types';
 import { saveAuthorityToMatter } from '@/lib/workspaces/api';
 import { InspectorJudgmentDrawer, type DrawerEntry } from './InspectorJudgmentDrawer';
-import '@/styles/InspectorRightPane.css';
 
 type InspectorTab = 'PARTICULARS' | 'CITED' | 'STATUTES' | 'RELEVANT';
 
@@ -172,12 +177,12 @@ export function InspectorPane({
   ];
 
   return (
-    <aside className="inspector-right-pane" aria-label="Inspector" aria-busy={busy}>
-      <div className="inspector-top-bar">
-        <div className="inspector-counts-text">
+    <aside className="flex flex-col bg-white" aria-label="Inspector" aria-busy={busy}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3 text-xs text-gray-500">
+        <div>
           {counts ? (
             <>
-              <strong>
+              <strong className="font-semibold text-gray-900">
                 {counts.citedAuthoritiesCount} authorit
                 {counts.citedAuthoritiesCount === 1 ? 'y' : 'ies'} cited
               </strong>{' '}
@@ -188,74 +193,86 @@ export function InspectorPane({
           )}
         </div>
         {!isArgument && counts && counts.missingParticularsCount > 0 && (
-          <span className="badge-missing-particulars">
-            {counts.missingParticularsCount} missing
-          </span>
+          <Badge variant="warning">{counts.missingParticularsCount} missing</Badge>
         )}
       </div>
 
-      <div className="inspector-pills-nav" role="tablist">
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            className={`inspector-pill${tab === item.id ? ' active' : ''}`}
-            onClick={() => setTab(item.id)}
-          >
-            {item.icon}
-            <span>{item.label}</span>
-            {item.count !== undefined && <span className="pill-badge">{item.count}</span>}
-          </button>
-        ))}
+      <div className="border-b border-gray-100 px-4 py-2.5">
+        <TabList label="Inspector sections" className="w-full">
+          {tabs.map((item) => (
+            <Tab
+              key={item.id}
+              selected={tab === item.id}
+              className="flex-1 text-xs"
+              onClick={() => setTab(item.id)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+              {item.count !== undefined && (
+                <span className="text-xs text-gray-500">{item.count}</span>
+              )}
+            </Tab>
+          ))}
+        </TabList>
       </div>
 
       {resource.loading && !data ? (
-        <div className="drawer-loading" role="status">
-          <RefreshCw className="spin" size={20} aria-hidden="true" />
-        </div>
+        <StateView kind="loading" compact title="Loading inspector…" />
       ) : resource.error && !data ? (
-        <div className="related-error-box" role="alert">
-          <p>{resource.error}</p>
-          <button type="button" className="btn-modal-action-subtle" onClick={resource.reload}>
-            <RefreshCw size={13} aria-hidden="true" />
-            <span>Retry</span>
-          </button>
-        </div>
+        <StateView
+          kind="error"
+          compact
+          title="Inspector unavailable"
+          text={resource.error}
+          action={
+            <Button variant="secondary" size="sm" onClick={resource.reload}>
+              <RefreshCw size={13} aria-hidden="true" />
+              <span>Retry</span>
+            </Button>
+          }
+        />
       ) : (
-        <div className="inspector-tab-content">
+        <div className="flex flex-col gap-3 p-4">
           {tab === 'PARTICULARS' && !isArgument && (
             <>
-              <p className="tab-hint">
+              <p className="text-xs text-gray-500">
                 Particulars bound to this draft. Select one to edit it in the Particulars panel.
               </p>
-              <div className="particulars-groups">
+              <div className="flex flex-col gap-4">
                 {['LOCKED_LEDGER', 'BODY', 'VERIFICATION'].map((group) => {
                   const items = (data?.particularsTab ?? []).filter(
                     (p) => p.sectionGroup === group,
                   );
                   if (items.length === 0) return null;
                   return (
-                    <div key={group} className="particular-group-box">
-                      <div className="group-label">{GROUP_LABELS[group]}</div>
-                      <div className="group-items">
+                    <div key={group} className="flex flex-col gap-1.5">
+                      <div className="text-xs font-semibold tracking-wider text-gray-500 uppercase">
+                        {GROUP_LABELS[group]}
+                      </div>
+                      <div className="flex flex-col divide-y divide-gray-100 rounded-md border border-gray-200">
                         {items.map((particular) => (
                           <button
                             key={particular.key}
                             type="button"
-                            className="inspector-particular-row"
+                            className="list-row flex-col items-start text-left"
                             onClick={() => onParticularSelect?.(particular.key)}
                           >
-                            <div className="part-info">
-                              <span className="part-label">{particular.label}</span>
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-gray-900">
+                                {particular.label}
+                              </span>
                               {particular.isLockedInLedger && (
-                                <span className="part-lock-badge" title="Locked by the lawyer">
+                                <Badge variant="accent" title="Locked by the lawyer">
                                   <Lock size={10} aria-hidden="true" /> Locked
-                                </span>
+                                </Badge>
                               )}
                             </div>
-                            <span className={`part-val${particular.value ? '' : ' is-empty'}`}>
+                            <span
+                              className={cn(
+                                'text-xs',
+                                particular.value ? 'text-gray-600' : 'text-gray-400 italic',
+                              )}
+                            >
                               {particular.value || 'Not specified'}
                             </span>
                           </button>
@@ -270,38 +287,47 @@ export function InspectorPane({
 
           {tab === 'CITED' && (
             <>
-              <p className="tab-hint">
-                Authorities cited in this {isArgument ? 'argument sheet' : 'draft'}. Use the ⋮ menu
-                to read, copy, replace or remove them.
+              <p className="text-xs text-gray-500">
+                Authorities cited in this {isArgument ? 'argument sheet' : 'draft'}. Use the menu to
+                read, copy, replace or remove them.
               </p>
               {cited.length === 0 ? (
-                <p className="tab-hint">No authorities cited yet. Add one from the Relevant tab.</p>
+                <StateView
+                  kind="empty"
+                  compact
+                  title="No authorities cited yet"
+                  text="Add one from the Relevant tab."
+                />
               ) : (
-                <div className="authorities-list">
+                <div className="flex flex-col gap-3">
                   {cited.map((authority) => (
-                    <div key={authority.authorityId} className="inspector-auth-card">
-                      <div className="auth-card-header">
-                        <div className="auth-title-block">
-                          <h4>{authority.caseTitle}</h4>
+                    <Card key={authority.authorityId} className="flex flex-col gap-2.5 p-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h4 className="text-sm font-semibold text-gray-900">
+                            {authority.caseTitle}
+                          </h4>
                           {authority.primaryCitation && (
-                            <span className="auth-primary-cite">{authority.primaryCitation}</span>
+                            <Badge variant="accent" className="mt-1">
+                              {authority.primaryCitation}
+                            </Badge>
                           )}
                         </div>
                         <DropdownMenu
-                          wrapperClassName="auth-menu-wrap"
+                          wrapperClassName="relative shrink-0"
                           trigger={<MoreVertical size={15} aria-hidden="true" />}
                           triggerLabel={`Actions for ${authority.caseTitle}`}
-                          triggerClassName="btn-menu-dot"
-                          menuClassName="citation-context-menu"
-                          itemClassName="context-menu-item"
+                          triggerClassName="btn btn-ghost btn-sm btn-icon"
+                          menuClassName="absolute top-[calc(100%+4px)] right-0 z-50 min-w-[210px] rounded-lg border border-gray-200 bg-white p-1.5 shadow-lg"
+                          itemClassName="flex items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium text-gray-800 hover:bg-gray-100"
                           items={[
                             {
                               key: 'open',
                               label: (
-                                <>
-                                  <BookOpen size={13} aria-hidden="true" />{' '}
+                                <span className="flex items-center gap-2">
+                                  <BookOpen size={13} aria-hidden="true" />
                                   <span>Open full judgment</span>
-                                </>
+                                </span>
                               ),
                               onSelect: () =>
                                 setDrawer({
@@ -318,10 +344,10 @@ export function InspectorPane({
                                   {
                                     key: 'copy',
                                     label: (
-                                      <>
-                                        <Copy size={13} aria-hidden="true" />{' '}
+                                      <span className="flex items-center gap-2">
+                                        <Copy size={13} aria-hidden="true" />
                                         <span>Copy citation</span>
-                                      </>
+                                      </span>
                                     ),
                                     onSelect: () =>
                                       void copy(authority.primaryCitation, 'Citation copied'),
@@ -331,33 +357,34 @@ export function InspectorPane({
                             {
                               key: 'equivalents',
                               label: (
-                                <>
-                                  <Layers size={13} aria-hidden="true" />{' '}
+                                <span className="flex items-center gap-2">
+                                  <Layers size={13} aria-hidden="true" />
                                   <span>
                                     Show equivalent citations (
                                     {authority.equivalentCitations.length})
                                   </span>
-                                </>
+                                </span>
                               ),
                               onSelect: () => setEquivalents(authority),
                             },
                             {
                               key: 'replace',
                               label: (
-                                <>
-                                  <RefreshCw size={13} aria-hidden="true" /> <span>Replace…</span>
-                                </>
+                                <span className="flex items-center gap-2">
+                                  <RefreshCw size={13} aria-hidden="true" />
+                                  <span>Replace…</span>
+                                </span>
                               ),
                               onSelect: () => setReplaceTarget(authority.authorityId),
                             },
                             {
                               key: 'remove',
-                              className: 'text-danger',
+                              className: 'text-danger-600',
                               label: (
-                                <>
-                                  <Trash2 size={13} aria-hidden="true" />{' '}
+                                <span className="flex items-center gap-2">
+                                  <Trash2 size={13} aria-hidden="true" />
                                   <span>Remove from {isArgument ? 'arguments' : 'draft'}</span>
-                                </>
+                                </span>
                               ),
                               onSelect: () =>
                                 void mutate(
@@ -367,12 +394,12 @@ export function InspectorPane({
                             },
                             {
                               key: 'save',
-                              className: 'text-accent',
+                              className: 'text-accent-600',
                               label: (
-                                <>
-                                  <Bookmark size={13} aria-hidden="true" />{' '}
+                                <span className="flex items-center gap-2">
+                                  <Bookmark size={13} aria-hidden="true" />
                                   <span>Save to Matter</span>
-                                </>
+                                </span>
                               ),
                               onSelect: () => void saveToMatter(authority.authorityId),
                             },
@@ -381,8 +408,8 @@ export function InspectorPane({
                       </div>
 
                       {authority.snippetInDraft && (
-                        <div className="auth-draft-snippet">
-                          <span className="snippet-lead">
+                        <div className="rounded-md bg-gray-50 p-2.5 text-xs leading-normal text-gray-600">
+                          <span className="mb-0.5 block font-semibold text-gray-800">
                             In the {isArgument ? 'arguments' : 'draft'}
                             {authority.paragraphNumberInDraft
                               ? ` (Para ${authority.paragraphNumberInDraft})`
@@ -392,8 +419,10 @@ export function InspectorPane({
                           <p>&ldquo;{authority.snippetInDraft}&rdquo;</p>
                         </div>
                       )}
-                      {authority.summary && <p className="auth-summary">{authority.summary}</p>}
-                    </div>
+                      {authority.summary && (
+                        <p className="text-xs leading-normal text-gray-600">{authority.summary}</p>
+                      )}
+                    </Card>
                   ))}
                 </div>
               )}
@@ -402,42 +431,51 @@ export function InspectorPane({
 
           {tab === 'STATUTES' && (
             <>
-              <p className="tab-hint">
+              <p className="text-xs text-gray-500">
                 Statutory provisions pinned to this matter, with bare act text.
               </p>
               {provisions.length === 0 ? (
-                <p className="tab-hint">No statutory provisions pinned yet.</p>
+                <StateView kind="empty" compact title="No statutory provisions pinned yet" />
               ) : (
-                <div className="statutes-provisions-list">
+                <div className="flex flex-col gap-3">
                   {provisions.map((provision) => (
-                    <div key={provision.statutePinId} className="statute-provision-card">
-                      <div className="prov-header">
-                        <ShieldCheck size={14} color="#4f46e5" aria-hidden="true" />
-                        <strong>{provision.sectionHeader}</strong>
+                    <Card key={provision.statutePinId} className="flex flex-col gap-2 p-3.5">
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-900">
+                        <ShieldCheck size={14} className="text-accent-600" aria-hidden="true" />
+                        <span>{provision.sectionHeader}</span>
                       </div>
-                      <span className="prov-act-title">{provision.parentActTitle}</span>
-                      <p className="prov-bare-act line-clamp-3">{provision.cleanBareActText}</p>
-                      <button
-                        type="button"
-                        className="btn-view-statute-link"
+                      <span className="text-xs font-medium text-gray-500">
+                        {provision.parentActTitle}
+                      </span>
+                      <p className="line-clamp-3 text-xs leading-normal text-gray-600">
+                        {provision.cleanBareActText}
+                      </p>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="self-start text-accent-600"
                         onClick={() => setStatute(provision)}
                       >
                         <span>View full provision</span>
                         <ArrowRight size={12} aria-hidden="true" />
-                      </button>
-                    </div>
+                      </Button>
+                    </Card>
                   ))}
                 </div>
               )}
               {actsSummary.length > 0 && (
-                <div className="acts-summary-box">
-                  <span className="summary-title">Summary of Acts Used:</span>
-                  {actsSummary.map((act) => (
-                    <div key={act.actTitle} className="act-summary-item">
-                      <strong>{act.actTitle}</strong>
-                      <span className="sections-tag">{act.sectionsUsed.join(', ')}</span>
-                    </div>
-                  ))}
+                <div className="rounded-md border border-gray-200 bg-gray-50 p-3 text-xs">
+                  <span className="mb-1.5 block font-semibold text-gray-900">
+                    Summary of Acts Used:
+                  </span>
+                  <div className="flex flex-col gap-1.5">
+                    {actsSummary.map((act) => (
+                      <div key={act.actTitle} className="text-gray-700">
+                        <strong className="font-semibold text-gray-900">{act.actTitle}:</strong>{' '}
+                        <span className="text-gray-500">{act.sectionsUsed.join(', ')}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </>
@@ -445,44 +483,48 @@ export function InspectorPane({
 
           {tab === 'RELEVANT' && (
             <>
-              <p className="tab-hint">
+              <p className="text-xs text-gray-500">
                 Verified precedents relevant to this matter. Use one to cite it in your{' '}
                 {isArgument ? 'arguments' : 'draft'}.
               </p>
               {relevant.length === 0 ? (
-                <p className="tab-hint">No relevant authorities found yet.</p>
+                <StateView kind="empty" compact title="No relevant authorities found yet" />
               ) : (
-                <div className="authorities-list">
+                <div className="flex flex-col gap-3">
                   {relevant.map((authority) => (
-                    <div key={authority.authorityId} className="inspector-auth-card">
-                      <div className="auth-card-header">
-                        <div className="auth-title-block">
-                          <h4>{authority.caseTitle}</h4>
+                    <Card key={authority.authorityId} className="flex flex-col gap-2.5 p-3.5">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <h4 className="text-sm font-semibold text-gray-900">
+                            {authority.caseTitle}
+                          </h4>
                           {authority.primaryCitation && (
-                            <span className="auth-primary-cite">{authority.primaryCitation}</span>
+                            <Badge variant="accent" className="mt-1">
+                              {authority.primaryCitation}
+                            </Badge>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          className="btn-use-in-draft"
+                        <Button
+                          variant="primary"
+                          size="sm"
                           disabled={busy}
                           onClick={() => void citeInTarget(authority.authorityId)}
                         >
                           <Plus size={13} aria-hidden="true" />
                           <span>Use in {isArgument ? 'arguments' : 'draft'}</span>
-                        </button>
+                        </Button>
                       </div>
-                      {authority.summary && <p className="auth-summary">{authority.summary}</p>}
+                      {authority.summary && (
+                        <p className="text-xs leading-normal text-gray-600">{authority.summary}</p>
+                      )}
                       {authority.keyPropositions.length > 0 && (
-                        <div className="auth-propositions">
+                        <div className="flex flex-col gap-1 text-xs text-gray-600">
                           {authority.keyPropositions.map((proposition, index) => (
-                            <span key={index} className="prop-chip">
-                              • {proposition}
-                            </span>
+                            <span key={index}>• {proposition}</span>
                           ))}
                         </div>
                       )}
-                    </div>
+                    </Card>
                   ))}
                 </div>
               )}
@@ -536,48 +578,36 @@ function StatuteDialog({
   const titleId = useId();
   const { copy, copiedKey } = useCopyToClipboard();
   return (
-    <Dialog
-      open={statute !== null}
-      onClose={onClose}
-      labelledBy={titleId}
-      className="app-drawer-dialog inspector-dialog"
-    >
+    <Drawer open={statute !== null} onClose={onClose} labelledBy={titleId}>
       {statute && (
-        <div className="in-app-drawer-panel statute-drawer-panel">
-          <div className="drawer-header">
-            <div className="drawer-title-block">
-              <h3 id={titleId}>{statute.sectionHeader}</h3>
-              <span className="drawer-act-sub">{statute.parentActTitle}</span>
-            </div>
-            <div className="drawer-header-actions">
-              <button
-                type="button"
-                className="btn-copy-statute"
+        <>
+          <DrawerHeader
+            title={statute.sectionHeader}
+            titleId={titleId}
+            subtitle={statute.parentActTitle}
+            onClose={onClose}
+          >
+            <div className="mt-3">
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() =>
                   void copy(statute.cleanBareActText, 'Copied the section text', 'statute')
                 }
               >
-                <Copy size={14} aria-hidden="true" />
+                <Copy size={13} aria-hidden="true" />
                 <span>{copiedKey === 'statute' ? 'Copied' : 'Copy Section Text'}</span>
-              </button>
-              <button
-                type="button"
-                className="btn-close-drawer"
-                onClick={onClose}
-                aria-label="Close"
-              >
-                <X size={18} aria-hidden="true" />
-              </button>
+              </Button>
             </div>
-          </div>
-          <div className="drawer-body">
-            <div className="statute-drawer-content">
-              <pre className="statute-full-text">{statute.cleanBareActText}</pre>
-            </div>
-          </div>
-        </div>
+          </DrawerHeader>
+          <DrawerBody>
+            <pre className="rounded-md border border-gray-200 bg-gray-50 p-4 font-sans text-sm leading-relaxed whitespace-pre-wrap text-gray-800">
+              {statute.cleanBareActText}
+            </pre>
+          </DrawerBody>
+        </>
       )}
-    </Dialog>
+    </Drawer>
   );
 }
 
@@ -591,37 +621,33 @@ function EquivalentCitationsDialog({
   const titleId = useId();
   const { copy } = useCopyToClipboard();
   return (
-    <Dialog
-      open={authority !== null}
-      onClose={onClose}
-      labelledBy={titleId}
-      className="app-dialog inspector-dialog"
-    >
+    <Dialog open={authority !== null} onClose={onClose} labelledBy={titleId} className="app-dialog">
       {authority && (
-        <div className="modal-card">
-          <div className="modal-header">
-            <h3 id={titleId}>Equivalent Citations</h3>
-            <button type="button" onClick={onClose} aria-label="Close">
-              <X size={18} aria-hidden="true" />
-            </button>
-          </div>
-          <p className="modal-sub">{authority.caseTitle}</p>
-          {authority.equivalentCitations.length === 0 ? (
-            <p className="modal-sub">No equivalent citations are recorded.</p>
-          ) : (
-            <ul className="equiv-cits-list" style={{ listStyle: 'none' }}>
-              {authority.equivalentCitations.map((citation) => (
-                <li key={citation} className="equiv-cit-row">
-                  <span>{citation}</span>
-                  <button type="button" onClick={() => void copy(citation, 'Citation copied')}>
-                    <Copy size={13} aria-hidden="true" />
-                    <span>Copy</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <DialogCard>
+          <DialogHeader title="Equivalent Citations" titleId={titleId} onClose={onClose} />
+          <DialogBody>
+            <p className="text-sm font-medium text-gray-700">{authority.caseTitle}</p>
+            {authority.equivalentCitations.length === 0 ? (
+              <p className="text-sm text-gray-500">No equivalent citations are recorded.</p>
+            ) : (
+              <ul className="flex list-none flex-col divide-y divide-gray-100 rounded-md border border-gray-200">
+                {authority.equivalentCitations.map((citation) => (
+                  <li key={citation} className="list-row">
+                    <span className="text-sm font-medium text-gray-900">{citation}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void copy(citation, 'Citation copied')}
+                    >
+                      <Copy size={13} aria-hidden="true" />
+                      <span>Copy</span>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </DialogBody>
+        </DialogCard>
       )}
     </Dialog>
   );
@@ -640,42 +666,38 @@ function ReplaceAuthorityDialog({
 }) {
   const titleId = useId();
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      labelledBy={titleId}
-      className="app-dialog inspector-dialog"
-    >
+    <Dialog open={open} onClose={onClose} labelledBy={titleId} className="app-dialog">
       {open && (
-        <div className="modal-card">
-          <div className="modal-header">
-            <h3 id={titleId}>Replace Authority Citation</h3>
-            <button type="button" onClick={onClose} aria-label="Close">
-              <X size={18} aria-hidden="true" />
-            </button>
-          </div>
-          <p className="modal-sub">Choose a verified precedent to cite instead:</p>
-          {options.length === 0 ? (
-            <p className="modal-sub">No alternative authorities are available for this matter.</p>
-          ) : (
-            <div className="replace-options-list">
-              {options.map((option) => (
-                <button
-                  key={option.authorityId}
-                  type="button"
-                  className="replace-option-row"
-                  onClick={() => onReplace(option.authorityId)}
-                >
-                  <div className="opt-meta">
-                    <strong>{option.caseTitle}</strong>
-                    <span>{option.primaryCitation}</span>
-                  </div>
-                  <ChevronRight size={14} aria-hidden="true" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <DialogCard>
+          <DialogHeader title="Replace Authority Citation" titleId={titleId} onClose={onClose} />
+          <DialogBody>
+            <p className="text-sm text-gray-500">Choose a verified precedent to cite instead:</p>
+            {options.length === 0 ? (
+              <p className="text-sm text-gray-500">
+                No alternative authorities are available for this matter.
+              </p>
+            ) : (
+              <div className="flex max-h-[320px] flex-col divide-y divide-gray-100 overflow-y-auto rounded-md border border-gray-200">
+                {options.map((option) => (
+                  <button
+                    key={option.authorityId}
+                    type="button"
+                    className="list-row text-left"
+                    onClick={() => onReplace(option.authorityId)}
+                  >
+                    <div className="min-w-0">
+                      <strong className="block truncate text-sm font-semibold text-gray-900">
+                        {option.caseTitle}
+                      </strong>
+                      <span className="text-xs text-gray-500">{option.primaryCitation}</span>
+                    </div>
+                    <ChevronRight size={14} className="shrink-0 text-gray-400" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </DialogBody>
+        </DialogCard>
       )}
     </Dialog>
   );

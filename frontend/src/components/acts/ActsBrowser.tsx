@@ -1,9 +1,15 @@
 'use client';
 
-import { ArrowRight, ChevronDown, Search, Sparkles, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, FileText, Scale } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useMemo, useState } from 'react';
-import { Dialog } from '@/components/ui/Dialog';
+import { Badge } from '@/components/ui/Badge';
+import { Button, buttonClassName } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Dialog, DialogBody, DialogCard, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
+import { SearchInput } from '@/components/ui/Field';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { StateView } from '@/components/ui/StateView';
 import {
   IPC_SECTIONS,
   JUMP_ACTS,
@@ -11,7 +17,7 @@ import {
   PREVIEW_SECTION_COUNT,
   type IpcSection,
 } from '@/lib/acts/data';
-import '@/styles/ActsPage.css';
+import { cn } from '@/lib/cn';
 
 function matchesQuery(section: IpcSection, query: string): boolean {
   const q = query.toLowerCase();
@@ -38,106 +44,129 @@ export function ActsBrowser() {
   const canToggle = !trimmedQuery && IPC_SECTIONS.length > PREVIEW_SECTION_COUNT;
 
   return (
-    <div className="acts-page-container">
-      <div className="acts-hero">
-        <h1 className="acts-hero-title">Indian Acts &amp; Sections</h1>
+    <div className="mx-auto max-w-[1320px] px-4 pt-10 pb-16 sm:px-6">
+      <PageHeader
+        eyebrow="Statutory Crosswalk"
+        title="Indian Acts & Sections"
+        subtitle="Browse Indian Penal Code sections, Bharatiya Nyaya Sanhita (BNS) equivalents, and the new criminal codes."
+      />
 
-        <div className="acts-search-wrap" role="search">
-          <Search size={18} className="search-icon" aria-hidden="true" />
-          <input
-            type="search"
-            className="acts-search-input"
+      <div className="mb-8 flex flex-col gap-4">
+        <div className="max-w-[760px]" role="search">
+          <SearchInput
             placeholder="Search acts, sections or judgments... e.g. 302, divorce, BNS 103"
             aria-label="Search acts and sections"
             maxLength={200}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onClear={() => setQuery('')}
           />
         </div>
 
-        <div className="jump-acts-block">
-          <span className="jump-acts-label" id="jump-acts-label">
-            JUMP TO AN ACT
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="mr-1 text-xs font-semibold tracking-wider text-gray-500 uppercase"
+            id="jump-acts-label"
+          >
+            Jump to an act
           </span>
-          <div className="jump-acts-row" role="group" aria-labelledby="jump-acts-label">
+          <div className="flex flex-wrap gap-2" role="group" aria-labelledby="jump-acts-label">
             {JUMP_ACTS.map((act) => (
-              <button key={act} type="button" className="jump-pill" onClick={() => setQuery(act)}>
+              <Button key={act} variant="secondary" size="sm" onClick={() => setQuery(act)}>
                 {act}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
       </div>
 
-      <section className="new-criminal-codes-section" aria-labelledby="new-codes-heading">
-        <h2 className="new-codes-eyebrow" id="new-codes-heading">
-          NEW CRIMINAL CODES (FROM 1 JULY 2024)
+      <section className="mb-10" aria-labelledby="new-codes-heading">
+        <h2
+          className="mb-4 text-xs font-semibold tracking-wider text-gray-500 uppercase"
+          id="new-codes-heading"
+        >
+          New criminal codes (from 1 July 2024)
         </h2>
-        <div className="new-codes-grid">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {NEW_CRIMINAL_CODES.map((code) => (
-            <Link key={code.code} href="/workspaces?tab=drafting" className="new-code-card">
-              <div className="new-code-card-header">
-                <span className="new-code-title">{code.title}</span>
-                <ArrowRight size={14} aria-hidden="true" />
+            <Link
+              key={code.code}
+              href="/workspaces?tab=drafting"
+              className="card card-interactive flex flex-col gap-2"
+            >
+              <div className="flex items-center justify-between gap-2 text-lg font-semibold text-gray-900">
+                <span>{code.title}</span>
+                <ArrowRight size={16} className="shrink-0 text-gray-400" aria-hidden="true" />
               </div>
-              <p className="new-code-desc">{code.description}</p>
+              <p className="text-base text-gray-500">{code.description}</p>
             </Link>
           ))}
         </div>
       </section>
 
-      <section className="ipc-sections-block" aria-labelledby="ipc-heading">
-        <div className="ipc-header-row">
-          <div className="ipc-title-group">
-            <h2 className="ipc-main-title" id="ipc-heading">
+      <section aria-labelledby="ipc-heading">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-xl font-bold tracking-tight text-gray-900" id="ipc-heading">
               Indian Penal Code, 1860
             </h2>
-            <span className="ipc-tag">IPC</span>
-            <span className="ipc-judgments-count">1,05,066 Judgments</span>
+            <Badge variant="neutral">IPC</Badge>
+            <Badge variant="accent">~1,05,000+ Judgments</Badge>
           </div>
-          <Link href="/judgments" className="btn-all-judgments">
+          <Link href="/judgments" className={buttonClassName({ variant: 'secondary', size: 'sm' })}>
             <span>All judgments</span>
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>
 
-        <p className="ipc-explanation">
+        <p className="mb-6 max-w-[72ch] text-base leading-normal text-gray-500">
           The Indian Penal Code was the principal criminal code of India until the Bharatiya Nyaya
           Sanhita (BNS) replaced it on 1 July 2024. Judgments delivered before that date cite IPC
           section numbers, so IPC remains the way to research the precedent behind any BNS
           provision.
         </p>
 
-        <div className="ipc-cards-grid" aria-live="polite">
+        <div aria-live="polite">
           {visibleSections.length === 0 ? (
-            <p className="acts-empty-state">
-              No sections match &ldquo;{trimmedQuery}&rdquo;. Try a section number such as 302 or a
-              BNS reference such as BNS 103.
-            </p>
+            <Card>
+              <StateView
+                kind="empty"
+                icon={<Scale size={24} aria-hidden="true" />}
+                title="No matching sections"
+                text={`No sections match “${trimmedQuery}”. Try a section number such as 302 or a BNS reference such as BNS 103.`}
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => setQuery('')}>
+                    Clear search
+                  </Button>
+                }
+              />
+            </Card>
           ) : (
-            visibleSections.map((item) => (
-              <button
-                key={item.sec}
-                type="button"
-                className="section-card"
-                aria-haspopup="dialog"
-                onClick={() => setSelected(item)}
-              >
-                <div className="section-card-top">
-                  <span className="section-number">{item.sec}</span>
-                  <span className="bns-tag">{item.bnsEq}</span>
-                </div>
-                <div className="section-title">{item.title}</div>
-              </button>
-            ))
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleSections.map((item) => (
+                <button
+                  key={item.sec}
+                  type="button"
+                  className="card card-interactive flex flex-col gap-2 text-left"
+                  aria-haspopup="dialog"
+                  onClick={() => setSelected(item)}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-base font-bold text-gray-900">{item.sec}</span>
+                    <Badge variant="accent">{item.bnsEq}</Badge>
+                  </div>
+                  <div className="text-sm leading-snug font-medium text-gray-700">{item.title}</div>
+                </button>
+              ))}
+            </div>
           )}
         </div>
 
         {canToggle && (
-          <div className="show-more-row">
-            <button
-              type="button"
-              className="btn-show-all-sections"
+          <div className="mt-6 flex justify-center">
+            <Button
+              variant="secondary"
+              size="md"
               aria-expanded={showAll}
               onClick={() => setShowAll((value) => !value)}
             >
@@ -147,9 +176,9 @@ export function ActsBrowser() {
               <ChevronDown
                 size={14}
                 aria-hidden="true"
-                style={showAll ? { transform: 'rotate(180deg)' } : undefined}
+                className={cn('transition-transform', showAll && 'rotate-180')}
               />
-            </button>
+            </Button>
           </div>
         )}
       </section>
@@ -158,44 +187,45 @@ export function ActsBrowser() {
         open={selected !== null}
         onClose={() => setSelected(null)}
         labelledBy={dialogTitleId}
-        className="acts-dialog"
+        className="app-dialog w-[min(560px,calc(100vw-32px))]"
       >
         {selected && (
-          <div className="modal-content-section">
-            <div className="section-modal-header">
-              <div>
-                <div className="section-modal-badges">
-                  <span className="section-modal-num">{selected.sec}</span>
-                  <span className="bns-tag-modal">Replaced by {selected.bnsEq}</span>
-                </div>
-                <h3 className="section-modal-title" id={dialogTitleId}>
-                  {selected.title}
-                </h3>
+          <DialogCard>
+            <DialogHeader
+              title={
+                <span className="flex flex-col gap-2">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <Badge variant="neutral">{selected.sec}</Badge>
+                    <Badge variant="accent">Replaced by {selected.bnsEq}</Badge>
+                  </span>
+                  <span>{selected.title}</span>
+                </span>
+              }
+              titleId={dialogTitleId}
+              onClose={() => setSelected(null)}
+            />
+            <DialogBody>
+              <div className="rounded-md border border-gray-200 bg-gray-50 p-4">
+                <span className="mb-1.5 block text-xs font-semibold tracking-wider text-gray-500 uppercase">
+                  Statutory Text &amp; Punishment
+                </span>
+                <p className="text-base leading-relaxed text-gray-700">{selected.desc}</p>
               </div>
-              <button
-                type="button"
-                className="modal-close-btn"
-                aria-label="Close"
-                onClick={() => setSelected(null)}
+            </DialogBody>
+            <DialogFooter>
+              <Button variant="secondary" size="sm" onClick={() => setSelected(null)}>
+                Close
+              </Button>
+              <Link
+                href="/workspaces?tab=drafting"
+                className={buttonClassName({ variant: 'primary', size: 'sm' })}
               >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="section-modal-body">
-              <div className="statutory-text-box">
-                <span className="statutory-label">Statutory Text &amp; Punishment</span>
-                <p className="statutory-content">{selected.desc}</p>
-              </div>
-              <div className="section-modal-actions">
-                <Link href="/workspaces?tab=drafting" className="btn-use-section">
-                  <Sparkles size={14} aria-hidden="true" />
-                  <span>Draft Pleading under {selected.bnsEq}</span>
-                  <ArrowRight size={14} aria-hidden="true" />
-                </Link>
-              </div>
-            </div>
-          </div>
+                <FileText size={14} aria-hidden="true" />
+                <span>Draft pleading under {selected.bnsEq}</span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </DialogFooter>
+          </DialogCard>
         )}
       </Dialog>
     </div>

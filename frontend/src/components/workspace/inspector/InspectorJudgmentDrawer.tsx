@@ -1,19 +1,21 @@
 'use client';
 
-import { AlertTriangle, ArrowLeft, ExternalLink, RefreshCw, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, RefreshCw } from 'lucide-react';
 import { useCallback, useId, useState } from 'react';
 import { JudgmentFullTextPagesView } from '@/components/judgments/JudgmentFullTextPagesView';
 import { JudgmentIracBriefView } from '@/components/judgments/JudgmentIracBriefView';
 import { RelatedJudgmentsPanel } from '@/components/judgments/RelatedJudgmentsPanel';
-import { Dialog } from '@/components/ui/Dialog';
+import { Badge } from '@/components/ui/Badge';
+import { Button, buttonClassName } from '@/components/ui/Button';
+import { Drawer, DrawerBody, DrawerHeader } from '@/components/ui/Drawer';
+import { StateView } from '@/components/ui/StateView';
+import { Tab, TabList } from '@/components/ui/Tabs';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useApiClient } from '@/lib/api';
 import { getJudgmentDrawer } from '@/lib/judgments/api';
 import { judgmentHref } from '@/lib/judgments/library';
 import type { JudgmentAnchor, RelatedJudgmentItem } from '@/lib/judgments/types';
 import { getAuthorityDrawer } from '@/lib/workspaces/api';
-import '@/styles/JudgmentsPage.css';
-import '@/styles/InspectorRightPane.css';
 
 type DrawerTab = 'FULL_TEXT' | 'IRAC' | 'RELATED';
 
@@ -46,11 +48,11 @@ export function InspectorJudgmentDrawer({
 }: InspectorJudgmentDrawerProps) {
   const titleId = useId();
   return (
-    <Dialog
+    <Drawer
       open={entry !== null}
       onClose={onClose}
       labelledBy={titleId}
-      className="app-drawer-dialog inspector-dialog"
+      className="w-[min(640px,94vw)]"
     >
       {entry && (
         <DrawerContent
@@ -63,7 +65,7 @@ export function InspectorJudgmentDrawer({
           onUseInDraft={onUseInDraft}
         />
       )}
-    </Dialog>
+    </Drawer>
   );
 }
 
@@ -117,86 +119,82 @@ function DrawerContent({
   const showRelated = !current.isWorkspaceUpload;
 
   return (
-    <div className="in-app-drawer-panel">
-      <div className="drawer-header">
-        <div className="drawer-title-meta">
-          <div className="drawer-header-top-controls">
-            {history.length > 0 && (
-              <button type="button" className="drawer-back-btn" onClick={goBack}>
-                <ArrowLeft size={13} aria-hidden="true" />
-                <span>Back</span>
-              </button>
-            )}
-            <span className="drawer-badge">In-App Judgment Reader</span>
+    <>
+      <DrawerHeader
+        title={data?.caseTitle ?? (loading ? 'Loading judgment…' : 'Judgment')}
+        titleId={titleId}
+        subtitle={
+          <div className="mt-1 flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {history.length > 0 && (
+                <Button variant="ghost" size="sm" onClick={goBack}>
+                  <ArrowLeft size={13} aria-hidden="true" />
+                  <span>Back</span>
+                </Button>
+              )}
+              <Badge variant="neutral">Judgment reader</Badge>
+              {showRelated && (
+                <a
+                  href={judgmentHref(current.authorityId)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonClassName({ variant: 'ghost', size: 'sm' })}
+                  title="Open in the full-page judgment reader"
+                >
+                  <ExternalLink size={12} aria-hidden="true" />
+                  <span>Open full page</span>
+                </a>
+              )}
+            </div>
+            {data?.primaryCitation && <Badge variant="accent">{data.primaryCitation}</Badge>}
+          </div>
+        }
+        onClose={onClose}
+      >
+        <div className="mt-3">
+          <TabList label="Judgment drawer tabs" className="w-full">
+            <Tab
+              selected={current.tab === 'FULL_TEXT'}
+              className="flex-1 text-xs"
+              onClick={() => setTab('FULL_TEXT')}
+            >
+              Full Text ({data?.fullTextPages.length ?? 0})
+            </Tab>
+            <Tab
+              selected={current.tab === 'IRAC'}
+              className="flex-1 text-xs"
+              onClick={() => setTab('IRAC')}
+            >
+              IRAC Brief
+            </Tab>
             {showRelated && (
-              <a
-                href={judgmentHref(current.authorityId)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="drawer-back-btn"
-                title="Open in the full-page judgment reader"
+              <Tab
+                selected={current.tab === 'RELATED'}
+                className="flex-1 text-xs"
+                onClick={() => setTab('RELATED')}
               >
-                <ExternalLink size={12} aria-hidden="true" />
-                <span>Open Full Page</span>
-              </a>
+                Related
+              </Tab>
             )}
-          </div>
-          <h3 id={titleId}>{data?.caseTitle ?? (loading ? 'Loading judgment…' : 'Judgment')}</h3>
-          {data?.primaryCitation && <span className="drawer-cite">{data.primaryCitation}</span>}
+          </TabList>
         </div>
-        <button type="button" className="btn-close-drawer" onClick={onClose} aria-label="Close">
-          <X size={18} aria-hidden="true" />
-        </button>
-      </div>
+      </DrawerHeader>
 
-      <div className="drawer-tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={current.tab === 'FULL_TEXT'}
-          className={`drawer-tab-btn${current.tab === 'FULL_TEXT' ? ' active' : ''}`}
-          onClick={() => setTab('FULL_TEXT')}
-        >
-          Full Text ({data?.fullTextPages.length ?? 0} Pages)
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={current.tab === 'IRAC'}
-          className={`drawer-tab-btn${current.tab === 'IRAC' ? ' active' : ''}`}
-          onClick={() => setTab('IRAC')}
-        >
-          Structured IRAC Brief
-        </button>
-        {showRelated && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={current.tab === 'RELATED'}
-            className={`drawer-tab-btn${current.tab === 'RELATED' ? ' active' : ''}`}
-            onClick={() => setTab('RELATED')}
-          >
-            Related
-          </button>
-        )}
-      </div>
-
-      <div className="drawer-body">
+      <DrawerBody>
         {loading ? (
-          <div className="drawer-loading" role="status">
-            <RefreshCw className="spin" size={24} aria-hidden="true" />
-            <span>Loading judgment…</span>
-          </div>
+          <StateView kind="loading" title="Loading judgment…" />
         ) : error || !data ? (
-          <div className="drawer-error-box" role="alert">
-            <AlertTriangle size={24} className="search-error-icon" aria-hidden="true" />
-            <p className="drawer-error-title">Unable to load this judgment</p>
-            <p className="drawer-error-msg">{error ?? 'The judgment could not be found.'}</p>
-            <button type="button" className="btn-modal-action-subtle" onClick={reload}>
-              <RefreshCw size={13} aria-hidden="true" />
-              <span>Retry</span>
-            </button>
-          </div>
+          <StateView
+            kind="error"
+            title="Unable to load this judgment"
+            text={error ?? 'The judgment could not be found.'}
+            action={
+              <Button variant="secondary" size="sm" onClick={reload}>
+                <RefreshCw size={14} aria-hidden="true" />
+                <span>Retry</span>
+              </Button>
+            }
+          />
         ) : current.tab === 'IRAC' ? (
           <JudgmentIracBriefView iracBrief={data.iracBrief} />
         ) : current.tab === 'RELATED' && showRelated ? (
@@ -224,7 +222,7 @@ function DrawerContent({
             pendingAnchor={current.anchor}
           />
         )}
-      </div>
-    </div>
+      </DrawerBody>
+    </>
   );
 }

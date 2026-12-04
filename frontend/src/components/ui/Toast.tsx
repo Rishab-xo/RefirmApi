@@ -9,7 +9,6 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import '@/styles/Toast.css';
 
 type ShowToast = (message: string, durationMs?: number) => void;
 
@@ -37,8 +36,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext value={showToast}>
       {children}
       {/* The live region is always mounted so assistive tech reliably announces updates. */}
-      <div className="toast-region" role="status" aria-live="polite">
-        {message && <div className="toast-popup">{message}</div>}
+      <div role="status" aria-live="polite">
+        {message && (
+          <div className="fade-in fixed right-6 bottom-6 z-[2000] max-w-[min(420px,calc(100vw-48px))] rounded-md bg-gray-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg">
+            {message}
+          </div>
+        )}
       </div>
     </ToastContext>
   );

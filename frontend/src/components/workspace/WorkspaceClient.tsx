@@ -9,7 +9,7 @@ export const WorkspaceClient = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="drawer-loading" role="status" style={{ minHeight: '60vh' }}>
+      <div className="workspace-boot-loading" role="status">
         <Loader2 className="spin" size={24} aria-hidden="true" />
         <span>Loading workspace…</span>
       </div>

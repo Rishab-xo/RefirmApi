@@ -2,6 +2,9 @@
 
 import { CheckCircle2, Clock, Cpu, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Badge } from '@/components/ui/Badge';
+import { Card } from '@/components/ui/Card';
+import { cn } from '@/lib/cn';
 
 const PIPELINE_STAGES = [
   {
@@ -54,67 +57,73 @@ export function IntakeProgressIndicator() {
   const currentStage = PIPELINE_STAGES[activeIndex] ?? PIPELINE_STAGES[0];
 
   return (
-    <div className="intake-progress-card pipeline-reasoning-card" role="status" aria-live="polite">
-      <div className="reasoning-header-bar">
-        <div className="reasoning-model-chip">
+    <Card className="p-5 shadow-md sm:p-8" role="status" aria-live="polite">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4">
+        <Badge variant="accent">
           <Cpu size={14} aria-hidden="true" />
           <span>Refirm Reasoning Engine</span>
-        </div>
-        <div className="reasoning-timer-badge">
+        </Badge>
+        <Badge variant="neutral">
           <Clock size={14} aria-hidden="true" />
           <span>{secondsElapsed}s elapsed</span>
-        </div>
+        </Badge>
       </div>
 
-      <div className="intake-progress-visual">
-        <div className="progress-glow-ring reasoning-glow">
-          <Loader2 className="progress-spinner reasoning-spinner" size={54} aria-hidden="true" />
-          <div className="progress-icon-badge reasoning-badge">
-            <Sparkles size={26} aria-hidden="true" />
-          </div>
+      <div className="mb-6 flex flex-col items-center text-center">
+        <div
+          className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-full bg-accent-50 text-accent-600"
+          aria-hidden="true"
+        >
+          <Sparkles size={24} />
         </div>
-      </div>
-
-      <div className="intake-progress-content">
-        <span className="intake-step-pill reasoning-pill">{currentStage.badge}</span>
-        <h3 className="intake-progress-title reasoning-title">{currentStage.title}</h3>
-        <p className="intake-progress-message" key={currentStage.id}>
+        <Badge variant="accent" className="mb-2">
+          {currentStage.badge}
+        </Badge>
+        <h2 className="mb-1 text-xl font-semibold text-gray-900">{currentStage.title}</h2>
+        <p className="max-w-[52ch] text-base text-gray-500" key={currentStage.id}>
           {currentStage.description}
         </p>
-
-        <ol className="reasoning-pipeline-steps" style={{ listStyle: 'none' }}>
-          {PIPELINE_STAGES.map((stage, index) => {
-            const isCompleted = index < activeIndex;
-            const isCurrent = index === activeIndex;
-            return (
-              <li
-                key={stage.id}
-                className={`reasoning-step-item${isCompleted ? ' step-completed' : ''}${isCurrent ? ' step-current' : ''}`}
-                aria-current={isCurrent ? 'step' : undefined}
-              >
-                <div className="step-item-status" aria-hidden="true">
-                  {isCompleted ? (
-                    <CheckCircle2 size={16} className="step-icon-check" />
-                  ) : isCurrent ? (
-                    <Loader2 size={16} className="step-icon-spin" />
-                  ) : (
-                    <span className="step-dot-idle" />
-                  )}
-                </div>
-                <div className="step-item-text">
-                  <span className="step-item-badge">{stage.badge}</span>
-                  <span className="step-item-title">{stage.title}</span>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-
-        <div className="progress-footer-note">
-          <ShieldCheck size={14} className="shield-icon" aria-hidden="true" />
-          <span>Reasoning across 163 Bare Acts — this usually takes 10–20 seconds.</span>
-        </div>
       </div>
-    </div>
+
+      <ol className="flex list-none flex-col gap-2.5">
+        {PIPELINE_STAGES.map((stage, index) => {
+          const isCompleted = index < activeIndex;
+          const isCurrent = index === activeIndex;
+          return (
+            <li
+              key={stage.id}
+              className={cn(
+                'flex items-start gap-3 rounded-md border p-3 transition-colors',
+                isCurrent
+                  ? 'border-accent-100 bg-accent-50'
+                  : isCompleted
+                    ? 'border-gray-200 bg-gray-50'
+                    : 'border-gray-100 bg-white opacity-70',
+              )}
+              aria-current={isCurrent ? 'step' : undefined}
+            >
+              <div className="mt-0.5 shrink-0" aria-hidden="true">
+                {isCompleted ? (
+                  <CheckCircle2 size={16} className="text-success-700" />
+                ) : isCurrent ? (
+                  <Loader2 size={16} className="spin text-accent-600" />
+                ) : (
+                  <span className="mt-1.5 block h-2 w-2 rounded-full bg-gray-300" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-gray-500">{stage.badge}</div>
+                <div className="text-base font-medium text-gray-900">{stage.title}</div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="mt-6 flex items-center justify-center gap-2 text-xs text-gray-500">
+        <ShieldCheck size={14} className="text-success-700" aria-hidden="true" />
+        <span>Reasoning across 163 Bare Acts — this usually takes 10–20 seconds.</span>
+      </div>
+    </Card>
   );
 }

@@ -1,23 +1,27 @@
 'use client';
 
-import {
-  AlertTriangle,
-  BookOpen,
-  Building,
-  Check,
-  ChevronRight,
-  Copy,
-  RefreshCw,
-  Scale,
-  Search,
-  X,
-} from 'lucide-react';
+import { BookOpen, Check, ChevronRight, Copy, RefreshCw, Scale } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
+import { Badge } from '@/components/ui/Badge';
+import { Button, buttonClassName } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { SearchInput, Select } from '@/components/ui/Field';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { StateView } from '@/components/ui/StateView';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import { isAbortError, useApiClient } from '@/lib/api';
+import { cn } from '@/lib/cn';
 import { getJudgmentTopics, getTopicDetail, searchJudgments } from '@/lib/judgments/api';
 import {
   ALL_ISSUES,
@@ -38,7 +42,6 @@ import {
   type LibraryFilters,
 } from '@/lib/judgments/library';
 import type { JudgmentAuthorityCard, TopicDetailResponse } from '@/lib/judgments/types';
-import '@/styles/JudgmentsPage.css';
 
 const SEARCH_DEBOUNCE_MS = 280;
 
@@ -187,332 +190,341 @@ export function JudgmentsLibrary() {
     navigate({ court: filters.court, domain: DEFAULT_DOMAIN, topic: '', issue: ALL_ISSUES, q: '' });
   };
 
+  const courtSelectId = useId();
   const isSearching = filters.q !== '';
+  const hasNarrowingFilter =
+    filters.domain !== DEFAULT_DOMAIN || Boolean(filters.topic) || filters.issue !== ALL_ISSUES;
 
   return (
-    <div className="judgments-page-wrapper">
-      <div className="judgments-topic-container">
-        {/* ─── BREADCRUMBS ─── */}
-        <nav className="topic-breadcrumbs" aria-label="Breadcrumb">
-          <button type="button" className="crumb-root" onClick={resetAll}>
-            Judgments Library
+    <div className="mx-auto max-w-[1320px] px-4 pt-10 pb-16 sm:px-6">
+      {/* ─── HEADER & COURT SELECTOR ─── */}
+      <PageHeader
+        eyebrow="Verified Precedent Library"
+        title={topicDetail?.title ?? `${court.shortName} Judgments`}
+        subtitle={
+          topicDetail?.subtitle ??
+          'Search verified Indian precedents by case title, statutory section, or legal proposition.'
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <label htmlFor={courtSelectId} className="sr-only">
+              Court jurisdiction
+            </label>
+            <Select
+              id={courtSelectId}
+              className="w-auto min-w-[220px]"
+              value={filters.court}
+              onChange={(event) =>
+                applyFilters({ court: event.target.value, topic: '', issue: ALL_ISSUES })
+              }
+            >
+              {COURTS.map((option) => (
+                <option key={option.code} value={option.code}>
+                  {option.active
+                    ? `${option.name} (${option.count.toLocaleString('en-IN')})`
+                    : `${option.name} (Coming soon)`}
+                </option>
+              ))}
+            </Select>
+          </div>
+        }
+      />
+
+      {/* ─── SEARCH & STATUS STRIP ─── */}
+      <div className="mb-6 flex flex-col gap-3">
+        <div className="max-w-[760px]" role="search">
+          <SearchInput
+            aria-label={`Search ${court.shortName} judgments`}
+            placeholder="Search judgments, sections, or keywords…"
+            maxLength={MAX_QUERY_LENGTH}
+            value={searchInput}
+            onChange={(event) => handleSearchChange(event.target.value)}
+            onKeyDown={handleSearchKeyDown}
+            onClear={clearQuery}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+          <span className="font-semibold text-gray-900">{court.name}</span>
+          <span aria-hidden="true">·</span>
+          <span>
+            {court.active
+              ? `${totalMatches.toLocaleString('en-IN')} judgments indexed`
+              : 'Jurisdiction onboarding'}
+          </span>
+          {court.active && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-semibold text-success-700">Full-text reader available</span>
+            </>
+          )}
+          {hasNarrowingFilter && (
+            <>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                className="inline-flex items-center gap-1 font-semibold text-accent-600 transition-colors hover:text-accent-700"
+                onClick={resetAll}
+              >
+                <span>Clear filters</span>
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* ─── ACTIVE BREADCRUMB (WHEN NARROWED) ─── */}
+      {hasNarrowingFilter && (
+        <nav
+          className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500"
+          aria-label="Active filter trail"
+        >
+          <button
+            type="button"
+            className="font-medium text-gray-700 transition-colors hover:text-gray-900"
+            onClick={resetAll}
+          >
+            All Domains
           </button>
-          <ChevronRight size={13} className="crumb-sep" aria-hidden="true" />
-          <span className="crumb-active">{court.name}</span>
           {filters.domain !== DEFAULT_DOMAIN && (
             <>
-              <ChevronRight size={13} className="crumb-sep" aria-hidden="true" />
-              <span className="crumb-active">{domain.label}</span>
+              <ChevronRight size={12} className="text-gray-400" aria-hidden="true" />
+              <span className="font-semibold text-gray-900">{domain.label}</span>
             </>
           )}
           {filters.topic && (
             <>
-              <ChevronRight size={13} className="crumb-sep" aria-hidden="true" />
-              <span className="crumb-active">
+              <ChevronRight size={12} className="text-gray-400" aria-hidden="true" />
+              <span className="font-semibold text-gray-900">
                 {topicDetail?.title ?? filters.topic.replace(/-/g, ' ')}
               </span>
             </>
           )}
+          {filters.issue !== ALL_ISSUES && (
+            <>
+              <ChevronRight size={12} className="text-gray-400" aria-hidden="true" />
+              <span className="font-semibold text-accent-700">
+                {filters.issue.replace(/-/g, ' ')}
+              </span>
+            </>
+          )}
         </nav>
+      )}
 
-        {/* ─── COURT SELECTOR ─── */}
-        <div className="court-jurisdiction-section">
-          <div className="court-tabs-bar" role="tablist" aria-label="Courts">
-            {COURTS.map((option) => {
-              const isSelected = option.code === filters.court;
-              return (
-                <button
-                  key={option.code}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  className={`court-tab-card${isSelected ? ' active' : ''}`}
-                  title={option.name}
-                  onClick={() => applyFilters({ court: option.code, topic: '', issue: ALL_ISSUES })}
-                >
-                  <Building size={14} aria-hidden="true" />
-                  <span>{option.shortName}</span>
-                  {option.active ? (
-                    <span className="court-badge-count">
-                      {option.count.toLocaleString('en-IN')}
-                    </span>
-                  ) : (
-                    <span className="court-badge-next">Soon</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* ─── HEADER & SEARCH ─── */}
-        <header className="topic-header-section">
-          <div className="topic-title-row">
-            <h1 className="topic-main-title">
-              {topicDetail?.title ?? `${court.shortName} Judgments`}
-            </h1>
-            <span className="topic-count-pill">
-              {court.active ? `${totalMatches.toLocaleString('en-IN')} Judgments` : 'Coming soon'}
-            </span>
-          </div>
-
-          <p className="topic-lead-subtitle">
-            {topicDetail?.subtitle ??
-              'Verified Supreme Court precedents with their ratio, key propositions and full judgment text.'}
-          </p>
-
-          <div className="topic-meta-bar">
-            <span>{court.name}</span>
-            <span className="meta-dot" aria-hidden="true">
-              ·
-            </span>
-            <span>
-              {court.active
-                ? `${court.count.toLocaleString('en-IN')} judgments available`
-                : 'Coming soon'}
-            </span>
-            {court.active && (
-              <>
-                <span className="meta-dot" aria-hidden="true">
-                  ·
-                </span>
-                <span style={{ color: '#047857', fontWeight: 600 }}>
-                  Full-text reader available
-                </span>
-              </>
-            )}
-          </div>
-
-          <div className="topic-search-wrap" role="search">
-            <Search size={16} className="topic-search-icon" aria-hidden="true" />
-            <input
-              type="search"
-              className="topic-search-input"
-              aria-label={`Search ${court.shortName} judgments`}
-              placeholder={`Search ${court.shortName} by case title, section (e.g. 439 CrPC, 138 NI Act, Art. 21) or keyword...`}
-              maxLength={MAX_QUERY_LENGTH}
-              value={searchInput}
-              onChange={(event) => handleSearchChange(event.target.value)}
-              onKeyDown={handleSearchKeyDown}
-            />
-            {searchInput && (
-              <button
-                type="button"
-                className="btn-clear-search"
-                onClick={clearQuery}
-                aria-label="Clear search"
+      {/* ─── DOMAIN FILTER ─── */}
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Legal domains">
+        {DOMAINS.map((option) => {
+          const isSelected = filters.domain === option.id;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              className={cn(
+                'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
+                isSelected
+                  ? 'border-gray-900 bg-gray-900 text-white'
+                  : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-100',
+              )}
+              onClick={() => applyFilters({ domain: option.id, topic: '', issue: ALL_ISSUES })}
+            >
+              <span>{option.label}</span>
+              <span
+                className={cn(
+                  'text-xs font-semibold',
+                  isSelected ? 'text-gray-300' : 'text-gray-500',
+                )}
               >
-                <X size={14} aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        </header>
+                {option.count.toLocaleString('en-IN')}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
-        {/* ─── DOMAIN FILTER ─── */}
-        <div className="domain-tabs-scroll" role="tablist" aria-label="Legal domains">
-          {DOMAINS.map((option) => {
-            const isSelected = filters.domain === option.id;
+      {/* ─── TOPICS ─── */}
+      {visibleTopics.length > 0 && filters.domain !== DEFAULT_DOMAIN && (
+        <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Topics">
+          <button
+            type="button"
+            aria-pressed={!filters.topic}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+              !filters.topic
+                ? 'border-gray-900 bg-gray-900 text-white'
+                : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-100',
+            )}
+            onClick={() => applyFilters({ topic: '', issue: ALL_ISSUES })}
+          >
+            <span>All {domain.label} topics</span>
+          </button>
+          {visibleTopics.map((topic) => {
+            const isSelected = topic.topicSlug === filters.topic;
             return (
               <button
-                key={option.id}
+                key={topic.topicSlug}
                 type="button"
-                role="tab"
-                aria-selected={isSelected}
-                className={`domain-pill-btn${isSelected ? ' active' : ''}`}
-                onClick={() => applyFilters({ domain: option.id, topic: '', issue: ALL_ISSUES })}
+                aria-pressed={isSelected}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+                  isSelected
+                    ? 'border-gray-900 bg-gray-900 text-white'
+                    : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-100',
+                )}
+                onClick={() =>
+                  applyFilters({ topic: isSelected ? '' : topic.topicSlug, issue: ALL_ISSUES })
+                }
               >
-                <span>{option.label}</span>
-                <span className="domain-pill-count">{option.count.toLocaleString('en-IN')}</span>
+                <span>{topic.title.replace(/\s+Judgments$/i, '')}</span>
+                {topic.totalJudgments > 0 && (
+                  <span className={isSelected ? 'text-gray-300' : 'text-gray-500'}>
+                    {topic.totalJudgments.toLocaleString('en-IN')}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
+      )}
 
-        {/* ─── TOPICS ─── */}
-        {visibleTopics.length > 0 && (
-          <div
-            className="topic-tabs-bar"
-            style={{ marginBottom: '20px' }}
-            role="group"
-            aria-label="Topics"
+      {/* ─── ISSUES ─── */}
+      {topicDetail && topicDetail.issuePills.length > 0 && (
+        <section className="mb-6" aria-labelledby="issue-filter-heading">
+          <h2
+            className="mb-2.5 text-xs font-semibold tracking-wider text-gray-500 uppercase"
+            id="issue-filter-heading"
           >
+            Narrow by legal issue
+          </h2>
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              aria-pressed={!filters.topic}
-              className={`topic-tab-pill${!filters.topic ? ' active' : ''}`}
-              onClick={() => applyFilters({ topic: '', issue: ALL_ISSUES })}
+              aria-pressed={filters.issue === ALL_ISSUES}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+                filters.issue === ALL_ISSUES
+                  ? 'border-accent-600 bg-accent-50 text-accent-700'
+                  : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-100',
+              )}
+              onClick={() => applyFilters({ issue: ALL_ISSUES })}
             >
-              <span>All {domain.label} Topics</span>
+              <span>All issues</span>
             </button>
-            {visibleTopics.map((topic) => {
-              const isSelected = topic.topicSlug === filters.topic;
+            {topicDetail.issuePills.map((pill) => {
+              const isActive = filters.issue === pill.issueSlug;
               return (
                 <button
-                  key={topic.topicSlug}
+                  key={pill.issueSlug}
                   type="button"
-                  aria-pressed={isSelected}
-                  className={`topic-tab-pill${isSelected ? ' active' : ''}`}
-                  onClick={() =>
-                    applyFilters({ topic: isSelected ? '' : topic.topicSlug, issue: ALL_ISSUES })
-                  }
-                >
-                  <span>{topic.title.replace(/\s+Judgments$/i, '')}</span>
-                  {topic.totalJudgments > 0 && (
-                    <span className="topic-tab-count">
-                      {topic.totalJudgments.toLocaleString('en-IN')}
-                    </span>
+                  aria-pressed={isActive}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+                    isActive
+                      ? 'border-accent-600 bg-accent-50 text-accent-700'
+                      : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-100',
                   )}
+                  onClick={() => applyFilters({ issue: pill.issueSlug })}
+                >
+                  <span>{pill.label}</span>
+                  <span className={isActive ? 'text-accent-600' : 'text-gray-400'}>
+                    {pill.count.toLocaleString('en-IN')}
+                  </span>
                 </button>
               );
             })}
           </div>
-        )}
+        </section>
+      )}
 
-        {/* ─── ISSUES ─── */}
-        {topicDetail && topicDetail.issuePills.length > 0 && (
-          <section className="topic-section" aria-labelledby="issue-filter-heading">
-            <h2 className="topic-section-caption" id="issue-filter-heading">
-              NARROW BY LEGAL ISSUE
-            </h2>
-            <div className="narrow-pills-row">
-              <button
-                type="button"
-                aria-pressed={filters.issue === ALL_ISSUES}
-                className={`narrow-pill${filters.issue === ALL_ISSUES ? ' active' : ''}`}
-                onClick={() => applyFilters({ issue: ALL_ISSUES })}
+      {/* ─── COURT NOT YET AVAILABLE ─── */}
+      {!court.active && (
+        <Card className="mt-4">
+          <StateView
+            kind="empty"
+            accentIcon
+            icon={<Scale size={24} aria-hidden="true" />}
+            title={`${court.name} judgments are coming soon`}
+            text={`We are adding ${court.name} judgments to Refirm. In the meantime you can research the full Supreme Court library.`}
+            action={
+              <Button
+                variant="primary"
+                onClick={() => applyFilters({ court: DEFAULT_COURT, topic: '', issue: ALL_ISSUES })}
               >
-                <span>All Issues</span>
-              </button>
-              {topicDetail.issuePills.map((pill) => {
-                const isActive = filters.issue === pill.issueSlug;
-                return (
-                  <button
-                    key={pill.issueSlug}
-                    type="button"
-                    aria-pressed={isActive}
-                    className={`narrow-pill${isActive ? ' active' : ''}`}
-                    onClick={() => applyFilters({ issue: pill.issueSlug })}
-                  >
-                    <span>{pill.label}</span>
-                    <span className="narrow-pill-count">{pill.count.toLocaleString('en-IN')}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
+                Browse Supreme Court judgments
+              </Button>
+            }
+          />
+        </Card>
+      )}
 
-        {/* ─── COURT NOT YET AVAILABLE ─── */}
-        {!court.active && (
-          <div className="high-court-ready-card">
-            <Scale size={32} style={{ color: '#6366f1', marginBottom: '8px' }} aria-hidden="true" />
+      {/* ─── RESULTS ─── */}
+      {court.active && (
+        <section className="mt-6" aria-labelledby="results-heading" aria-busy={results.loading}>
+          <div className="mb-4">
             <h2
-              style={{
-                margin: '0 0 6px 0',
-                fontSize: '1.05rem',
-                fontWeight: 700,
-                color: '#1e293b',
-              }}
+              className="text-xs font-semibold tracking-wider text-gray-500 uppercase"
+              id="results-heading"
             >
-              {court.name} judgments are coming soon
+              {isSearching ? 'Search results' : 'Leading precedents & authorities'}
             </h2>
-            <p
-              style={{
-                color: '#64748b',
-                fontSize: '0.88rem',
-                maxWidth: '600px',
-                margin: '0 auto 16px auto',
-                lineHeight: 1.5,
-              }}
-            >
-              We are adding {court.name} judgments to Refirm. In the meantime you can research the
-              full Supreme Court library.
+            <p className="mt-1 text-sm text-gray-500">
+              Ranked by citation network hierarchy, bench strength, and substantive legal ratio.
             </p>
-            <button
-              type="button"
-              className="btn-modal-action-dark"
-              onClick={() => applyFilters({ court: DEFAULT_COURT, topic: '', issue: ALL_ISSUES })}
-            >
-              Browse Supreme Court Judgments
-            </button>
           </div>
-        )}
 
-        {/* ─── RESULTS ─── */}
-        {court.active && (
-          <section
-            className="topic-section"
-            aria-labelledby="results-heading"
-            aria-busy={results.loading}
-          >
-            <div className="section-header-block">
-              <h2 className="topic-section-caption" id="results-heading">
-                {isSearching ? 'SEARCH RESULTS' : 'LEADING PRECEDENTS & AUTHORITIES'}
-              </h2>
-              <p className="section-sub-text">
-                Ranked by citation network hierarchy, bench strength, and substantive legal ratio.
-              </p>
+          {results.loading ? (
+            <Card>
+              <StateView kind="loading" title="Loading judgments…" />
+            </Card>
+          ) : results.error ? (
+            <Card>
+              <StateView
+                kind="error"
+                title="Could not load judgments"
+                text={results.error}
+                action={
+                  <Button variant="secondary" size="sm" onClick={results.reload}>
+                    <RefreshCw size={14} aria-hidden="true" />
+                    <span>Retry</span>
+                  </Button>
+                }
+              />
+            </Card>
+          ) : judgments.length === 0 ? (
+            <Card>
+              <StateView
+                kind="empty"
+                icon={<Scale size={24} aria-hidden="true" />}
+                title="No judgments match your search."
+                text="Try a different search or clear the filters to see all judgments."
+                action={
+                  <Button variant="secondary" size="sm" onClick={resetAll}>
+                    Reset all filters
+                  </Button>
+                }
+              />
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 gap-4">
+              {judgments.map((item) => (
+                <JudgmentResultCard
+                  key={item.authorityId || item.primaryCitation || item.caseTitle}
+                  item={item}
+                  copied={copiedKey === item.authorityId}
+                  onCopyCitation={() =>
+                    copy(
+                      item.primaryCitation,
+                      `Copied citation: ${item.primaryCitation}`,
+                      item.authorityId,
+                    )
+                  }
+                />
+              ))}
             </div>
-
-            {results.loading ? (
-              <div className="drawer-loading" role="status">
-                <RefreshCw className="spin" size={24} aria-hidden="true" />
-                <span>Loading judgments…</span>
-              </div>
-            ) : results.error ? (
-              <div className="search-error-banner" role="alert">
-                <div className="search-error-content">
-                  <AlertTriangle size={18} className="search-error-icon" aria-hidden="true" />
-                  <div>
-                    <div className="search-error-title">Could not load judgments</div>
-                    <div className="search-error-msg">{results.error}</div>
-                  </div>
-                </div>
-                <button type="button" className="search-error-retry-btn" onClick={results.reload}>
-                  <RefreshCw size={13} aria-hidden="true" />
-                  <span>Retry</span>
-                </button>
-              </div>
-            ) : judgments.length === 0 ? (
-              <div
-                className="drawer-loading"
-                style={{ padding: '40px 20px', background: '#f8fafc', borderRadius: '8px' }}
-              >
-                <Scale size={32} style={{ color: '#94a3b8' }} aria-hidden="true" />
-                <p style={{ margin: 0, fontWeight: 600 }}>No judgments match your search.</p>
-                <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                  Try a different search or clear the filters to see all judgments.
-                </span>
-                <button
-                  type="button"
-                  className="btn-modal-action-subtle"
-                  style={{ marginTop: '10px' }}
-                  onClick={resetAll}
-                >
-                  Reset All Filters
-                </button>
-              </div>
-            ) : (
-              <div className="leading-judgments-grid">
-                {judgments.map((item) => (
-                  <JudgmentResultCard
-                    key={item.authorityId || item.primaryCitation || item.caseTitle}
-                    item={item}
-                    copied={copiedKey === item.authorityId}
-                    onCopyCitation={() =>
-                      copy(
-                        item.primaryCitation,
-                        `Copied citation: ${item.primaryCitation}`,
-                        item.authorityId,
-                      )
-                    }
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-      </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }
@@ -527,43 +539,33 @@ function JudgmentResultCard({ item, copied, onCopyCitation }: JudgmentResultCard
   const href = judgmentHref(item.authorityId);
 
   return (
-    // The title link is stretched over the whole card (see JudgmentsPage.css).
-    <article className="judgment-card-box clickable">
-      <div className="judgment-card-header-row">
-        <h3 className="judgment-card-title">
-          <Link href={href} className="judgment-card-link">
+    <article className="card card-interactive flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
+        <h3 className="text-lg leading-snug font-semibold text-gray-900">
+          <Link href={href} className="hover:text-accent-600 transition-colors">
             {item.caseTitle}
           </Link>
         </h3>
-        <div className="judgment-card-badges">
-          <span className="tag-pill">{item.courtName || 'Supreme Court of India'}</span>
-          {item.judgmentDate && <span className="tag-pill">{item.judgmentDate}</span>}
-          {item.primaryCitation && (
-            <span className="tag-pill" style={{ color: '#4338ca', fontWeight: 600 }}>
-              {item.primaryCitation}
-            </span>
-          )}
-          {item.citedByCount > 0 && (
-            <span
-              className="tag-pill"
-              style={{ background: '#ecfdf5', color: '#047857', fontWeight: 600 }}
-            >
-              Cited by {item.citedByCount}
-            </span>
-          )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant="neutral">{item.courtName || 'Supreme Court of India'}</Badge>
+          {item.judgmentDate && <Badge variant="neutral">{item.judgmentDate}</Badge>}
+          {item.primaryCitation && <Badge variant="accent">{item.primaryCitation}</Badge>}
+          {item.citedByCount > 0 && <Badge variant="success">Cited by {item.citedByCount}</Badge>}
         </div>
       </div>
 
       {item.summary && (
-        <p className="judgment-card-ratio">
-          <strong>Ratio:</strong> {item.summary}
+        <p className="text-base leading-normal text-gray-700">
+          <strong className="font-semibold text-gray-900">Ratio:</strong> {item.summary}
         </p>
       )}
 
       {item.keyPropositions.length > 0 && (
-        <div className="propositions-block">
-          <span className="prop-lead">Key Legal Propositions:</span>
-          <ul className="prop-list">
+        <div className="rounded-md bg-gray-50 p-3 text-sm text-gray-700">
+          <span className="mb-1 block text-xs font-semibold tracking-wider text-gray-500 uppercase">
+            Key Legal Propositions
+          </span>
+          <ul className="flex list-disc flex-col gap-1 pl-4">
             {item.keyPropositions.slice(0, 2).map((proposition, i) => (
               <li key={i}>{proposition}</li>
             ))}
@@ -572,29 +574,29 @@ function JudgmentResultCard({ item, copied, onCopyCitation }: JudgmentResultCard
       )}
 
       {item.actSectionTuples.length > 0 && (
-        <div className="statutory-tuples-row">
+        <div className="flex flex-wrap gap-1.5">
           {item.actSectionTuples.slice(0, 4).map((tuple) => (
-            <span key={tuple} className="tuple-pill">
+            <Badge key={tuple} variant="neutral">
               {formatActSectionTuple(tuple)}
-            </span>
+            </Badge>
           ))}
         </div>
       )}
 
-      <div className="card-footer-actions">
-        <Link href={href} className="btn-read-full-judgment">
-          <BookOpen size={13} aria-hidden="true" />
-          <span>Read Full Judgment</span>
+      <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+        <Link href={href} className={buttonClassName({ variant: 'primary', size: 'sm' })}>
+          <BookOpen size={14} aria-hidden="true" />
+          <span>Read full judgment</span>
         </Link>
         {item.primaryCitation && (
-          <button type="button" className="btn-card-copy-cite" onClick={onCopyCitation}>
+          <Button variant="secondary" size="sm" onClick={onCopyCitation}>
             {copied ? (
-              <Check size={12} aria-hidden="true" />
+              <Check size={14} aria-hidden="true" />
             ) : (
-              <Copy size={12} aria-hidden="true" />
+              <Copy size={14} aria-hidden="true" />
             )}
-            <span>{copied ? 'Copied' : 'Copy Cite'}</span>
-          </button>
+            <span>{copied ? 'Copied' : 'Copy citation'}</span>
+          </Button>
         )}
       </div>
     </article>

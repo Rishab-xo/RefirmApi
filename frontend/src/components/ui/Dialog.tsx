@@ -1,6 +1,9 @@
 'use client';
 
+import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { cn } from '@/lib/cn';
+import { Button } from './Button';
 
 interface DialogProps {
   open: boolean;
@@ -42,4 +45,39 @@ export function Dialog({ open, onClose, labelledBy, className, children }: Dialo
       {open && children}
     </dialog>
   );
+}
+
+export function DialogCard({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn('dialog-card', className)}>{children}</div>;
+}
+
+export function DialogHeader({
+  title,
+  titleId,
+  onClose,
+}: {
+  title: ReactNode;
+  titleId: string;
+  onClose?: () => void;
+}) {
+  return (
+    <div className="dialog-header">
+      <h2 id={titleId} className="dialog-title">
+        {title}
+      </h2>
+      {onClose && (
+        <Button variant="ghost" size="sm" iconOnly aria-label="Close dialog" onClick={onClose}>
+          <X size={16} aria-hidden="true" />
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function DialogBody({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn('dialog-body', className)}>{children}</div>;
+}
+
+export function DialogFooter({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn('dialog-footer', className)}>{children}</div>;
 }

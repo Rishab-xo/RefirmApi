@@ -1,8 +1,18 @@
 'use client';
 
-import { Briefcase, Plus } from 'lucide-react';
+import { ArrowRight, Briefcase, FileText, Plus, RotateCcw, Scale } from 'lucide-react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from 'react';
+import { Button } from '@/components/ui/Button';
+import { StateView } from '@/components/ui/StateView';
 import { useToast } from '@/components/ui/Toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { getErrorMessage, isAbortError, useApiClient } from '@/lib/api';
@@ -27,7 +37,7 @@ import type {
 } from '@/lib/workspaces/types';
 import { PDF_ACCEPT, validatePdfUpload } from '@/lib/workspaces/upload';
 import {
-  formatDateDmy,
+  formatDateShort,
   parseWorkspaceView,
   promptModeLabel,
   workspaceHref,
@@ -44,11 +54,10 @@ import { DocumentsStudio } from './documents/DocumentsStudio';
 import { MatterFormDialog } from './MatterFormDialog';
 import type { PromptState } from './PromptState';
 import { WorkspaceLoading } from './WorkspaceLoading';
+import { WorkspaceContextBar } from './WorkspaceContextBar';
 import { WorkspaceHeader } from './WorkspaceHeader';
 import { WorkspaceHome } from './WorkspaceHome';
 import { WorkspaceSidebar, type SidebarChatItem } from './WorkspaceSidebar';
-import '@/styles/WorkspacePage.css';
-import '@/styles/WorkspaceAdditions.css';
 
 /** In-memory chat key for a conversation that has no workspace yet. */
 const NEW_CHAT_KEY = '__new__';
@@ -244,8 +253,31 @@ export function WorkspaceApp() {
 
   const [matterDialog, setMatterDialog] = useState<{ promoteId: string | null } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [documentsStandalone, setDocumentsStandalone] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1024px)').matches : false,
+  );
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [chatSearch, setChatSearch] = useState('');
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1024px)');
+    const onChange = (event: MediaQueryListEvent) => {
+      setSidebarCollapsed(event.matches);
+      if (event.matches) setMobileSidebarOpen(false);
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileSidebarOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileSidebarOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileSidebarOpen]);
 
   const startNewTask = () => {
     requestRef.current?.abort();
@@ -303,12 +335,18 @@ export function WorkspaceApp() {
   const sidebarItems: SidebarChatItem[] = workspaces.map((ws) => ({
     id: ws.workspaceId,
     title: ws.title || 'Untitled Matter',
-    subtitle: [ws.clientName, formatDateDmy(ws.updatedAt)].filter(Boolean).join(' · '),
-    active: ws.workspaceId === workspaceId && view === 'chat',
+    subtitle: [ws.clientName, formatDateShort(ws.updatedAt)].filter(Boolean).join(' · '),
+    mode: ws.mode,
+    active: ws.workspaceId === workspaceId && (view === 'chat' || view === 'matter'),
     hasArgumentSheet: Boolean(ws.hasArgumentSheet),
-    onOpen: () => go('chat', ws.workspaceId),
+    onOpen: () => go(ws.mode === 'CASE_PROJECT' ? 'matter' : 'chat', ws.workspaceId),
     onDelete: () => confirmDeleteWorkspace(ws.workspaceId, ws.title || 'Untitled Matter'),
   }));
+
+  const mattersOnly = useMemo(
+    () => workspaces.filter((ws) => ws.mode === 'CASE_PROJECT'),
+    [workspaces],
+  );
 
   const selectedTitle =
     workspace?.title ?? workspaces.find((w) => w.workspaceId === workspaceId)?.title ?? null;
@@ -351,6 +389,15 @@ export function WorkspaceApp() {
       case 'home':
         return <WorkspaceHome prompt={prompt} onTask={handleTask} />;
       case 'chat':
+        if (workspaceId && detail.error && !workspace) {
+          return (
+            <WorkspaceErrorState
+              title="This conversation could not be loaded"
+              text={detail.error}
+              onRetry={detail.reload}
+            />
+          );
+        }
         return (
           <ChatStudio
             messages={messages}
@@ -362,13 +409,22 @@ export function WorkspaceApp() {
         );
       case 'matter':
         if (!workspaceId) {
+          if (workspaceList.error && workspaces.length === 0) {
+            return (
+              <WorkspaceErrorState
+                title="Matters could not be loaded"
+                text={workspaceList.error}
+                onRetry={workspaceList.reload}
+              />
+            );
+          }
           return (
             <WorkspaceEmptyState
               title="Select or create a matter"
               text="Matters keep the chats, files, drafts and authorities for one case together."
               actionLabel="Create new matter"
               onAction={() => setMatterDialog({ promoteId: null })}
-              matters={workspaces.map((ws) => ({
+              matters={mattersOnly.map((ws) => ({
                 id: ws.workspaceId,
                 title: ws.title || 'Untitled Matter',
                 onOpen: () => go('matter', ws.workspaceId),
@@ -378,11 +434,10 @@ export function WorkspaceApp() {
         }
         if (detail.error) {
           return (
-            <WorkspaceEmptyState
+            <WorkspaceErrorState
               title="This matter could not be loaded"
               text={detail.error}
-              actionLabel="Try again"
-              onAction={detail.reload}
+              onRetry={detail.reload}
             />
           );
         }
@@ -390,7 +445,7 @@ export function WorkspaceApp() {
           return <WorkspaceLoading />;
         }
         return (
-          <div className="canvas-scroll-wrapper">
+          <div className="h-full flex-1 overflow-y-auto">
             <MatterDashboard
               key={workspace.workspaceId}
               workspace={workspace}
@@ -407,8 +462,18 @@ export function WorkspaceApp() {
         );
       case 'drafting': {
         if (!workspaceId) {
+          if (workspaceList.error && workspaces.length === 0) {
+            return (
+              <WorkspaceErrorState
+                title="Matters could not be loaded"
+                text={workspaceList.error}
+                onRetry={workspaceList.reload}
+              />
+            );
+          }
           return (
             <WorkspaceEmptyState
+              icon={<Scale size={24} aria-hidden="true" />}
               title="Choose a matter to draft in"
               text="Drafts use the facts of a matter. Select one or create a new matter to start drafting."
               actionLabel="Create new matter"
@@ -424,7 +489,7 @@ export function WorkspaceApp() {
         const draftParam = searchParams.get('draftId');
         const templateParam = searchParams.get('templateId');
         return (
-          <div className="canvas-scroll-wrapper">
+          <div className="h-full flex-1 overflow-y-auto">
             <DraftingStudio
               key={workspaceId}
               workspaceId={workspaceId}
@@ -438,13 +503,50 @@ export function WorkspaceApp() {
         );
       }
       case 'documents':
+        if (workspaceId && detail.error && !workspace) {
+          return (
+            <WorkspaceErrorState
+              title="Documents could not be loaded"
+              text={detail.error}
+              onRetry={detail.reload}
+            />
+          );
+        }
+        if (!workspaceId && !documentsStandalone) {
+          if (workspaceList.error && workspaces.length === 0) {
+            return (
+              <WorkspaceErrorState
+                title="Matters could not be loaded"
+                text={workspaceList.error}
+                onRetry={workspaceList.reload}
+              />
+            );
+          }
+          return (
+            <WorkspaceEmptyState
+              icon={<FileText size={24} aria-hidden="true" />}
+              title="Choose a matter for your documents"
+              text="Keep uploaded PDFs and OCR reviews inside a matter, or upload into a quick consultation."
+              actionLabel="Create new matter"
+              onAction={() => setMatterDialog({ promoteId: null })}
+              secondaryActionLabel="Start without a matter"
+              onSecondaryAction={() => setDocumentsStandalone(true)}
+              matters={mattersOnly.map((ws) => ({
+                id: ws.workspaceId,
+                title: ws.title || 'Untitled Matter',
+                onOpen: () => go('documents', ws.workspaceId),
+              }))}
+            />
+          );
+        }
         return (
-          <div className="canvas-scroll-wrapper">
+          <div className="h-full flex-1 overflow-y-auto">
             <DocumentsStudio
               workspaceId={workspaceId}
               documents={detail.data?.documents ?? []}
               loading={detail.loading}
               onUploaded={(targetId, document) => {
+                setDocumentsStandalone(false);
                 workspaceList.reload();
                 if (targetId === workspaceId) detail.reload();
                 go('review', targetId, { documentId: document.documentId });
@@ -458,6 +560,8 @@ export function WorkspaceApp() {
         if (!workspaceId || !documentId || !UUID_RE.test(documentId)) {
           return (
             <WorkspaceEmptyState
+              icon={<FileText size={24} aria-hidden="true" />}
+              isNavigation
               title="Choose a document to review"
               text="Upload a PDF or pick one from your documents to review it with Refirm."
               actionLabel="Go to documents"
@@ -477,7 +581,7 @@ export function WorkspaceApp() {
       case 'free-arguments': {
         const sheetParam = searchParams.get('sheetId');
         return (
-          <div className="studio-canvas-fill">
+          <div className="relative flex h-full w-full flex-1 flex-col overflow-hidden">
             <ArgumentsStudio
               workspaceId={workspaceId}
               workspaceTitle={selectedTitle}
@@ -509,7 +613,7 @@ export function WorkspaceApp() {
   };
 
   return (
-    <div className="lawgic-app-container">
+    <div className="flex h-dvh w-full max-w-[100vw] flex-col overflow-hidden bg-white text-gray-900">
       <input ref={fileInputRef} type="file" accept={PDF_ACCEPT} hidden onChange={handleAttach} />
 
       <WorkspaceHeader
@@ -519,21 +623,49 @@ export function WorkspaceApp() {
             ? () => setMatterDialog({ promoteId: workspace.workspaceId })
             : undefined
         }
+        mobileMenuOpen={mobileSidebarOpen}
+        onToggleMobileMenu={() => setMobileSidebarOpen((value) => !value)}
       />
 
-      <div className="lawgic-layout-body">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {mobileSidebarOpen && (
+          <button
+            type="button"
+            className="fixed inset-0 z-[90] cursor-pointer bg-gray-900/45 sm:hidden"
+            aria-label="Close navigation menu"
+            onClick={() => setMobileSidebarOpen(false)}
+          />
+        )}
         <WorkspaceSidebar
           collapsed={sidebarCollapsed}
           onCollapsedChange={setSidebarCollapsed}
+          mobileOpen={mobileSidebarOpen}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
           activeView={view}
-          onNavigate={(target) => go(target)}
-          onNewTask={startNewTask}
+          onNavigate={(target) => {
+            setDocumentsStandalone(false);
+            go(target);
+          }}
+          onNewChat={startNewTask}
+          onNewMatter={() => setMatterDialog({ promoteId: null })}
           items={sidebarItems}
           loading={workspaceList.loading}
+          error={workspaceList.error}
+          onRetry={workspaceList.reload}
           searchQuery={chatSearch}
           onSearchChange={setChatSearch}
         />
-        <div className="lawgic-main-canvas">{renderMain()}</div>
+        <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-white">
+          <WorkspaceContextBar
+            view={view}
+            workspaces={workspaces}
+            selectedWorkspaceId={workspaceId}
+            selectedWorkspaceTitle={selectedTitle}
+            onSelectWorkspace={(id) => go(view === 'home' ? 'matter' : view, id)}
+            onCreateMatter={() => setMatterDialog({ promoteId: null })}
+          />
+          {renderMain()}
+        </div>
       </div>
 
       <MatterFormDialog
@@ -554,40 +686,103 @@ export function WorkspaceApp() {
 }
 
 function WorkspaceEmptyState({
+  icon,
+  isNavigation = false,
   title,
   text,
   actionLabel,
   onAction,
+  secondaryActionLabel,
+  onSecondaryAction,
   matters,
 }: {
+  icon?: ReactNode;
+  isNavigation?: boolean;
   title: string;
   text: string;
   actionLabel: string;
   onAction: () => void;
+  secondaryActionLabel?: string;
+  onSecondaryAction?: () => void;
   matters?: Array<{ id: string; title: string; onOpen: () => void }>;
 }) {
   return (
-    <div className="canvas-scroll-wrapper">
-      <div className="workspace-empty-state">
-        <div className="workspace-empty-icon" aria-hidden="true">
-          <Briefcase size={22} />
-        </div>
-        <h1 className="workspace-empty-title">{title}</h1>
-        <p className="workspace-empty-text">{text}</p>
-        <button type="button" className="btn-save-clean" onClick={onAction}>
-          <Plus size={14} aria-hidden="true" /> {actionLabel}
-        </button>
+    <div className="h-full flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-[560px] px-4 py-12">
+        <StateView
+          kind="empty"
+          accentIcon
+          icon={icon ?? <Briefcase size={24} aria-hidden="true" />}
+          title={title}
+          text={text}
+          action={
+            <>
+              <Button variant="primary" size="md" onClick={onAction}>
+                {isNavigation ? (
+                  <>
+                    <span>{actionLabel}</span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </>
+                ) : (
+                  <>
+                    <Plus size={14} aria-hidden="true" />
+                    <span>{actionLabel}</span>
+                  </>
+                )}
+              </Button>
+              {secondaryActionLabel && onSecondaryAction && (
+                <Button variant="secondary" size="md" onClick={onSecondaryAction}>
+                  <span>{secondaryActionLabel}</span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </Button>
+              )}
+            </>
+          }
+        />
         {matters && matters.length > 0 && (
-          <ul className="workspace-empty-list">
+          <ul className="mt-4 flex list-none flex-col divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
             {matters.map((matter) => (
               <li key={matter.id}>
-                <button type="button" className="case-list-item-row" onClick={matter.onOpen}>
-                  <div className="item-primary-text">{matter.title}</div>
+                <button
+                  type="button"
+                  className="list-row w-full text-left text-base font-medium text-gray-900"
+                  onClick={matter.onOpen}
+                >
+                  <span>{matter.title}</span>
+                  <ArrowRight size={14} className="text-gray-400" aria-hidden="true" />
                 </button>
               </li>
             ))}
           </ul>
         )}
+      </div>
+    </div>
+  );
+}
+
+function WorkspaceErrorState({
+  title,
+  text,
+  onRetry,
+}: {
+  title: string;
+  text: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="h-full flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-[560px] px-4 py-12">
+        <StateView
+          kind="error"
+          title={title}
+          text={text}
+          action={
+            <Button variant="primary" size="md" onClick={onRetry}>
+              <RotateCcw size={14} aria-hidden="true" />
+              <span>Try again</span>
+            </Button>
+          }
+        />
       </div>
     </div>
   );

@@ -1,8 +1,10 @@
 'use client';
 
-import { Sparkles, X } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
-import { Dialog } from '@/components/ui/Dialog';
+import { Button } from '@/components/ui/Button';
+import { Dialog, DialogBody, DialogCard, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
+import { Field, Textarea } from '@/components/ui/Field';
 
 const MAX_INSTRUCTION = 2000;
 
@@ -29,7 +31,7 @@ export function InstructionDialog(props: InstructionDialogProps) {
       open={props.open}
       onClose={props.onClose}
       labelledBy={titleId}
-      className="app-dialog ai-dialog"
+      className="app-dialog w-[min(540px,calc(100vw-32px))]"
     >
       {props.open && <InstructionForm {...props} titleId={titleId} />}
     </Dialog>
@@ -65,33 +67,29 @@ function InstructionForm({
   };
 
   return (
-    <div className="ai-modal-container">
-      <div className="ai-modal-header">
-        <div className="ai-modal-title">
-          <Sparkles size={20} color="#f59e0b" aria-hidden="true" />
-          <div>
-            <h3 id={titleId}>{title}</h3>
-            <p>{subtitle}</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="btn-modal-close"
-          onClick={onClose}
-          aria-label="Close"
-          disabled={isSubmitting}
-        >
-          <X size={18} aria-hidden="true" />
-        </button>
-      </div>
+    <DialogCard>
+      <DialogHeader
+        title={
+          <span className="flex items-center gap-2.5">
+            <span
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-50 text-accent-600"
+              aria-hidden="true"
+            >
+              <Sparkles size={16} />
+            </span>
+            <span>{title}</span>
+          </span>
+        }
+        titleId={titleId}
+        onClose={isSubmitting ? undefined : onClose}
+      />
 
       <form onSubmit={handleSubmit}>
-        <div className="ai-modal-body">
-          <div className="ai-directive-field">
-            <label htmlFor={fieldId}>{label}</label>
-            <textarea
+        <DialogBody>
+          <p className="text-sm text-gray-500">{subtitle}</p>
+          <Field label={label} htmlFor={fieldId} required={required}>
+            <Textarea
               id={fieldId}
-              className="ai-directive-textarea"
               rows={4}
               placeholder={placeholder}
               maxLength={MAX_INSTRUCTION}
@@ -101,37 +99,34 @@ function InstructionForm({
               // eslint-disable-next-line jsx-a11y/no-autofocus -- focus moves into the dialog that just opened
               autoFocus
             />
-          </div>
+          </Field>
           {showLockOption && (
-            <label className="form-checkbox-row">
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
               <input
                 type="checkbox"
+                className="h-4 w-4 rounded border-gray-300 text-accent-600"
                 checked={lockAfter}
                 onChange={(event) => setLockAfter(event.target.checked)}
               />
               <span>Lock this block after refinement (protects it from batch re-drafting)</span>
             </label>
           )}
-        </div>
+        </DialogBody>
 
-        <div className="ai-modal-footer">
-          <button
-            type="button"
-            className="btn-modal-cancel"
-            onClick={onClose}
-            disabled={isSubmitting}
-          >
+        <DialogFooter>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={isSubmitting}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
-            className="btn-modal-submit"
+            variant="primary"
+            size="sm"
             disabled={isSubmitting || (required && !instruction.trim())}
           >
             {isSubmitting ? 'Working…' : submitLabel}
-          </button>
-        </div>
+          </Button>
+        </DialogFooter>
       </form>
-    </div>
+    </DialogCard>
   );
 }

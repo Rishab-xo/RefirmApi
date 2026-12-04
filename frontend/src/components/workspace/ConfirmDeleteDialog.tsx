@@ -1,10 +1,10 @@
 'use client';
 
-import { AlertTriangle, Loader2, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Loader2, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
-import { Dialog } from '@/components/ui/Dialog';
+import { Button } from '@/components/ui/Button';
+import { Dialog, DialogBody, DialogCard, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
 import { getErrorMessage } from '@/lib/api';
-import '@/styles/WorkspacePage.css';
 
 export interface DeleteTarget {
   title: string;
@@ -54,52 +54,56 @@ function ConfirmDeleteBody({
   };
 
   return (
-    <div className="delete-modal-card">
-      <div className="delete-modal-header">
-        <div className="delete-modal-icon-badge" aria-hidden="true">
-          <AlertTriangle size={20} className="delete-modal-warning-icon" />
-        </div>
-        <button
-          type="button"
-          className="btn-modal-close"
-          onClick={onClose}
-          disabled={isDeleting}
-          aria-label="Close"
-        >
-          <X size={16} aria-hidden="true" />
-        </button>
-      </div>
+    <DialogCard>
+      <DialogHeader
+        title={
+          <span className="flex items-center gap-3">
+            <span
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-danger-50 text-danger-600"
+              aria-hidden="true"
+            >
+              <AlertTriangle size={20} />
+            </span>
+            <span>{target.heading}</span>
+          </span>
+        }
+        titleId={titleId}
+        onClose={isDeleting ? undefined : onClose}
+      />
 
-      <div className="delete-modal-body">
-        <h3 id={titleId} className="delete-modal-title">
-          {target.heading}
-        </h3>
-        <p className="delete-modal-description">
+      <DialogBody>
+        <p className="text-base leading-normal text-gray-700">
           Are you sure you want to delete{' '}
-          <strong className="delete-modal-target-name">&ldquo;{target.title}&rdquo;</strong>?
+          <strong className="font-semibold break-words text-gray-900">
+            &ldquo;{target.title}&rdquo;
+          </strong>
+          ?
         </p>
-        <div className="delete-modal-warning-box">
-          <p className="delete-modal-warning-text">{target.warning}</p>
+        <div className="rounded-md border-l-3 border-danger-600 bg-danger-50 px-3.5 py-2.5 text-sm leading-normal text-danger-700">
+          {target.warning}
         </div>
         {error && (
-          <div className="delete-modal-error-banner" role="alert">
+          <div
+            className="rounded-md border border-danger-600/20 bg-danger-50 px-3 py-2 text-sm text-danger-700"
+            role="alert"
+          >
             {error}
           </div>
         )}
-      </div>
+      </DialogBody>
 
-      <div className="delete-modal-actions">
-        <button
-          type="button"
-          className="btn-cancel-clean"
+      <DialogFooter>
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={onClose}
           disabled={isDeleting}
           // eslint-disable-next-line jsx-a11y/no-autofocus -- focus moves into the dialog that just opened
           autoFocus
         >
           Cancel
-        </button>
-        <button type="button" className="btn-danger-clean" onClick={confirm} disabled={isDeleting}>
+        </Button>
+        <Button variant="danger" size="sm" onClick={confirm} disabled={isDeleting}>
           {isDeleting ? (
             <>
               <Loader2 size={14} className="spin" aria-hidden="true" />
@@ -108,11 +112,11 @@ function ConfirmDeleteBody({
           ) : (
             <>
               <Trash2 size={14} aria-hidden="true" />
-              <span>Delete Permanently</span>
+              <span>Delete permanently</span>
             </>
           )}
-        </button>
-      </div>
-    </div>
+        </Button>
+      </DialogFooter>
+    </DialogCard>
   );
 }

@@ -7,16 +7,20 @@ import {
   ChevronUp,
   Copy,
   Gavel,
-  Loader2,
   Plus,
   RefreshCw,
   Scale,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { AiProgress } from '@/components/ui/AiProgress';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
+import { Field, Select, Textarea } from '@/components/ui/Field';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
+import { StateView } from '@/components/ui/StateView';
 import { useToast } from '@/components/ui/Toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
@@ -31,12 +35,12 @@ import {
   type ArgumentDomain,
   type ArgumentSheet,
 } from '@/lib/arguments/api';
+import { cn } from '@/lib/cn';
 import { submitWorkspacePrompt } from '@/lib/workspaces/api';
 import { newMessageId, type ChatMessage } from '@/lib/workspaces/chat';
 import { PERSPECTIVE_LABELS, type PartyPerspective } from '@/lib/workspaces/types';
 import { formatDateShort, formatTime } from '@/lib/workspaces/view';
 import { MAX_PROMPT_LENGTH } from '../PromptState';
-import '@/styles/FreeArgumentsStudio.css';
 
 interface ArgumentsStudioProps {
   /** Matter the session works in; null until the first message creates one. */
@@ -223,23 +227,34 @@ export function ArgumentsStudio({
   const showSheetPane = Boolean(sheetId);
 
   return (
-    <div className="free-args-container">
-      <div className={`free-args-chat-layout${showSheetPane ? ' split-view' : ''}`}>
-        <section className="free-args-chat-pane" aria-label="Arguments conversation">
-          <div className="free-args-chat-topbar">
-            <div className="free-args-chat-topbar-left">
-              <div className="free-args-chat-badge" aria-hidden="true">
-                <Gavel size={14} />
+    <div className="flex h-full w-full flex-col overflow-hidden bg-white">
+      <div
+        className={cn(
+          'grid min-h-0 flex-1 grid-cols-1 overflow-hidden',
+          showSheetPane && 'lg:grid-cols-[minmax(0,1fr)_440px]',
+        )}
+      >
+        <section
+          className="relative flex min-h-0 flex-col overflow-hidden"
+          aria-label="Arguments conversation"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-3 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <div
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gray-900 text-white"
+                aria-hidden="true"
+              >
+                <Gavel size={15} />
               </div>
-              <div>
-                <h1 className="free-args-chat-title">{matterTitle}</h1>
-                <div className="free-args-chat-meta free-args-settings-row">
-                  <label className="visually-hidden" htmlFor={domainId}>
-                    Legal domain
+              <div className="min-w-0">
+                <h1 className="truncate text-md font-bold text-gray-900">{matterTitle}</h1>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                  <label className="text-xs font-medium text-gray-500" htmlFor={domainId}>
+                    Domain:
                   </label>
-                  <select
+                  <Select
                     id={domainId}
-                    className="free-args-meta-select"
+                    className="h-7 w-auto px-2 text-xs"
                     value={domain}
                     onChange={(event) => setDomain(event.target.value as ArgumentDomain)}
                   >
@@ -248,14 +263,13 @@ export function ArgumentsStudio({
                         {option.label}
                       </option>
                     ))}
-                  </select>
-                  <span aria-hidden="true">·</span>
-                  <label className="visually-hidden" htmlFor={perspectiveId}>
-                    Perspective
+                  </Select>
+                  <label className="text-xs font-medium text-gray-500" htmlFor={perspectiveId}>
+                    Perspective:
                   </label>
-                  <select
+                  <Select
                     id={perspectiveId}
-                    className="free-args-meta-select"
+                    className="h-7 w-auto px-2 text-xs"
                     value={perspective}
                     onChange={(event) => setPerspective(event.target.value as PartyPerspective)}
                   >
@@ -264,32 +278,27 @@ export function ArgumentsStudio({
                         {PERSPECTIVE_LABELS[value]}
                       </option>
                     ))}
-                  </select>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    {workspaceId
-                      ? workspaceTitle
-                        ? 'Linked matter'
-                        : 'Matter'
-                      : 'Standalone session'}
-                  </span>
+                  </Select>
+                  <Badge variant="neutral">
+                    {workspaceId ? (workspaceTitle ? 'Linked matter' : 'Matter') : 'Standalone'}
+                  </Badge>
                 </div>
               </div>
             </div>
 
-            <div className="free-args-chat-topbar-actions">
+            <div className="flex flex-wrap items-center gap-2">
               {sheetList.length > 0 && (
                 <DropdownMenu
-                  wrapperClassName="download-menu-wrap"
+                  wrapperClassName="relative"
                   trigger={
                     <>
                       <span>Sheets ({sheetList.length})</span>
                       <ChevronDown size={13} aria-hidden="true" />
                     </>
                   }
-                  triggerClassName="free-args-btn-reset"
-                  menuClassName="download-menu-popover"
-                  itemClassName="download-menu-item"
+                  triggerClassName="btn btn-secondary btn-sm"
+                  menuClassName="absolute top-[calc(100%+6px)] right-0 z-50 min-w-[240px] rounded-lg border border-gray-200 bg-white p-1.5 shadow-lg"
+                  itemClassName="rounded-md px-3 py-2 text-xs font-medium text-gray-800 hover:bg-gray-100"
                   items={sheetList.map((item) => ({
                     key: item.sheetId,
                     selected: item.sheetId === sheetId,
@@ -298,9 +307,9 @@ export function ArgumentsStudio({
                   }))}
                 />
               )}
-              <button
-                type="button"
-                className={`free-args-btn-sheet${workspaceId ? '' : ' btn-sheet-dim'}`}
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => void generateSheet()}
                 disabled={isGenerating}
                 title={
@@ -315,62 +324,74 @@ export function ArgumentsStudio({
                   <Scale size={14} aria-hidden="true" />
                 )}
                 <span>{isGenerating ? 'Preparing…' : 'Argument Sheet'}</span>
-              </button>
-              <button
-                type="button"
-                className="free-args-btn-reset"
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={startNew}
                 title="Start a new argument session"
               >
                 <Plus size={14} aria-hidden="true" />
                 <span>New</span>
-              </button>
+              </Button>
             </div>
           </div>
 
           {suggestGenerate && workspaceId && !sheetId && (
-            <div className="suggested-template-banner free-args-suggest" role="status">
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 border-b border-accent-100 bg-accent-50 px-4 py-2.5 text-sm text-gray-900 sm:px-6"
+              role="status"
+            >
               <span>Prepare a full courtroom argument sheet for this matter?</span>
-              <button
-                type="button"
-                className="free-args-btn-sheet"
+              <Button
+                variant="primary"
+                size="sm"
                 disabled={isGenerating}
                 onClick={() => void generateSheet()}
               >
                 <Scale size={14} aria-hidden="true" />
                 <span>{isGenerating ? 'Preparing…' : 'Prepare sheet'}</span>
-              </button>
+              </Button>
             </div>
           )}
 
-          <div className="free-args-messages" aria-live="polite" aria-busy={isThinking}>
+          <div
+            className="mx-auto flex w-full max-w-[820px] flex-1 flex-col gap-5 overflow-y-auto px-4 pt-6 pb-8 sm:px-6"
+            aria-live="polite"
+            aria-busy={isThinking}
+          >
             {messages.length === 0 && !isThinking && (
-              <div className="free-args-empty-hero">
-                <div className="free-args-empty-icon" aria-hidden="true">
-                  <Scale size={28} strokeWidth={2} />
+              <div className="my-auto flex flex-col items-center gap-3 py-8 text-center">
+                <div
+                  className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-accent-50 text-accent-600"
+                  aria-hidden="true"
+                >
+                  <Scale size={24} />
                 </div>
-                <h2>Courtroom Arguments Studio</h2>
-                <p>
+                <h2 className="text-2xl font-bold tracking-tight text-gray-900">
+                  Courtroom Arguments Studio
+                </h2>
+                <p className="max-w-[52ch] text-base text-gray-500">
                   Formulate courtroom submissions, anticipate questions from the bench, and build
                   statutory counter-rebuttals.
                 </p>
                 {workspaceId && (
-                  <p className="free-args-history-note">
+                  <p className="text-xs text-gray-400">
                     Earlier conversations for this matter are in its chat history.
                   </p>
                 )}
-                <div className="free-args-empty-badges">
-                  <span className="free-args-pill">Senior Counsel Voice</span>
-                  <span className="free-args-pill">Grounded in Bare Acts</span>
+                <div className="mt-1 flex flex-wrap justify-center gap-2">
+                  <Badge variant="neutral">Senior Counsel Voice</Badge>
+                  <Badge variant="accent">Grounded in Bare Acts</Badge>
                 </div>
               </div>
             )}
 
             {messages.map((message) =>
               message.role === 'user' ? (
-                <div key={message.id} className="free-args-msg-row user-row">
-                  <div className="free-args-user-bubble">
-                    <p style={{ whiteSpace: 'pre-wrap' }}>{message.text}</p>
+                <div key={message.id} className="flex w-full justify-end">
+                  <div className="max-w-[680px] rounded-lg bg-gray-100 px-5 py-3.5 text-base leading-normal text-gray-900">
+                    <p className="whitespace-pre-wrap">{message.text}</p>
                   </div>
                 </div>
               ) : (
@@ -383,30 +404,23 @@ export function ArgumentsStudio({
             )}
 
             {isThinking && (
-              <div className="free-args-msg-row assistant-row" role="status">
-                <div className="free-args-asst-card thinking-state">
-                  <div className="free-args-asst-topbar">
-                    <span className="free-args-asst-label">
-                      <Sparkles size={13} className="sparkle-anim" aria-hidden="true" />
-                      Analyzing statutory grounds…
-                    </span>
-                  </div>
-                  <div className="free-args-thinking-dots" aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
-                  </div>
-                </div>
+              <div className="flex w-full justify-start">
+                <Card className="w-full max-w-[760px] border-dashed bg-gray-50">
+                  <AiProgress label="Analyzing statutory grounds…" />
+                </Card>
               </div>
             )}
             <div ref={endRef} />
           </div>
 
-          <form className="free-args-prompt-dock" onSubmit={(event) => void send(event)}>
-            <div className="free-args-dock-card">
+          <form
+            className="border-t border-gray-100 bg-white px-4 py-3 sm:px-6"
+            onSubmit={(event) => void send(event)}
+          >
+            <div className="mx-auto flex w-full max-w-[760px] flex-col rounded-lg border border-gray-200 bg-white px-4 pt-3 pb-2 shadow-sm">
               <textarea
                 rows={1}
-                className="free-args-dock-textarea"
+                className="min-h-6 w-full resize-none bg-transparent text-base leading-normal text-gray-900 outline-none placeholder:text-gray-400"
                 placeholder="Present an argument, ask a legal question, or submit an adversary contention..."
                 aria-label="Message the Arguments assistant"
                 maxLength={MAX_PROMPT_LENGTH}
@@ -419,11 +433,16 @@ export function ArgumentsStudio({
                   }
                 }}
               />
-              <div className="free-args-dock-actions">
-                <span className="free-args-dock-hint">Shift+Enter for new line</span>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="text-xs text-gray-400">Shift+Enter for new line</span>
                 <button
                   type="submit"
-                  className={`free-args-dock-send${input.trim() && !isThinking ? ' can-send' : ''}`}
+                  className={cn(
+                    'inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors',
+                    input.trim() && !isThinking
+                      ? 'bg-gray-900 text-white hover:bg-gray-800'
+                      : 'cursor-not-allowed bg-gray-100 text-gray-400',
+                  )}
                   disabled={!input.trim() || isThinking}
                   aria-label="Send"
                 >
@@ -431,7 +450,7 @@ export function ArgumentsStudio({
                 </button>
               </div>
             </div>
-            <div className="free-args-dock-disclaimer">
+            <div className="mt-2 text-center text-xs text-gray-400">
               Refirm can make mistakes. Verify important statutory citations independently.
             </div>
           </form>
@@ -467,36 +486,41 @@ function AssistantCard({
 }) {
   const [expanded, setExpanded] = useState(true);
   return (
-    <div className="free-args-msg-row assistant-row">
-      <article
-        className={`free-args-asst-card${message.isError ? ' error-card' : ''}`}
+    <div className="flex w-full justify-start">
+      <Card
+        className={cn(
+          'w-full max-w-[760px]',
+          message.isError && 'border-danger-600/25 bg-danger-50',
+        )}
         role={message.isError ? 'alert' : undefined}
       >
-        <div className="free-args-asst-topbar">
-          <span className="free-args-asst-label">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2 text-base font-bold text-gray-900">
             {message.isError ? (
-              <AlertTriangle size={13} color="#ef4444" aria-hidden="true" />
+              <AlertTriangle size={14} className="text-danger-600" aria-hidden="true" />
             ) : (
-              <Gavel size={13} aria-hidden="true" />
+              <Gavel size={14} className="text-accent-600" aria-hidden="true" />
             )}
-            {message.title || 'Legal Analysis'}
+            <span>{message.title || 'Legal Analysis'}</span>
           </span>
-          <div className="free-args-asst-actions">
-            <span className="free-args-asst-ts">{formatTime(message.timestamp)}</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-gray-400">{formatTime(message.timestamp)}</span>
             {!message.isError && (
-              <button
-                type="button"
-                className="free-args-btn-icon"
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
                 onClick={() => onCopy(message.text)}
                 aria-label="Copy"
                 title="Copy"
               >
                 <Copy size={13} aria-hidden="true" />
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              className="free-args-btn-icon"
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
               onClick={() => setExpanded((value) => !value)}
               aria-expanded={expanded}
               aria-label={expanded ? 'Collapse' : 'Expand'}
@@ -506,15 +530,15 @@ function AssistantCard({
               ) : (
                 <ChevronDown size={14} aria-hidden="true" />
               )}
-            </button>
+            </Button>
           </div>
         </div>
         {expanded && (
-          <div className="free-args-asst-body">
+          <div className="prose max-w-none text-base leading-relaxed text-gray-800 [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-bold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-md [&_h2]:font-bold [&_li]:mb-1.5 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-3 [&_strong]:font-semibold [&_strong]:text-gray-900 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5">
             <SafeMarkdown>{message.text}</SafeMarkdown>
           </div>
         )}
-      </article>
+      </Card>
     </div>
   );
 }
@@ -565,95 +589,116 @@ function SheetPane({
   };
 
   return (
-    <aside className="free-args-sheet-pane" aria-label="Courtroom argument sheet">
-      <div className="free-args-sheet-header">
-        <div className="free-args-sheet-title-row">
-          <Scale size={16} aria-hidden="true" />
-          <span>
+    <aside
+      className="flex min-h-0 flex-col border-t border-gray-200 bg-gray-50 lg:border-t-0 lg:border-l"
+      aria-label="Courtroom argument sheet"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-900">
+          <Scale size={15} className="shrink-0 text-accent-600" aria-hidden="true" />
+          <span className="truncate">
             Courtroom Argument Sheet{sheet ? ` · v${sheet.version}` : ''}
             {sheet?.updatedAt ? ` · ${formatDateShort(sheet.updatedAt)}` : ''}
           </span>
         </div>
-        <div className="free-args-sheet-header-actions">
-          <button
-            type="button"
-            className="free-args-btn-icon"
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
             disabled={!sheet?.renderedMarkdown}
             onClick={() => sheet && void copy(sheet.renderedMarkdown, 'Copied the argument sheet')}
             aria-label="Copy sheet"
             title="Copy sheet"
           >
             <Copy size={14} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="free-args-btn-icon"
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
             onClick={onClose}
             aria-label="Close sheet"
             title="Close sheet"
           >
             <X size={15} aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </div>
 
-      <div className="free-args-sheet-body">
+      <div className="flex-1 overflow-y-auto p-4">
         {loading ? (
-          <div className="free-args-sheet-empty" role="status">
-            <Loader2 size={20} className="spin" aria-hidden="true" />
-          </div>
+          <StateView kind="loading" compact title="Loading argument sheet…" />
         ) : error || !sheet ? (
-          <div className="free-args-sheet-empty" role="alert">
-            <p>{error ?? 'This argument sheet could not be found.'}</p>
-            <button type="button" className="free-args-btn-reset" onClick={onReload}>
-              Retry
-            </button>
-          </div>
+          <StateView
+            kind="error"
+            compact
+            title="Argument sheet unavailable"
+            text={error ?? 'This argument sheet could not be found.'}
+            action={
+              <Button variant="secondary" size="sm" onClick={onReload}>
+                Retry
+              </Button>
+            }
+          />
         ) : (
-          <>
+          <div className="flex flex-col gap-4">
             {sheet.stale && (
-              <div className="free-args-stale-banner" role="status">
-                <AlertTriangle size={14} aria-hidden="true" />
-                <span>
-                  {sheet.staleReasonBanner ||
-                    'The matter has changed since this sheet was prepared.'}
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning-700/25 bg-warning-50 p-3 text-xs text-warning-700"
+                role="status"
+              >
+                <span className="flex items-center gap-1.5">
+                  <AlertTriangle size={14} aria-hidden="true" />
+                  <span>
+                    {sheet.staleReasonBanner ||
+                      'The matter has changed since this sheet was prepared.'}
+                  </span>
                 </span>
-                <button
-                  type="button"
-                  className="btn-inline-link"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   disabled={isGenerating}
                   onClick={onRegenerate}
                 >
                   {isGenerating ? 'Refreshing…' : 'Refresh sheet'}
-                </button>
+                </Button>
               </div>
             )}
             {sheet.renderedMarkdown ? (
-              <SafeMarkdown>{sheet.renderedMarkdown}</SafeMarkdown>
-            ) : (
-              <div className="free-args-sheet-empty">
-                <p>This sheet has no content yet. Try refreshing it.</p>
+              <div className="paper prose max-w-none p-5 text-sm leading-relaxed text-gray-800 [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-bold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-md [&_h2]:font-bold [&_li]:mb-1 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2.5 [&_strong]:font-semibold [&_strong]:text-gray-900 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5">
+                <SafeMarkdown>{sheet.renderedMarkdown}</SafeMarkdown>
               </div>
-            )}
-            <form className="free-args-rebuttal-form" onSubmit={addRebuttal}>
-              <label htmlFor={contentionId}>Add an opposing contention to rebut</label>
-              <textarea
-                id={contentionId}
-                rows={2}
-                maxLength={2000}
-                placeholder="e.g. The respondent will argue that the claim is barred by limitation."
-                value={contention}
-                onChange={(event) => setContention(event.target.value)}
+            ) : (
+              <StateView
+                kind="empty"
+                compact
+                title="Empty argument sheet"
+                text="This sheet has no content yet. Try refreshing it."
               />
-              <button
+            )}
+            <form className="card flex flex-col gap-3 p-4" onSubmit={addRebuttal}>
+              <Field label="Add an opposing contention to rebut" htmlFor={contentionId}>
+                <Textarea
+                  id={contentionId}
+                  rows={2}
+                  maxLength={2000}
+                  placeholder="e.g. The respondent will argue that the claim is barred by limitation."
+                  value={contention}
+                  onChange={(event) => setContention(event.target.value)}
+                />
+              </Field>
+              <Button
                 type="submit"
-                className="free-args-btn-sheet"
+                variant="primary"
+                size="sm"
+                className="self-end"
                 disabled={!contention.trim() || isAdding}
               >
                 {isAdding ? 'Adding…' : 'Add rebuttal'}
-              </button>
+              </Button>
             </form>
-          </>
+          </div>
         )}
       </div>
     </aside>

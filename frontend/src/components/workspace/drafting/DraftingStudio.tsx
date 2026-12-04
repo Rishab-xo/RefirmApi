@@ -1,11 +1,17 @@
 'use client';
 
-import { ArrowRight, BookOpen, FileText, Layers, Loader2, Plus, RefreshCw, X } from 'lucide-react';
+import { ArrowRight, BookOpen, FileText, Layers, Loader2, Plus, RefreshCw } from 'lucide-react';
 import { useCallback, useId, useMemo, useState } from 'react';
-import { Dialog } from '@/components/ui/Dialog';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Dialog, DialogBody, DialogCard, DialogHeader } from '@/components/ui/Dialog';
+import { Input, Select } from '@/components/ui/Field';
+import { StateView } from '@/components/ui/StateView';
 import { useToast } from '@/components/ui/Toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { getErrorMessage, useApiClient } from '@/lib/api';
+import { cn } from '@/lib/cn';
 import {
   getDraft,
   getTemplate,
@@ -21,7 +27,6 @@ import {
   type WorkspaceDraft,
 } from '@/lib/drafting/types';
 import { DraftEditor } from './DraftEditor';
-import '@/styles/DraftingStudio.css';
 
 interface DraftingStudioProps {
   workspaceId: string;
@@ -104,64 +109,74 @@ export function DraftingStudio({
   };
 
   if (draftsResource.loading && drafts.length === 0) {
-    return (
-      <div className="studio-loading-state" role="status">
-        <RefreshCw className="spin" size={28} color="#4f46e5" aria-hidden="true" />
-        <p>Loading the drafting studio…</p>
-      </div>
-    );
+    return <StateView kind="loading" title="Loading the drafting studio…" />;
   }
 
   const suggestedTemplate = suggested.data ?? null;
 
   return (
-    <div className="drafting-studio-container">
-      <div className="draft-selector-bar">
-        <div className="draft-tabs-list">
-          <span className="draft-tabs-label">
+    <div className="flex h-full flex-col overflow-hidden bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-2.5 sm:px-6">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 uppercase">
             <Layers size={14} aria-hidden="true" />
             <span>Workspace Drafts ({drafts.length}):</span>
           </span>
           {draftsResource.error ? (
-            <span className="no-drafts-hint" role="alert">
-              {draftsResource.error}{' '}
-              <button type="button" className="btn-inline-link" onClick={draftsResource.reload}>
+            <span className="flex items-center gap-2 text-sm text-danger-700" role="alert">
+              <span>{draftsResource.error}</span>
+              <Button variant="secondary" size="sm" onClick={draftsResource.reload}>
                 Retry
-              </button>
+              </Button>
             </span>
           ) : drafts.length === 0 ? (
-            <span className="no-drafts-hint">No drafts yet. Choose a template to create v1.</span>
+            <span className="text-sm text-gray-500">
+              No drafts yet. Choose a template to create v1.
+            </span>
           ) : (
-            drafts.map((item) => (
-              <button
-                key={item.draftId}
-                type="button"
-                className={`draft-tab-chip${activeDraftId === item.draftId ? ' active' : ''}`}
-                aria-current={activeDraftId === item.draftId ? 'true' : undefined}
-                onClick={() => onSelectDraft(item.draftId)}
-              >
-                <FileText size={13} aria-hidden="true" />
-                <span className="draft-tab-title">{item.title}</span>
-                <span className="draft-version-badge">v{item.version}</span>
-              </button>
-            ))
+            drafts.map((item) => {
+              const isSelected = activeDraftId === item.draftId;
+              return (
+                <button
+                  key={item.draftId}
+                  type="button"
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                    isSelected
+                      ? 'border-gray-900 bg-gray-900 text-white'
+                      : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50',
+                  )}
+                  aria-current={isSelected ? 'true' : undefined}
+                  onClick={() => onSelectDraft(item.draftId)}
+                >
+                  <FileText size={12} aria-hidden="true" />
+                  <span className="max-w-[180px] truncate">{item.title}</span>
+                  <span className={cn('text-xs', isSelected ? 'text-gray-300' : 'text-gray-400')}>
+                    v{item.version}
+                  </span>
+                </button>
+              );
+            })
           )}
         </div>
-        <button type="button" className="btn-init-new" onClick={() => setCatalogOpen(true)}>
+        <Button variant="secondary" size="sm" onClick={() => setCatalogOpen(true)}>
           <Plus size={14} aria-hidden="true" />
           <span>Browse Templates</span>
-        </button>
+        </Button>
       </div>
 
       {suggestedTemplate && (
-        <div className="suggested-template-banner" role="status">
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 border-b border-accent-100 bg-accent-50 px-4 py-2.5 text-sm text-gray-900 sm:px-6"
+          role="status"
+        >
           <div>
             <strong>Suggested template:</strong> {suggestedTemplate.title}
-            <span className="suggested-template-meta"> · {templateMeta(suggestedTemplate)}</span>
+            <span className="text-gray-500"> · {templateMeta(suggestedTemplate)}</span>
           </div>
-          <button
-            type="button"
-            className="btn-init-new"
+          <Button
+            variant="primary"
+            size="sm"
             disabled={creatingTemplateId !== null}
             onClick={() => void createFromTemplate(suggestedTemplate.templateId)}
           >
@@ -171,7 +186,7 @@ export function DraftingStudio({
               <Plus size={14} aria-hidden="true" />
             )}
             <span>Create draft</span>
-          </button>
+          </Button>
         </div>
       )}
 
@@ -184,67 +199,75 @@ export function DraftingStudio({
             onDraftChanged={handleDraftChanged}
           />
         ) : draftResource.error ? (
-          <div className="studio-loading-state" role="alert">
-            <p>{draftResource.error}</p>
-            <button type="button" className="btn-init-new" onClick={draftResource.reload}>
-              Retry
-            </button>
-          </div>
+          <StateView
+            kind="error"
+            title="Could not load draft"
+            text={draftResource.error}
+            action={
+              <Button variant="secondary" size="sm" onClick={draftResource.reload}>
+                <RefreshCw size={14} aria-hidden="true" />
+                <span>Retry</span>
+              </Button>
+            }
+          />
         ) : (
-          <div className="studio-loading-state" role="status">
-            <RefreshCw className="spin" size={24} color="#4f46e5" aria-hidden="true" />
-            <p>Loading draft…</p>
-          </div>
+          <StateView kind="loading" title="Loading draft…" />
         )
       ) : (
-        <div className="templates-showcase-grid">
-          <div className="showcase-header">
-            <h2>Start from a Refirm template</h2>
-            <p>
-              Verified statutory structures — fill the particulars, then let AI draft the narrative.
-            </p>
+        <div className="flex-1 overflow-y-auto px-4 py-10 sm:px-6">
+          <div className="mx-auto max-w-[960px]">
+            <div className="mb-8 text-center">
+              <h2 className="text-2xl font-bold tracking-tight text-gray-900">
+                Start from a Refirm template
+              </h2>
+              <p className="mx-auto mt-2 max-w-[56ch] text-base text-gray-500">
+                Verified statutory structures — fill the particulars, then let AI draft the
+                narrative.
+              </p>
+            </div>
+            {recommendations.loading ? (
+              <StateView kind="loading" compact title="Loading recommended templates…" />
+            ) : (recommendations.data ?? []).length === 0 ? (
+              <StateView
+                kind="empty"
+                icon={<BookOpen size={24} aria-hidden="true" />}
+                title="No recommendations yet"
+                text="Browse the full template catalog to start a new legal draft."
+                action={
+                  <Button variant="primary" size="md" onClick={() => setCatalogOpen(true)}>
+                    Browse all templates
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {(recommendations.data ?? []).slice(0, 4).map(({ template }) => (
+                  <button
+                    key={template.templateId}
+                    type="button"
+                    className="card card-interactive flex flex-col justify-between gap-4 text-left disabled:opacity-50"
+                    disabled={creatingTemplateId !== null}
+                    onClick={() => void createFromTemplate(template.templateId)}
+                  >
+                    <div>
+                      <Badge variant="accent" className="mb-2">
+                        {templateMeta(template)}
+                      </Badge>
+                      <h3 className="text-lg font-semibold text-gray-900">{template.title}</h3>
+                    </div>
+                    <div className="flex w-full items-center justify-between text-sm text-gray-500">
+                      <span>{template.particulars.length} particulars</span>
+                      {creatingTemplateId === template.templateId ? (
+                        <Loader2 size={15} className="spin text-accent-600" aria-hidden="true" />
+                      ) : (
+                        <ArrowRight size={15} className="text-gray-400" aria-hidden="true" />
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          {recommendations.loading ? (
-            <div className="studio-loading-state" role="status">
-              <RefreshCw className="spin" size={20} aria-hidden="true" />
-            </div>
-          ) : (recommendations.data ?? []).length === 0 ? (
-            <p className="no-drafts-hint">
-              No recommendations yet.{' '}
-              <button
-                type="button"
-                className="btn-inline-link"
-                onClick={() => setCatalogOpen(true)}
-              >
-                Browse all templates
-              </button>
-            </p>
-          ) : (
-            <div className="template-cards-wrap">
-              {(recommendations.data ?? []).slice(0, 4).map(({ template }) => (
-                <button
-                  key={template.templateId}
-                  type="button"
-                  className="template-showcase-card"
-                  disabled={creatingTemplateId !== null}
-                  onClick={() => void createFromTemplate(template.templateId)}
-                >
-                  <span className="card-domain-badge">{templateMeta(template)}</span>
-                  <h3>{template.title}</h3>
-                  <div className="card-bottom-row">
-                    <span className="particulars-count">
-                      {template.particulars.length} particulars
-                    </span>
-                    {creatingTemplateId === template.templateId ? (
-                      <Loader2 size={15} className="spin" aria-hidden="true" />
-                    ) : (
-                      <ArrowRight size={15} className="card-arrow" aria-hidden="true" />
-                    )}
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       )}
 
@@ -275,7 +298,7 @@ function TemplateCatalogDialog({
       open={open}
       onClose={onClose}
       labelledBy={titleId}
-      className="app-dialog catalog-dialog"
+      className="app-dialog w-[min(760px,calc(100vw-32px))]"
     >
       {open && (
         <TemplateCatalog
@@ -316,82 +339,100 @@ function TemplateCatalog({
   }, [data, category, query]);
 
   return (
-    <div className="catalog-modal-container">
-      <div className="catalog-modal-header">
-        <div className="catalog-modal-title">
-          <BookOpen size={20} color="#4f46e5" aria-hidden="true" />
-          <div>
-            <h3 id={titleId}>Statutory Template Catalog</h3>
-            <p>Templates across Indian legal domains</p>
-          </div>
-        </div>
-        <button type="button" className="btn-modal-close" onClick={onClose} aria-label="Close">
-          <X size={18} aria-hidden="true" />
-        </button>
-      </div>
+    <DialogCard className="max-h-[85dvh]">
+      <DialogHeader
+        title={
+          <span className="flex items-center gap-2.5">
+            <BookOpen size={20} className="text-accent-600" aria-hidden="true" />
+            <span>Statutory Template Catalog</span>
+          </span>
+        }
+        titleId={titleId}
+        onClose={onClose}
+      />
 
-      <div className="catalog-filter-row">
-        <input
-          type="search"
-          className="catalog-search-input"
-          placeholder="Search templates…"
-          aria-label="Search templates"
-          maxLength={100}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <select
-          className="catalog-category-select"
-          aria-label="Filter by category"
-          value={category}
-          onChange={(event) => setCategory(event.target.value as TemplateCategory | 'ALL')}
-        >
-          <option value="ALL">All categories</option>
-          {(Object.keys(TEMPLATE_CATEGORY_LABELS) as TemplateCategory[]).map((value) => (
-            <option key={value} value={value}>
-              {TEMPLATE_CATEGORY_LABELS[value]}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="catalog-modal-body">
-        {loading ? (
-          <div className="studio-loading-state" role="status">
-            <RefreshCw className="spin" size={20} aria-hidden="true" />
-          </div>
-        ) : error ? (
-          <div className="studio-loading-state" role="alert">
-            <p>{error}</p>
-            <button type="button" className="btn-init-new" onClick={reload}>
-              Retry
-            </button>
-          </div>
-        ) : templates.length === 0 ? (
-          <p className="no-drafts-hint">No templates match your filters.</p>
-        ) : (
-          <div className="catalog-templates-list">
-            {templates.map((template) => (
-              <button
-                key={template.templateId}
-                type="button"
-                className="catalog-item-card"
-                disabled={creatingTemplateId !== null}
-                onClick={() => onChoose(template.templateId)}
-              >
-                <span className="card-domain-badge">{templateMeta(template)}</span>
-                <h4>{template.title}</h4>
-                {template.whenToUse && <p className="catalog-item-when">{template.whenToUse}</p>}
-                <span className="particulars-count">
-                  {creatingTemplateId === template.templateId
-                    ? 'Creating…'
-                    : `${template.particulars.length} particulars →`}
-                </span>
-              </button>
+      <DialogBody className="min-h-0 flex-1 overflow-hidden">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_200px]">
+          <Input
+            type="search"
+            placeholder="Search templates…"
+            aria-label="Search templates"
+            maxLength={100}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <Select
+            aria-label="Filter by category"
+            value={category}
+            onChange={(event) => setCategory(event.target.value as TemplateCategory | 'ALL')}
+          >
+            <option value="ALL">All categories</option>
+            {(Object.keys(TEMPLATE_CATEGORY_LABELS) as TemplateCategory[]).map((value) => (
+              <option key={value} value={value}>
+                {TEMPLATE_CATEGORY_LABELS[value]}
+              </option>
             ))}
-          </div>
-        )}
-      </div>
-    </div>
+          </Select>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          {loading ? (
+            <StateView kind="loading" compact title="Loading templates…" />
+          ) : error ? (
+            <StateView
+              kind="error"
+              compact
+              title="Could not load templates"
+              text={error}
+              action={
+                <Button variant="secondary" size="sm" onClick={reload}>
+                  Retry
+                </Button>
+              }
+            />
+          ) : templates.length === 0 ? (
+            <StateView
+              kind="empty"
+              compact
+              title="No matching templates"
+              text="No templates match your filters."
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {templates.map((template) => (
+                <Card
+                  key={template.templateId}
+                  interactive
+                  className="flex flex-col justify-between gap-3 p-4"
+                >
+                  <div>
+                    <Badge variant="accent" className="mb-2">
+                      {templateMeta(template)}
+                    </Badge>
+                    <h4 className="text-base font-semibold text-gray-900">{template.title}</h4>
+                    {template.whenToUse && (
+                      <p className="mt-1 text-xs leading-normal text-gray-500">
+                        {template.whenToUse}
+                      </p>
+                    )}
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="self-start"
+                    disabled={creatingTemplateId !== null}
+                    onClick={() => onChoose(template.templateId)}
+                  >
+                    {creatingTemplateId === template.templateId
+                      ? 'Creating…'
+                      : `${template.particulars.length} particulars →`}
+                  </Button>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      </DialogBody>
+    </DialogCard>
   );
 }

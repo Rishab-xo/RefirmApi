@@ -1,5 +1,7 @@
+@import 'tailwindcss';
+
 /*
- * Global design tokens and base styles (ported from the original app's index.css).
+ * Global design tokens (§2.1) and Tailwind v4 theme mapping.
  * The Inter font is self-hosted through next/font — no third-party font requests.
  */
 
@@ -7,82 +9,188 @@
   --font-main:
     var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
     sans-serif;
+  --font-display:
+    var(--font-instrument-sans), var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    sans-serif;
 
-  /* Brand colours */
-  --color-primary: #111827;
-  --color-primary-hover: #1f2937;
-  --color-secondary: #f59e0b;
-  --color-accent: #6366f1;
-  --color-purple: #7e22ce;
-  --color-purple-light: #f3e8ff;
-  --color-purple-border: #e9d5ff;
-  --color-danger: #b91c1c;
-  --color-danger-light: #fef2f2;
+  /* Spacing — 4px scale. Use ONLY these for padding, margin, gap. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
 
-  /* Backgrounds */
-  --bg-primary: #f9fafb;
+  /* Type scale (rem). Use ONLY these font sizes. */
+  --text-xs: 0.75rem; /* 12px — badges, meta */
+  --text-sm: 0.8125rem; /* 13px — secondary text, buttons-sm */
+  --text-base: 0.875rem; /* 14px — body in app screens */
+  --text-md: 1rem; /* 16px — body on marketing pages, inputs */
+  --text-lg: 1.125rem; /* 18px — card titles */
+  --text-xl: 1.375rem; /* 22px — section titles / dialog titles */
+  --text-2xl: 1.75rem; /* 28px — app page titles */
+  --text-3xl: 2.5rem; /* 40px — marketing section headings */
+  --text-4xl: 3.5rem; /* 56px — marketing hero only */
+  --leading-tight: 1.2;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.7;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Radius */
+  --radius-sm: 6px; /* inputs, small chips, menu items */
+  --radius-md: 10px; /* buttons (non-pill), cards inside panels */
+  --radius-lg: 16px; /* cards, dialogs, panels */
+  --radius-full: 9999px; /* pills, avatar, icon buttons */
+
+  /* Warm neutral palette (REFIRM-IDENTITY: #F3F2EF, #E7E7E4, #3A3A3A, #232323, #111110) */
+  --gray-50: #f3f2ef;
+  --gray-100: #eae9e4;
+  --gray-200: #e7e7e4;
+  --gray-300: #d4d3ce;
+  --gray-400: #9e9d97;
+  --gray-500: #6f6e69;
+  --gray-600: #52524e;
+  --gray-700: #3a3a3a;
+  --gray-800: #232323;
+  --gray-900: #111110;
+
+  /* Brand accent — burnt-orange (#963417) */
+  --accent-50: #fdf3ef;
+  --accent-100: #f7dfd6;
+  --accent-500: #b04423;
+  --accent-600: #963417;
+  --accent-700: #7a2810;
+
+  /* Semantic */
+  --success-50: #ecfdf5;
+  --success-700: #047857;
+  --warning-50: #fffbeb;
+  --warning-700: #b45309;
+  --danger-50: #fef2f2;
+  --danger-600: #dc2626;
+  --danger-700: #b91c1c;
+
+  /* Surfaces & text (map existing names onto the brand palette) */
+  --bg-primary: var(--gray-50);
   --bg-card: #ffffff;
-  --bg-secondary: #f3f4f6;
-  --bg-subtle: #f8fafc;
+  --bg-secondary: var(--gray-100);
+  --bg-subtle: #f7f6f3;
+  --text-main: var(--gray-900);
+  --text-muted: var(--gray-500);
+  --text-light: var(--gray-400);
+  --border-light: var(--gray-200);
+  --border-subtle: var(--gray-100);
 
-  /* Text */
-  --text-main: #111827;
-  --text-muted: #6b7280;
-  --text-light: #9ca3af;
-
-  /* Borders & shadows */
-  --border-light: #e5e7eb;
-  --border-subtle: #f1f5f9;
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.08);
-  --shadow-xl: 0 20px 40px rgba(0, 0, 0, 0.1);
+  /* Elevation — warm ink shadows */
+  --shadow-sm: 0 1px 2px rgba(17, 17, 16, 0.05);
+  --shadow-md: 0 4px 12px rgba(17, 17, 16, 0.08);
+  --shadow-lg: 0 12px 32px rgba(17, 17, 16, 0.1);
+  --shadow-xl: 0 24px 48px rgba(17, 17, 16, 0.16);
 
   /* Layout */
-  --container-width: 1240px;
+  --container-narrow: 760px;
+  --container-default: 1120px;
+  --container-wide: 1320px;
   --header-height: 64px;
-  --focus-ring: 0 0 0 3px rgba(99, 102, 241, 0.35);
+  --focus-ring: 0 0 0 3px rgba(150, 52, 23, 0.28);
 }
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+@theme inline {
+  --font-sans: var(--font-main);
+  --font-display: var(--font-display);
+
+  --color-gray-50: var(--gray-50);
+  --color-gray-100: var(--gray-100);
+  --color-gray-200: var(--gray-200);
+  --color-gray-300: var(--gray-300);
+  --color-gray-400: var(--gray-400);
+  --color-gray-500: var(--gray-500);
+  --color-gray-600: var(--gray-600);
+  --color-gray-700: var(--gray-700);
+  --color-gray-800: var(--gray-800);
+  --color-gray-900: var(--gray-900);
+
+  --color-accent-50: var(--accent-50);
+  --color-accent-100: var(--accent-100);
+  --color-accent-500: var(--accent-500);
+  --color-accent-600: var(--accent-600);
+  --color-accent-700: var(--accent-700);
+
+  --color-success-50: var(--success-50);
+  --color-success-700: var(--success-700);
+  --color-warning-50: var(--warning-50);
+  --color-warning-700: var(--warning-700);
+  --color-danger-50: var(--danger-50);
+  --color-danger-600: var(--danger-600);
+  --color-danger-700: var(--danger-700);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-full: var(--radius-full);
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-xl: var(--shadow-xl);
+
+  --text-xs: var(--text-xs);
+  --text-sm: var(--text-sm);
+  --text-base: var(--text-base);
+  --text-md: var(--text-md);
+  --text-lg: var(--text-lg);
+  --text-xl: var(--text-xl);
+  --text-2xl: var(--text-2xl);
+  --text-3xl: var(--text-3xl);
+  --text-4xl: var(--text-4xl);
 }
 
-body {
-  font-family: var(--font-main);
-  background-color: var(--bg-primary);
-  color: var(--text-main);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
 
-button {
-  cursor: pointer;
-  border: none;
-  background: none;
-  font-family: inherit;
-  color: inherit;
-}
+  body {
+    font-family: var(--font-main);
+    background-color: var(--bg-primary);
+    color: var(--text-main);
+    line-height: var(--leading-normal);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-a {
-  text-decoration: none;
-  color: inherit;
-}
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
 
-/* Visible keyboard focus everywhere (mouse clicks keep the clean look). */
-:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-  border-radius: 6px;
-}
+  button {
+    cursor: pointer;
+    border: none;
+    background: none;
+    font-family: inherit;
+    color: inherit;
+  }
 
-.container {
-  max-width: var(--container-width);
-  margin: 0 auto;
-  padding: 0 24px;
+  a {
+    text-decoration: none;
+    color: inherit;
+  }
+
+  /* Visible keyboard focus everywhere (mouse clicks keep the clean look). */
+  :focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+    border-radius: var(--radius-sm);
+  }
 }
 
 .visually-hidden {
@@ -99,47 +207,19 @@ a {
 
 .skip-link {
   position: absolute;
-  left: 16px;
+  left: var(--space-4);
   top: -48px;
   z-index: 2000;
-  background: var(--color-primary);
-  color: #fff;
-  padding: 8px 14px;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  font-weight: 600;
+  background: var(--gray-900);
+  color: var(--bg-card);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .skip-link:focus {
-  top: 12px;
-}
-
-/* Common pill & tag utilities */
-.chip-purple {
-  background-color: var(--color-purple-light);
-  color: var(--color-purple);
-  border: 1px solid var(--color-purple-border);
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-weight: 500;
-  font-size: 0.85rem;
-}
-
-.highlight-yellow {
-  background-color: #fef08a;
-  color: #854d0e;
-  padding: 2px 4px;
-  border-radius: 3px;
-}
-
-.badge-subheading {
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #6b7280;
-  margin-bottom: 12px;
-  display: block;
+  top: var(--space-3);
 }
 
 /* Discreet scrollbars */
@@ -153,17 +233,17 @@ a {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
+  background: var(--gray-300);
+  border-radius: var(--radius-full);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--gray-400);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: var(--gray-300) transparent;
 }
 
 /* Animations */
@@ -193,7 +273,7 @@ a {
   }
 }
 
-/* Spinning loader icon (the original app referenced this class but never defined it). */
+/* Spinning loader icon */
 .spin {
   animation: spin 0.9s linear infinite;
 }
@@ -204,7 +284,23 @@ a {
   }
 }
 
-/* ─── Native <dialog> modals (see components/ui/Dialog.tsx) ─── */
+/* Initial client boot loading state before workspace styles chunk loads (P3). */
+.workspace-boot-loading {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  background-color: var(--bg-card);
+  color: var(--text-muted);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  text-align: center;
+}
+
+/* ─── Native <dialog> modals (see components/ui/Dialog.tsx & Drawer.tsx) ─── */
 .app-dialog {
   border: none;
   padding: 0;
@@ -215,7 +311,7 @@ a {
 }
 
 .app-dialog::backdrop {
-  background: rgba(15, 23, 42, 0.5);
+  background: rgba(17, 17, 16, 0.55);
 }
 
 /* Right-hand slide-over panel. */
@@ -224,13 +320,13 @@ a {
   padding: 0;
   margin: 0 0 0 auto;
   background: transparent;
-  width: min(580px, 90vw);
+  width: min(580px, 92vw);
   height: 100dvh;
   max-height: 100dvh;
 }
 
 .app-drawer-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(17, 17, 16, 0.4);
 }
 
 /* Accessible dropdown menus (see components/ui/DropdownMenu.tsx). */
@@ -243,19 +339,4 @@ a {
   width: 100%;
   text-align: left;
   font: inherit;
-}
-
-.coming-soon-tag {
-  display: inline-flex;
-  align-items: center;
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 9999px;
-  background: #f4f4f5;
-  color: #71717a;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  white-space: nowrap;
 }

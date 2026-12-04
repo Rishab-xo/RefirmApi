@@ -2,9 +2,15 @@
 
 import { ArrowRight, Bookmark, Plus, RefreshCw, Scale } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Badge, type BadgeVariant } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { StateView } from '@/components/ui/StateView';
+import { Tab, TabList } from '@/components/ui/Tabs';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { getErrorMessage, isAbortError, useApiClient } from '@/lib/api';
 import { BoundedCache } from '@/lib/boundedCache';
+import { cn } from '@/lib/cn';
 import { getRelatedCitationsPage, getRelatedJudgments } from '@/lib/judgments/api';
 import { formatActSectionTuple } from '@/lib/judgments/library';
 import type {
@@ -14,7 +20,6 @@ import type {
   RelatedJudgmentItem,
   RelatedJudgmentsResponse,
 } from '@/lib/judgments/types';
-import '@/styles/JudgmentsPage.css';
 
 type SubTab = CitationDirection | 'SIMILAR';
 type SliceKey = `${CitationDirection}:${CitationTreatmentFilter}`;
@@ -31,10 +36,10 @@ const PAGE_SIZE = 20;
 const SUMMARY_LIMIT = 15;
 const NEGATIVE_TREATMENTS = new Set(['OVERRULED', 'PER_INCURIAM', 'DISTINGUISHED']);
 
-const TREATMENT_BADGES: Record<string, { label: string; className: string }> = {
-  OVERRULED: { label: 'Overruled', className: 'related-status-pill badge-rose' },
-  PER_INCURIAM: { label: 'Per Incuriam', className: 'related-status-pill badge-rose' },
-  DISTINGUISHED: { label: 'Distinguished', className: 'related-status-pill badge-distinguished' },
+const TREATMENT_BADGES: Record<string, { label: string; variant: BadgeVariant }> = {
+  OVERRULED: { label: 'Overruled', variant: 'danger' },
+  PER_INCURIAM: { label: 'Per Incuriam', variant: 'danger' },
+  DISTINGUISHED: { label: 'Distinguished', variant: 'warning' },
 };
 
 // Public citation data, cached across navigations within the session.
@@ -196,29 +201,23 @@ function RelatedJudgmentsPanelInner({
   };
 
   if (loading) {
-    return (
-      <div
-        className="related-panel-loading"
-        aria-busy="true"
-        aria-label="Loading related judgments"
-      >
-        <div className="related-skeleton-bar" />
-        <div className="related-skeleton-card" />
-        <div className="related-skeleton-card" />
-        <div className="related-skeleton-card" />
-      </div>
-    );
+    return <StateView kind="loading" compact title="Loading related judgments…" />;
   }
 
   if (error || !summary) {
     return (
-      <div className="related-error-box" role="alert">
-        <p>{error ?? 'Related judgments are not available.'}</p>
-        <button type="button" className="btn-modal-action-subtle" onClick={reload}>
-          <RefreshCw size={13} aria-hidden="true" />
-          <span>Retry</span>
-        </button>
-      </div>
+      <StateView
+        kind="error"
+        compact
+        title="Related judgments unavailable"
+        text={error ?? 'Related judgments are not available.'}
+        action={
+          <Button variant="secondary" size="sm" onClick={reload}>
+            <RefreshCw size={14} aria-hidden="true" />
+            <span>Retry</span>
+          </Button>
+        }
+      />
     );
   }
 
@@ -285,47 +284,44 @@ function RelatedJudgmentsPanelInner({
   const tabs: Array<{ id: SubTab; label: string }> = [
     { id: 'CITED_BY', label: `Cited By (${citedByCount})` },
     { id: 'RELIES_ON', label: `Relies On (${reliesOnCount})` },
-    { id: 'SIMILAR', label: `Similar Cases (${similarCases.length})` },
+    { id: 'SIMILAR', label: `Similar (${similarCases.length})` },
   ];
 
   return (
     <div
-      className="related-panel-root"
+      className="flex flex-col gap-3"
       aria-label={
         currentAuthorityTitle
           ? `Related judgments for ${currentAuthorityTitle}`
           : 'Related judgments'
       }
     >
-      <div className="related-header-strip">
-        <div className="related-subtabs" role="tablist" aria-label="Related judgment categories">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <TabList label="Related judgment categories" className="w-full">
           {tabs.map((tab) => (
-            <button
+            <Tab
               key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={subTab === tab.id}
-              className={`related-subtab-btn${subTab === tab.id ? ' active' : ''}`}
+              selected={subTab === tab.id}
+              className="flex-1 text-xs"
               onClick={() => switchSubTab(tab.id)}
             >
               {tab.label}
-            </button>
+            </Tab>
           ))}
-        </div>
-        <span
-          className="related-scope-tag"
-          title="Citations and similarity reflect the Supreme Court judgments currently in Refirm."
-        >
-          SC Corpus
-        </span>
+        </TabList>
       </div>
 
       {showFilterBar && activeDirection && (
-        <div className="related-filter-bar" role="group" aria-label="Treatment filter">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Treatment filter">
           <button
             type="button"
             aria-pressed={activeFilter === 'ALL'}
-            className={`related-filter-pill${activeFilter === 'ALL' ? ' active' : ''}`}
+            className={cn(
+              'rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors',
+              activeFilter === 'ALL'
+                ? 'border-gray-900 bg-gray-900 text-white'
+                : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50',
+            )}
             onClick={() => changeFilter(activeDirection, 'ALL')}
           >
             All ({allCountForTab})
@@ -333,7 +329,12 @@ function RelatedJudgmentsPanelInner({
           <button
             type="button"
             aria-pressed={activeFilter === 'NEGATIVE'}
-            className={`related-filter-pill${activeFilter === 'NEGATIVE' ? ' active negative' : ''}`}
+            className={cn(
+              'rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors',
+              activeFilter === 'NEGATIVE'
+                ? 'border-danger-600 bg-danger-600 text-white'
+                : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50',
+            )}
             onClick={() => changeFilter(activeDirection, 'NEGATIVE')}
           >
             Negative &amp; Distinguished ({negativeCountForTab})
@@ -342,27 +343,30 @@ function RelatedJudgmentsPanelInner({
       )}
 
       {pageError && (
-        <div className="related-inline-error" role="alert">
+        <div
+          className="flex items-center justify-between gap-2 rounded-md border border-danger-600/20 bg-danger-50 px-3 py-2 text-xs text-danger-700"
+          role="alert"
+        >
           <span>{pageError.message}</span>
-          <button type="button" className="btn-modal-action-subtle" onClick={pageError.retry}>
+          <Button variant="secondary" size="sm" onClick={pageError.retry}>
             <RefreshCw size={12} aria-hidden="true" />
             <span>Retry</span>
-          </button>
+          </Button>
         </div>
       )}
 
       {busy === 'filter' ? (
-        <div className="related-panel-loading" aria-busy="true">
-          <div className="related-skeleton-card" />
-          <div className="related-skeleton-card" />
-        </div>
+        <StateView kind="loading" compact title="Filtering citations…" />
       ) : visibleItems.length === 0 ? (
-        <div className="related-empty-state">
-          <Scale size={24} style={{ color: '#94a3b8' }} aria-hidden="true" />
-          <p>{emptyMessage}</p>
-        </div>
+        <StateView
+          kind="empty"
+          compact
+          icon={<Scale size={24} aria-hidden="true" />}
+          title="No matching citations"
+          text={emptyMessage}
+        />
       ) : (
-        <div className="related-cards-list">
+        <div className="flex flex-col gap-3">
           {visibleItems.map((item, index) => (
             <RelatedCard
               key={`${subTab}-${item.authorityId}-${item.paraRef ?? index}`}
@@ -376,14 +380,15 @@ function RelatedJudgmentsPanelInner({
           ))}
 
           {hasMore && (
-            <button
-              type="button"
-              className="related-load-more-btn"
+            <Button
+              variant="secondary"
+              size="sm"
+              className="w-full"
               disabled={busy === 'more'}
               onClick={loadMore}
             >
               {busy === 'more' ? 'Loading more authorities…' : 'Load more'}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -418,6 +423,7 @@ function RelatedCard({
     !item.substantiveReason && hasNegativeTreatment
       ? formatSnippetFallback(item.treatmentSnippet)
       : '';
+
   const hasPassageJump = Boolean(item.anchorQuote || hasNegativeTreatment);
   const anchor: JudgmentAnchor = { anchorQuote: item.anchorQuote, paraRef: item.paraRef };
   const matchPercent =
@@ -432,60 +438,66 @@ function RelatedCard({
     onUseInDraft;
 
   return (
-    <article className="related-card">
-      <div className="related-card-top">
+    <Card interactive className="flex flex-col gap-2.5 p-4">
+      <div className="flex flex-col gap-1.5">
         <button
           type="button"
-          className="related-card-title-btn"
+          className="text-left text-base leading-snug font-semibold text-gray-900 transition-colors hover:text-accent-600"
           onClick={() => onOpenAuthority(item.authorityId, null)}
         >
           {item.caseTitle}
         </button>
-        <div className="related-card-pills">
-          {treatment && <span className={treatment.className}>{treatment.label}</span>}
-          {isPotentiallyOverruled && (
-            <span className="related-status-pill badge-rose">Potentially Overruled</span>
-          )}
-          {showGoodLaw && <span className="related-status-pill badge-emerald">Good Law</span>}
-          {matchPercent !== null && (
-            <span className="related-match-pill">{matchPercent}% match</span>
-          )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {treatment && <Badge variant={treatment.variant}>{treatment.label}</Badge>}
+          {isPotentiallyOverruled && <Badge variant="danger">Potentially Overruled</Badge>}
+          {showGoodLaw && <Badge variant="success">Good Law</Badge>}
+          {matchPercent !== null && <Badge variant="accent">{matchPercent}% match</Badge>}
         </div>
       </div>
 
-      <div className="related-card-meta">
-        {item.primaryCitation && <span className="related-meta-cite">{item.primaryCitation}</span>}
-        {item.decisionYear ? <span className="tag-pill">{item.decisionYear}</span> : null}
-        {item.courtCode && <span className="tag-pill">{item.courtCode}</span>}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {item.primaryCitation && <Badge variant="accent">{item.primaryCitation}</Badge>}
+        {item.decisionYear ? <Badge variant="neutral">{item.decisionYear}</Badge> : null}
+        {item.courtCode && <Badge variant="neutral">{item.courtCode}</Badge>}
         {item.benchCount && item.benchCount > 0 ? (
-          <span className="tag-pill">
+          <Badge variant="neutral">
             {item.isConstitutionBench ? `${item.benchCount}J Const. Bench` : `${item.benchCount}J`}
-          </span>
+          </Badge>
         ) : null}
-        {item.citedByCount > 0 && <span className="tag-pill">Cited by {item.citedByCount}</span>}
+        {item.citedByCount > 0 && <Badge variant="neutral">Cited by {item.citedByCount}</Badge>}
       </div>
 
       {item.substantiveReason ? (
-        <div className="related-reason-box">
+        <div className="rounded-md bg-gray-50 p-2.5 text-xs leading-normal text-gray-700">
           <p>{item.substantiveReason}</p>
-          {item.paraRef && <span className="related-para-badge">{item.paraRef}</span>}
+          {item.paraRef && (
+            <Badge variant="neutral" className="mt-1.5">
+              {item.paraRef}
+            </Badge>
+          )}
         </div>
       ) : snippet ? (
-        <div className="related-snippet">
+        <div className="rounded-md bg-gray-50 p-2.5 text-xs leading-normal text-gray-600">
           <p>{snippet}</p>
-          {item.paraRef && <span className="related-para-badge">{item.paraRef}</span>}
+          {item.paraRef && (
+            <Badge variant="neutral" className="mt-1.5">
+              {item.paraRef}
+            </Badge>
+          )}
         </div>
       ) : null}
 
       {subTab === 'SIMILAR' && (
         <>
-          {item.twoLineRatio && <p className="related-ratio-clamp">{item.twoLineRatio}</p>}
+          {item.twoLineRatio && (
+            <p className="line-clamp-2 text-xs leading-normal text-gray-600">{item.twoLineRatio}</p>
+          )}
           {item.sharedTuples.length > 0 && (
-            <div className="statutory-tuples-row">
+            <div className="flex flex-wrap gap-1">
               {item.sharedTuples.map((tuple) => (
-                <span key={tuple} className="tuple-pill">
+                <Badge key={tuple} variant="neutral">
                   {formatActSectionTuple(tuple)}
-                </span>
+                </Badge>
               ))}
             </div>
           )}
@@ -493,66 +505,55 @@ function RelatedCard({
       )}
 
       {showActions && (
-        <div className="related-card-actions">
-          <div className="related-nav-links">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2">
+          <div className="flex flex-wrap items-center gap-2">
             {subTab === 'CITED_BY' && hasPassageJump && (
-              <button
-                type="button"
-                className="related-action-link"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => onOpenAuthority(item.authorityId, anchor)}
               >
                 <span>Read passage</span>
                 <ArrowRight size={12} aria-hidden="true" />
-              </button>
+              </Button>
             )}
             {subTab === 'RELIES_ON' && hasPassageJump && onJumpInCurrentJudgment && (
-              <button
-                type="button"
-                className="related-action-link"
-                onClick={() => onJumpInCurrentJudgment(anchor)}
-              >
+              <Button variant="ghost" size="sm" onClick={() => onJumpInCurrentJudgment(anchor)}>
                 <span>Read passage here</span>
                 <ArrowRight size={12} aria-hidden="true" />
-              </button>
+              </Button>
             )}
             {isPotentiallyOverruled && item.overruledByAuthorityId && (
-              <button
-                type="button"
-                className="related-action-link danger"
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-danger-700 hover:bg-danger-50"
                 onClick={() => onOpenAuthority(item.overruledByAuthorityId as string, null)}
               >
                 <span>View Overruling Case</span>
                 <ArrowRight size={12} aria-hidden="true" />
-              </button>
+              </Button>
             )}
           </div>
 
           {(onSaveToMatter || onUseInDraft) && (
-            <div className="related-studio-btns">
+            <div className="flex flex-wrap items-center gap-1.5">
               {onSaveToMatter && (
-                <button
-                  type="button"
-                  className="related-studio-btn"
-                  onClick={() => onSaveToMatter(item)}
-                >
+                <Button variant="secondary" size="sm" onClick={() => onSaveToMatter(item)}>
                   <Bookmark size={12} aria-hidden="true" />
                   <span>Save to Matter</span>
-                </button>
+                </Button>
               )}
               {onUseInDraft && (
-                <button
-                  type="button"
-                  className="related-studio-btn primary"
-                  onClick={() => onUseInDraft(item)}
-                >
+                <Button variant="primary" size="sm" onClick={() => onUseInDraft(item)}>
                   <Plus size={12} aria-hidden="true" />
                   <span>Use in draft</span>
-                </button>
+                </Button>
               )}
             </div>
           )}
         </div>
       )}
-    </article>
+    </Card>
   );
 }

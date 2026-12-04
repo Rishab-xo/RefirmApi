@@ -11,14 +11,20 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { AiProgress } from '@/components/ui/AiProgress';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
+import { StateView } from '@/components/ui/StateView';
 import { useToast } from '@/components/ui/Toast';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import { getErrorMessage, useApiClient } from '@/lib/api';
+import { cn } from '@/lib/cn';
 import { downloadBlob } from '@/lib/download';
 import { exportBriefPdf } from '@/lib/intake/api';
 import type { ChatMessage } from '@/lib/workspaces/chat';
 import type { NextStepSuggestionCard } from '@/lib/workspaces/types';
+import { promptModeLabel } from '@/lib/workspaces/view';
 import { MAX_PROMPT_LENGTH, type PromptState } from './PromptState';
 import { LanguageBadge, MatterMenu, ModeMenu, TemporaryToggle } from './PromptControls';
 import { WhatIsNextCards } from './WhatIsNextCards';
@@ -61,38 +67,44 @@ export function ChatStudio({
   }, [messages.length, prompt.isSending]);
 
   return (
-    <div className="chat-studio-container">
-      <div className="chat-messages-thread" aria-live="polite" aria-busy={prompt.isSending}>
+    <div className="relative flex h-full flex-col overflow-hidden">
+      <div
+        className="mx-auto flex w-full max-w-[860px] flex-1 flex-col gap-6 overflow-y-auto px-4 pt-6 pb-52 sm:px-12 sm:pt-9"
+        aria-live="polite"
+        aria-busy={prompt.isSending}
+      >
         {messages.length === 0 && !prompt.isSending ? (
           loadingHistory ? (
-            <div className="chat-empty-thread-canvas" role="status">
-              <Loader2 size={24} className="spin" aria-hidden="true" />
-              <p className="chat-empty-subheading">Loading conversation…</p>
-            </div>
+            <StateView kind="loading" title="Loading conversation…" />
           ) : (
-            <div className="chat-empty-thread-canvas">
-              <div className="chat-empty-icon-circle" aria-hidden="true">
-                <Sparkles size={24} color="#9333ea" />
+            <div className="my-auto flex flex-col items-center py-8 text-center">
+              <div
+                className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full bg-accent-50 text-accent-600"
+                aria-hidden="true"
+              >
+                <Sparkles size={24} />
               </div>
-              <h1 className="chat-empty-heading">
+              <h1 className="mb-2 text-2xl font-bold tracking-tight text-gray-900">
                 {workspaceTitle ? `Chat with ${workspaceTitle}` : 'Legal Workspace Chat'}
               </h1>
-              <p className="chat-empty-subheading">
+              <p className="mb-6 max-w-[52ch] text-base text-gray-500">
                 Ask legal questions, prepare rebuttal arguments, or draft pleadings using Refirm AI.
               </p>
-              <div className="chat-empty-suggestions-grid">
+              <div className="grid w-full max-w-[600px] grid-cols-1 gap-3 sm:grid-cols-2">
                 {SUGGESTIONS.map((suggestion) => (
                   <button
                     key={suggestion.action}
                     type="button"
-                    className="chat-empty-suggestion-card"
+                    className="card card-interactive flex flex-col gap-1.5 p-4 text-left"
                     onClick={() => {
                       prompt.setInput(suggestion.prompt);
                       textareaRef.current?.focus();
                     }}
                   >
-                    <span className="suggestion-action">{suggestion.action}</span>
-                    <span className="suggestion-text">{suggestion.text}</span>
+                    <span className="text-sm font-semibold text-accent-600">
+                      {suggestion.action}
+                    </span>
+                    <span className="text-sm text-gray-600">{suggestion.text}</span>
                   </button>
                 ))}
               </div>
@@ -101,9 +113,9 @@ export function ChatStudio({
         ) : (
           messages.map((message) =>
             message.role === 'user' ? (
-              <div key={message.id} className="chat-message-row user-row">
-                <div className="user-bubble-card">
-                  <p style={{ whiteSpace: 'pre-wrap' }}>{message.text}</p>
+              <div key={message.id} className="flex w-full justify-end">
+                <div className="max-w-[680px] rounded-lg bg-gray-100 px-5 py-3.5 text-base leading-normal text-gray-900">
+                  <p className="whitespace-pre-wrap">{message.text}</p>
                 </div>
               </div>
             ) : (
@@ -118,36 +130,22 @@ export function ChatStudio({
         )}
 
         {prompt.isSending && (
-          <div className="chat-message-row assistant-row" role="status">
-            <div className="assistant-response-card thinking-card">
-              <div className="assistant-card-top-bar">
-                <span
-                  className="card-section-label"
-                  style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-                >
-                  <Sparkles size={13} color="#4f46e5" aria-hidden="true" />
-                  <span>Refirm AI</span>
-                </span>
+          <div className="flex w-full justify-start">
+            <div className="card w-full max-w-[780px] border-dashed bg-gray-50">
+              <div className="mb-3 flex items-center gap-2 text-base font-semibold text-gray-900">
+                <Sparkles size={14} className="text-accent-600" aria-hidden="true" />
+                <span>Refirm AI</span>
               </div>
-              <div className="assistant-card-markdown-body thinking-body">
-                <div className="thinking-dots" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </div>
-                <span className="thinking-label">
-                  Analyzing matter facts and statutory grounds…
-                </span>
-              </div>
+              <AiProgress label="Analyzing matter facts and statutory grounds…" />
             </div>
           </div>
         )}
         <div ref={endRef} />
       </div>
 
-      <div className="floating-prompt-dock-container">
+      <div className="pointer-events-none absolute right-0 bottom-0 left-0 z-40 flex flex-col items-center bg-gradient-to-t from-white via-white/90 to-transparent px-3 pb-3 sm:px-6 sm:pb-4">
         <form
-          className="prompt-dock-card"
+          className="pointer-events-auto flex w-full max-w-[760px] flex-col rounded-lg border border-gray-200 bg-white px-4 pt-3.5 pb-2.5 shadow-md"
           onSubmit={(event) => {
             event.preventDefault();
             if (canSend) prompt.send();
@@ -156,7 +154,7 @@ export function ChatStudio({
           <textarea
             ref={textareaRef}
             rows={1}
-            className="dock-textarea"
+            className="min-h-6 w-full resize-none bg-transparent text-base leading-normal text-gray-900 outline-none placeholder:text-gray-400"
             placeholder="Ask a follow-up or start something new..."
             aria-label="Message Refirm"
             maxLength={MAX_PROMPT_LENGTH}
@@ -170,34 +168,28 @@ export function ChatStudio({
             }}
           />
 
-          <div className="dock-bottom-toolbar">
-            <div className="dock-left-controls">
-              <ModeMenu
-                mode={prompt.mode}
-                onChange={prompt.setMode}
-                triggerClassName="btn-dock-selector"
-                opensUp
-              />
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="accent">{promptModeLabel(prompt.mode)}</Badge>
+              <ModeMenu mode={prompt.mode} onChange={prompt.setMode} opensUp />
               <MatterMenu
                 workspaces={prompt.workspaces}
                 selectedId={prompt.selectedWorkspaceId}
                 selectedTitle={prompt.selectedWorkspaceTitle}
                 onSelect={prompt.selectWorkspace}
                 onCreate={prompt.createMatter}
-                triggerClassName="btn-dock-selector"
               />
               <TemporaryToggle
                 active={prompt.temporary}
                 onToggle={prompt.toggleTemporary}
-                className="btn-dock-temp-toggle"
                 iconSize={12}
               />
             </div>
 
-            <div className="dock-right-controls">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                className="btn-dock-icon"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-45"
                 onClick={prompt.attachFile ?? undefined}
                 disabled={!prompt.attachFile || prompt.isUploading}
                 aria-label="Attach a PDF to this matter"
@@ -213,10 +205,15 @@ export function ChatStudio({
                   <Paperclip size={15} aria-hidden="true" />
                 )}
               </button>
-              <LanguageBadge className="btn-dock-lang" />
+              <LanguageBadge />
               <button
                 type="submit"
-                className={`btn-dock-send-circle${canSend ? ' can-send' : ''}`}
+                className={cn(
+                  'inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors',
+                  canSend
+                    ? 'bg-gray-900 text-white hover:bg-gray-800'
+                    : 'cursor-not-allowed bg-gray-100 text-gray-400',
+                )}
                 disabled={!canSend}
                 aria-label="Send"
               >
@@ -226,7 +223,7 @@ export function ChatStudio({
           </div>
         </form>
 
-        <div className="dock-footer-disclaimer">
+        <div className="pointer-events-auto mt-2 text-xs text-gray-400">
           Refirm can make mistakes. Check important info.
         </div>
       </div>
@@ -262,27 +259,34 @@ function AssistantMessage({
   };
 
   return (
-    <div className="chat-message-row assistant-row">
+    <div className="flex w-full justify-start">
       <article
-        className={`assistant-response-card${message.isError ? ' is-error' : ''}`}
+        className={cn(
+          'card w-full max-w-[780px]',
+          message.isError && 'border-danger-600/25 bg-danger-50',
+        )}
         role={message.isError ? 'alert' : undefined}
       >
-        <div className="assistant-card-top-bar">
-          <span className="card-section-label">{message.title || 'Response'}</span>
+        <div className="mb-3.5 flex items-center justify-between gap-2">
+          <span className="text-lg font-bold tracking-tight text-gray-900">
+            {message.title || 'Response'}
+          </span>
           {!message.isError && (
-            <div className="card-top-actions">
-              <button
-                type="button"
-                className="btn-card-action"
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
                 onClick={() => copy(message.text, 'Copied the response')}
                 aria-label="Copy response"
                 title="Copy response"
               >
                 <Copy size={15} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="btn-card-action"
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
                 onClick={handleDownload}
                 disabled={isExporting}
                 aria-label="Download as PDF"
@@ -293,10 +297,11 @@ function AssistantMessage({
                 ) : (
                   <Download size={15} aria-hidden="true" />
                 )}
-              </button>
-              <button
-                type="button"
-                className="btn-card-action"
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
                 onClick={() => setExpanded((value) => !value)}
                 aria-expanded={expanded}
                 aria-label={expanded ? 'Collapse response' : 'Expand response'}
@@ -307,16 +312,16 @@ function AssistantMessage({
                 ) : (
                   <ChevronDown size={16} aria-hidden="true" />
                 )}
-              </button>
+              </Button>
             </div>
           )}
         </div>
 
         {expanded && (
-          <div className="assistant-card-markdown-body">
+          <div className="prose max-w-none text-base leading-relaxed text-gray-800 [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-bold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-md [&_h2]:font-bold [&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold [&_li]:mb-1.5 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-3 [&_strong]:font-semibold [&_strong]:text-gray-900 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5">
             <SafeMarkdown>{message.text}</SafeMarkdown>
             {message.nextCards && message.nextCards.length > 0 && (
-              <div style={{ marginTop: '16px' }}>
+              <div className="mt-4">
                 <WhatIsNextCards
                   cards={message.nextCards}
                   onAction={onCardAction}

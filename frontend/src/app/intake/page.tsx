@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { IntakeOrchestrator } from '@/components/intake/IntakeOrchestrator';
-import '@/styles/JudgmentsPage.css';
 
 export const metadata: Metadata = {
   title: 'AI Case Intake',
@@ -10,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function IntakePage() {
   return (
-    <div className="container" style={{ padding: '40px 0' }}>
+    <div className="mx-auto max-w-[1120px] px-4 pt-10 pb-16 sm:px-6">
       <IntakeOrchestrator />
     </div>
   );

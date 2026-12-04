@@ -1,15 +1,17 @@
 'use client';
 
-import { RefreshCw, X } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useCallback, useId, useState } from 'react';
-import { Dialog } from '@/components/ui/Dialog';
 import { JudgmentFullTextPagesView } from '@/components/judgments/JudgmentFullTextPagesView';
 import { JudgmentIracBriefView } from '@/components/judgments/JudgmentIracBriefView';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Drawer, DrawerBody, DrawerHeader } from '@/components/ui/Drawer';
+import { StateView } from '@/components/ui/StateView';
+import { Tab, TabList } from '@/components/ui/Tabs';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useApiClient } from '@/lib/api';
 import { getAuthorityDrawer } from '@/lib/workspaces/api';
-import '@/styles/JudgmentsPage.css';
-import '@/styles/MatterWarRoomDashboard.css';
 
 interface AuthorityDrawerProps {
   workspaceId: string;
@@ -22,12 +24,7 @@ interface AuthorityDrawerProps {
 export function AuthorityDrawer({ workspaceId, authorityId, onClose }: AuthorityDrawerProps) {
   const titleId = useId();
   return (
-    <Dialog
-      open={authorityId !== null}
-      onClose={onClose}
-      labelledBy={titleId}
-      className="app-drawer-dialog"
-    >
+    <Drawer open={authorityId !== null} onClose={onClose} labelledBy={titleId}>
       {authorityId && (
         <AuthorityDrawerContent
           key={authorityId}
@@ -37,7 +34,7 @@ export function AuthorityDrawer({ workspaceId, authorityId, onClose }: Authority
           onClose={onClose}
         />
       )}
-    </Dialog>
+    </Drawer>
   );
 }
 
@@ -62,63 +59,53 @@ function AuthorityDrawerContent({
   const { data, error, loading, reload } = useAsyncResource(fetcher);
 
   return (
-    <div className="authority-drawer-panel">
-      <div className="drawer-header">
-        <div className="drawer-header-info">
-          <span className="drawer-kicker">Verified Legal Corpus</span>
-          <h3 className="drawer-title" id={titleId}>
-            {data?.caseTitle ?? (loading ? 'Loading judgment…' : 'Judgment')}
-          </h3>
-          {data?.primaryCitation && (
-            <span className="drawer-primary-cit">{data.primaryCitation}</span>
-          )}
+    <>
+      <DrawerHeader
+        title={data?.caseTitle ?? (loading ? 'Loading judgment…' : 'Judgment')}
+        titleId={titleId}
+        subtitle={
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold tracking-wider text-gray-500 uppercase">
+              Verified judgment
+            </span>
+            {data?.primaryCitation && <Badge variant="accent">{data.primaryCitation}</Badge>}
+          </div>
+        }
+        onClose={onClose}
+      >
+        <div className="mt-3">
+          <TabList label="Authority views">
+            <Tab selected={tab === 'IRAC'} onClick={() => setTab('IRAC')}>
+              IRAC brief
+            </Tab>
+            <Tab selected={tab === 'FULL_TEXT'} onClick={() => setTab('FULL_TEXT')}>
+              Full judgment pages
+            </Tab>
+          </TabList>
         </div>
-        <button type="button" className="drawer-close-btn" onClick={onClose} aria-label="Close">
-          <X size={18} aria-hidden="true" />
-        </button>
-      </div>
+      </DrawerHeader>
 
-      <div className="drawer-tabs-bar" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'IRAC'}
-          className={`drawer-tab-btn${tab === 'IRAC' ? ' active' : ''}`}
-          onClick={() => setTab('IRAC')}
-        >
-          IRAC Legal Brief
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'FULL_TEXT'}
-          className={`drawer-tab-btn${tab === 'FULL_TEXT' ? ' active' : ''}`}
-          onClick={() => setTab('FULL_TEXT')}
-        >
-          Full Judgment Pages
-        </button>
-      </div>
-
-      <div className="drawer-content-body">
+      <DrawerBody>
         {loading ? (
-          <div className="drawer-loading" role="status">
-            <RefreshCw className="spin" size={24} aria-hidden="true" />
-            <span>Loading judgment…</span>
-          </div>
+          <StateView kind="loading" title="Loading judgment…" />
         ) : error || !data ? (
-          <div className="related-error-box" role="alert">
-            <p>{error ?? 'This judgment could not be loaded.'}</p>
-            <button type="button" className="btn-modal-action-subtle" onClick={reload}>
-              <RefreshCw size={13} aria-hidden="true" />
-              <span>Retry</span>
-            </button>
-          </div>
+          <StateView
+            kind="error"
+            title="Judgment unavailable"
+            text={error ?? 'This judgment could not be loaded.'}
+            action={
+              <Button variant="secondary" size="sm" onClick={reload}>
+                <RefreshCw size={14} aria-hidden="true" />
+                <span>Retry</span>
+              </Button>
+            }
+          />
         ) : tab === 'IRAC' ? (
           <JudgmentIracBriefView iracBrief={data.iracBrief} />
         ) : (
           <JudgmentFullTextPagesView fullTextPages={data.fullTextPages} />
         )}
-      </div>
-    </div>
+      </DrawerBody>
+    </>
   );
 }

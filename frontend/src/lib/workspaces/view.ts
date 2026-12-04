@@ -36,14 +36,15 @@ export function workspaceHref(
 export interface PromptModeOption {
   id: PromptExecutionMode;
   label: string;
+  description: string;
 }
 
 export const PROMPT_MODES: readonly PromptModeOption[] = [
-  { id: 'AUTO', label: 'Auto' },
-  { id: 'DRAFT', label: 'Draft' },
-  { id: 'RESEARCH', label: 'Research' },
-  { id: 'QUERY', label: 'Query' },
-  { id: 'REVIEW', label: 'Review' },
+  { id: 'AUTO', label: 'Auto', description: 'Chooses the right workflow for your request' },
+  { id: 'DRAFT', label: 'Draft', description: 'Creates or edits structured legal pleadings' },
+  { id: 'RESEARCH', label: 'Research', description: 'Searches judgments and statutory provisions' },
+  { id: 'QUERY', label: 'Query', description: 'Answers questions from your matter files' },
+  { id: 'REVIEW', label: 'Review', description: 'Audits clauses, risks and timelines' },
 ];
 
 export function promptModeLabel(mode: PromptExecutionMode): string {
@@ -85,9 +86,10 @@ export const TASK_CARDS: readonly TaskCard[] = [
     action: { kind: 'prompt', mode: 'DRAFT', initialPrompt: 'Draft from these facts: ' },
   },
   {
-    id: 'review-doc',
-    title: 'Review a document or filing',
-    description: 'Spot weak points, risks and missing protections',
+    id: 'upload-review-doc',
+    title: 'Upload & review a document',
+    description:
+      'Extract searchable text from PDFs and spot weak points, risks and missing protections',
     action: { kind: 'view', view: 'documents' },
   },
   {
@@ -97,28 +99,10 @@ export const TASK_CARDS: readonly TaskCard[] = [
     action: { kind: 'view', view: 'free-arguments' },
   },
   {
-    id: 'track-case',
-    title: 'Track your case',
-    description: 'Enter a CNR to follow hearings, orders and case status',
-    action: { kind: 'view', view: 'matter' },
-  },
-  {
     id: 'draft-template',
     title: 'Draft with a verified legal template',
     description: 'Use a verified legal structure instead of drafting from scratch.',
     action: { kind: 'view', view: 'drafting' },
-  },
-  {
-    id: 'ocr-document',
-    title: 'Make a scanned document searchable',
-    description: 'Clean up scanned PDFs and extract searchable text',
-    action: { kind: 'view', view: 'documents' },
-  },
-  {
-    id: 'translate-document',
-    title: 'Translate a legal document',
-    description: 'Translate while preserving legal meaning and structure',
-    action: { kind: 'view', view: 'documents' },
   },
 ];
 
@@ -126,16 +110,6 @@ export function greetingForHour(hour: number): string {
   if (hour < 12) return 'Good morning.';
   if (hour < 17) return 'Good afternoon.';
   return 'Good evening.';
-}
-
-/** dd/mm/yyyy, or '' for missing/invalid dates. */
-export function formatDateDmy(value: string | null | undefined): string {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  return `${day}/${month}/${date.getFullYear()}`;
 }
 
 /** e.g. "5 Oct 2026", or '' for missing/invalid dates. */

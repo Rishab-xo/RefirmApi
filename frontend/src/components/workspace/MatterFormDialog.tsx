@@ -1,12 +1,12 @@
 'use client';
 
-import { X } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
-import { Dialog } from '@/components/ui/Dialog';
+import { Button } from '@/components/ui/Button';
+import { Dialog, DialogBody, DialogCard, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
+import { Field, Input, Select } from '@/components/ui/Field';
 import { getErrorMessage, useApiClient } from '@/lib/api';
 import { createCaseProject, promoteWorkspace } from '@/lib/workspaces/api';
 import { PERSPECTIVE_LABELS, type PartyPerspective } from '@/lib/workspaces/types';
-import '@/styles/MatterWarRoomDashboard.css';
 
 const MAX_TITLE = 200;
 const MAX_CLIENT = 200;
@@ -89,76 +89,72 @@ function MatterForm({
   };
 
   return (
-    <div className="modal-card-clean">
-      <div className="modal-header-clean">
-        <h3 id={titleId}>{isPromote ? 'Save as Matter' : 'Create New Matter'}</h3>
-        <button type="button" className="btn-close-modal" onClick={onClose} aria-label="Close">
-          <X size={18} aria-hidden="true" />
-        </button>
-      </div>
-      <form onSubmit={handleSubmit} className="modal-form-clean">
-        <div className="form-field-clean">
-          <label htmlFor={`${fieldId}-title`}>Matter / Case Title</label>
-          <input
-            id={`${fieldId}-title`}
-            type="text"
-            placeholder="e.g. Commercial Lease Dispute & Injunction"
-            value={title}
-            maxLength={MAX_TITLE}
-            onChange={(event) => setTitle(event.target.value)}
-            required
-            // eslint-disable-next-line jsx-a11y/no-autofocus -- focus moves into the dialog that just opened
-            autoFocus
-          />
-        </div>
-        <div className="form-field-clean">
-          <label htmlFor={`${fieldId}-client`}>Client Name</label>
-          <input
-            id={`${fieldId}-client`}
-            type="text"
-            placeholder="e.g. Acme Corporation"
-            value={clientName}
-            maxLength={MAX_CLIENT}
-            onChange={(event) => setClientName(event.target.value)}
-          />
-        </div>
-        <div className="form-field-clean">
-          <label htmlFor={`${fieldId}-perspective`}>Legal Perspective</label>
-          <select
-            id={`${fieldId}-perspective`}
-            value={perspective}
-            onChange={(event) => setPerspective(event.target.value as PartyPerspective)}
-            style={{
-              padding: '10px 14px',
-              borderRadius: '8px',
-              border: '1px solid #e4e4e7',
-              fontSize: '14px',
-              color: '#18181b',
-            }}
-          >
-            {(Object.keys(PERSPECTIVE_LABELS) as PartyPerspective[]).map((value) => (
-              <option key={value} value={value}>
-                {PERSPECTIVE_LABELS[value]}
-              </option>
-            ))}
-          </select>
-        </div>
+    <DialogCard>
+      <DialogHeader
+        title={isPromote ? 'Save as matter' : 'Create new matter'}
+        titleId={titleId}
+        onClose={onClose}
+      />
+      <form onSubmit={handleSubmit}>
+        <DialogBody>
+          <Field label="Matter / Case Title" htmlFor={`${fieldId}-title`} required>
+            <Input
+              id={`${fieldId}-title`}
+              type="text"
+              placeholder="e.g. Commercial Lease Dispute & Injunction"
+              value={title}
+              maxLength={MAX_TITLE}
+              onChange={(event) => setTitle(event.target.value)}
+              required
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- focus moves into the dialog that just opened
+              autoFocus
+            />
+          </Field>
 
-        {error && (
-          <div className="delete-modal-error-banner" role="alert">
-            {error}
-          </div>
-        )}
+          <Field label="Client Name" htmlFor={`${fieldId}-client`}>
+            <Input
+              id={`${fieldId}-client`}
+              type="text"
+              placeholder="e.g. Acme Corporation"
+              value={clientName}
+              maxLength={MAX_CLIENT}
+              onChange={(event) => setClientName(event.target.value)}
+            />
+          </Field>
 
-        <div className="modal-actions-clean">
-          <button type="button" className="btn-cancel-clean" onClick={onClose}>
+          <Field label="Legal Perspective" htmlFor={`${fieldId}-perspective`}>
+            <Select
+              id={`${fieldId}-perspective`}
+              value={perspective}
+              onChange={(event) => setPerspective(event.target.value as PartyPerspective)}
+            >
+              {(Object.keys(PERSPECTIVE_LABELS) as PartyPerspective[]).map((value) => (
+                <option key={value} value={value}>
+                  {PERSPECTIVE_LABELS[value]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          {error && (
+            <div
+              className="rounded-md border border-danger-600/20 bg-danger-50 px-3 py-2 text-sm text-danger-700"
+              role="alert"
+            >
+              {error}
+            </div>
+          )}
+        </DialogBody>
+
+        <DialogFooter>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" className="btn-save-clean" disabled={isSaving || !title.trim()}>
+          </Button>
+          <Button type="submit" variant="primary" size="sm" disabled={isSaving || !title.trim()}>
             {isSaving ? 'Saving…' : isPromote ? 'Save Matter' : 'Create Matter'}
-          </button>
-        </div>
+          </Button>
+        </DialogFooter>
       </form>
-    </div>
+    </DialogCard>
   );
 }

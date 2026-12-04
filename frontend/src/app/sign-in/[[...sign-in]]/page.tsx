@@ -1,6 +1,7 @@
 import { SignIn } from '@clerk/nextjs';
+import { Briefcase, Scale, ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
-import '@/styles/Feedback.css';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 
 export const metadata: Metadata = {
   title: 'Sign in',
@@ -9,8 +10,44 @@ export const metadata: Metadata = {
 
 export default function SignInPage() {
   return (
-    <div className="auth-page">
-      <SignIn />
+    <div className="mx-auto grid min-h-[calc(100vh-var(--header-height))] max-w-[1320px] grid-cols-1 items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="relative overflow-hidden rounded-lg border border-gray-800 bg-gray-900 p-8 text-white sm:p-10">
+        <div
+          className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-accent-600/25 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative flex flex-col items-start gap-5">
+          <BrandLogo tone="light" />
+          <div className="text-xs font-semibold tracking-[0.12em] text-accent-500 uppercase">
+            Advocate Workspace
+          </div>
+          <h1 className="font-display max-w-[18ch] text-3xl leading-tight font-semibold tracking-tight text-white">
+            Sign in to open your workspace
+          </h1>
+          <p className="max-w-[46ch] text-md leading-normal text-gray-300">
+            Keep every matter&apos;s facts, uploaded PDFs, drafts and verified judgments organized
+            in one place.
+          </p>
+          <ul className="mt-2 flex list-none flex-col gap-3 border-t border-white/10 pt-5 text-base text-gray-200">
+            <li className="flex items-center gap-2.5">
+              <Briefcase size={16} className="shrink-0 text-accent-500" aria-hidden="true" />
+              <span>Matter-first case files with persistent facts &amp; drafts</span>
+            </li>
+            <li className="flex items-center gap-2.5">
+              <Scale size={16} className="shrink-0 text-accent-500" aria-hidden="true" />
+              <span>Verified Supreme Court precedents &amp; Bare Act citations</span>
+            </li>
+            <li className="flex items-center gap-2.5">
+              <ShieldCheck size={16} className="shrink-0 text-accent-500" aria-hidden="true" />
+              <span>Zero-hallucination Authority Firewall on every draft</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div className="flex justify-center lg:justify-end">
+        <SignIn />
+      </div>
     </div>
   );
 }
