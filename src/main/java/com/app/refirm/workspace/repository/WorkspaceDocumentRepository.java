@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -16,6 +17,12 @@ import java.util.UUID;
 
 @Repository
 public interface WorkspaceDocumentRepository extends JpaRepository<WorkspaceDocument, UUID> {
+
+    @Query("SELECT d FROM WorkspaceDocument d WHERE d.ingestionStatus = :status AND COALESCE(d.updatedAt, d.createdAt) < :cutoff")
+    List<WorkspaceDocument> findStaleDocumentsByStatusBefore(
+            @Param("status") IngestionStatus status,
+            @Param("cutoff") Instant cutoff
+    );
 
     List<WorkspaceDocument> findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(
             UUID workspaceId,

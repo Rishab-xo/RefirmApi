@@ -1,6 +1,6 @@
 # BEFORE THE HON'BLE {{FACT:authority_name}} AT {{FACT:place}}
 
-**APPLICATION / CLAIM PETITION NO. ______ OF 2026**
+**APPLICATION / CLAIM PETITION NO. ______ OF 20____**
 **(UNDER SECTION 7 READ WITH SECTION 4 OF THE PAYMENT OF GRATUITY ACT, 1972)**
 
 **IN THE MATTER OF:**
@@ -28,12 +28,6 @@ The Claimant rendered continuous service of **{{FACT:service_tenure_years}}** wi
 
 3. **Reliefs & Statutory Penal Interest:**  
 {{AI_BLOCK:prayer_for_recovery_and_penal_interest}}
-
-**PRAYER:**  
-Wherefore, the Claimant most respectfully prays that this Hon'ble Authority may be pleased to:
-a) Direct the Respondent to pay the statutory gratuity and dues of ₹{{FACT:total_claim_amount}}/- to the Claimant;
-b) Award compound interest @ 10% p.a. under Section 7(3A) from the date dues became payable till actual realization;
-c) Issue a recovery certificate under Section 8 to the Collector for recovery as arrears of land revenue.
 
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:filing_date}}

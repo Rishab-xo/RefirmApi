@@ -89,7 +89,7 @@
     {
       "blockKey": "prayer_for_dropping_demand_and_personal_hearing",
       "title": "Prayer for Dropping Demand & Personal Hearing",
-      "draftingInstruction": "Draft formal prayer to drop proposed demand of ₹{{FACT:disputed_tax_demand}}/- and interest/penalties, with explicit prayer for personal hearing under Section 75(4)."
+      "draftingInstruction": "Draft formal prayer praying that the proposed demand of ₹{{FACT:disputed_tax_demand}}/- along with interest and penalty under SCN No. {{FACT:scn_reference_number}} be dropped in its entirety, proceedings closed, and a mandatory opportunity of personal hearing be granted under Section 75(4) CGST Act prior to any adverse order."
     }
   ]
 }

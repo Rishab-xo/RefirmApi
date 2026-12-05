@@ -23,12 +23,6 @@ GSTIN: **{{FACT:gstin}}**
 3. **Prayer & Statutory Demand for Personal Hearing:**  
 {{AI_BLOCK:prayer_for_dropping_demand_and_personal_hearing}}
 
-**PRAYER:**  
-In view of the submissions, reconciliations, and documentary evidence submitted herewith, the Noticee prays that:
-a) The proposed demand of ₹{{FACT:disputed_tax_demand}}/- towards tax, along with interest and penalty, be dropped in its entirety;
-b) The proceedings initiated under SCN No. {{FACT:scn_reference_number}} be closed;
-c) An opportunity of personal hearing be granted to the Noticee under Section 75(4) of the CGST Act, 2017 prior to passing any adverse order.
-
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:reply_date}}
 

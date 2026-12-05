@@ -1,6 +1,6 @@
-# IN THE COURT OF {{FACT:court_name}} AT {{FACT:place}}
+# BEFORE THE HON'BLE {{FACT:court_name}} AT {{FACT:place}}
 
-**CRIMINAL COMPLAINT NO. ______ OF 2026**
+**CRIMINAL COMPLAINT NO. ______ OF 20____**
 
 **IN THE MATTER OF:**
 
@@ -24,8 +24,8 @@
 2. **Dishonour & Statutory Notice Compliance:**  
 {{AI_BLOCK:dishonour_and_statutory_notice}}
 
-3. **Cause of Action & Prayer:**  
-{{AI_BLOCK:cause_of_action_and_prayer}}
+3. **Cause of Action, Statutory Limitation & Territorial Jurisdiction:**  
+{{AI_BLOCK:cause_of_action_and_jurisdiction}}
 
 **PRAYER:**  
 Wherefore, in the facts and circumstances stated above, it is most respectfully prayed that this Hon'ble Court may graciously be pleased to:
@@ -43,7 +43,7 @@ Through Counsel
 ---
 
 ### VERIFICATION
-I, **{{FACT:complainant_name}}**, do hereby verify that the contents of paragraphs 1 to 3 of the above complaint are true and correct to my personal knowledge and belief. No part of it is false and nothing material has been concealed therefrom.
+I, **{{FACT:complainant_name}}**, do hereby verify that the contents of the foregoing paragraphs of the above complaint are true and correct to my personal knowledge and belief. No part of it is false and nothing material has been concealed therefrom.
 
 Verified at {{FACT:place}} on this {{FACT:filing_date}}.
 

@@ -1,6 +1,6 @@
-# IN THE COURT OF {{FACT:court_name}} AT {{FACT:place}}
+# BEFORE THE HON'BLE {{FACT:court_name}} AT {{FACT:place}}
 
-**MAINTENANCE PETITION NO. ______ OF 2026**
+**MAINTENANCE PETITION NO. ______ OF 20____**
 
 **IN THE MATTER OF:**
 
@@ -27,9 +27,6 @@
 3. **Prayer for Dismissal:**  
 {{AI_BLOCK:prayer_for_dismissal}}
 
-**PRAYER:**  
-Wherefore, in view of the preliminary objections and facts stated above, it is respectfully prayed that this Hon'ble Court may graciously be pleased to dismiss the maintenance application filed by the Applicant with exemplary costs.
-
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:reply_date}}
 
@@ -41,7 +38,7 @@ Through Counsel
 ---
 
 ### VERIFICATION
-I, **{{FACT:respondent_name}}**, Respondent above-named, verify that the contents of paragraphs 1 to 3 of the written statement are true to my personal knowledge.
+I, **{{FACT:respondent_name}}**, Respondent above-named, verify that the contents of the foregoing paragraphs of the written statement are true to my personal knowledge.
 
 Verified at {{FACT:place}} on this {{FACT:reply_date}}.
 

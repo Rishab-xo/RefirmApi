@@ -28,10 +28,6 @@ I, the undersigned, submit this formal complaint under the RBI Integrated Ombuds
 ### 3. PRAYER & RELIEFS SOUGHT:
 {{AI_BLOCK:reliefs_and_compensation_sought}}
 
-**RELIEFS SOUGHT:**  
-1. Direct {{FACT:bank_name}} to reverse the unauthorized debit of ₹{{FACT:disputed_amount}}/- along with applicable interest;  
-2. Award compensation of ₹1,00,000/- for gross mental agony, financial distress, and harassment.
-
 Yours faithfully,
 
 ___________________________  

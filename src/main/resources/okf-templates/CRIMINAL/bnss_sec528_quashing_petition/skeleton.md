@@ -1,6 +1,6 @@
-# IN THE HIGH COURT OF {{FACT:high_court_name}} AT {{FACT:seat_city}}
+# BEFORE THE HON'BLE {{FACT:high_court_name}} AT {{FACT:seat_city}}
 
-**CRIMINAL MISCELLANEOUS PETITION NO. ______ OF 2026**
+**CRIMINAL MISCELLANEOUS PETITION NO. ______ OF 20____**
 **(UNDER SECTION 528 OF THE BHARATIYA NAGARIK SURAKSHA SANHITA, 2023)**
 
 **IN THE MATTER OF:**
@@ -28,11 +28,6 @@
 
 3. **Prayer & Interim Relief:**  
 {{AI_BLOCK:quashing_prayer_and_interim_stay}}
-
-**PRAYER:**  
-It is therefore most respectfully prayed that this Hon'ble Court may graciously be pleased to:
-a) Quash and set aside the impugned FIR No. {{FACT:fir_case_number}} and all consequential proceedings pending against the Petitioner;
-b) Stay all further proceedings and restrain respondents from taking any coercive measures against the Petitioner during the pendency of this petition.
 
 **Place:** {{FACT:seat_city}}  
 **Date:** {{FACT:petition_date}}

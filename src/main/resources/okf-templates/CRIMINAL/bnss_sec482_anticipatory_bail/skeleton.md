@@ -1,6 +1,6 @@
-# IN THE COURT OF {{FACT:court_name}} AT {{FACT:place}}
+# BEFORE THE HON'BLE {{FACT:court_name}} AT {{FACT:place}}
 
-**CRIMINAL MISCELLANEOUS (ANTICIPATORY BAIL) APPLICATION NO. ______ OF 2026**
+**CRIMINAL MISCELLANEOUS (ANTICIPATORY BAIL) APPLICATION NO. ______ OF 20____**
 
 **IN THE MATTER OF:**
 
@@ -27,11 +27,6 @@
 
 3. **Prayer for Pre-Arrest Protection:**  
 {{AI_BLOCK:interim_protection_prayer}}
-
-**PRAYER:**  
-Wherefore, in the interest of justice, it is most respectfully prayed that this Hon'ble Court may graciously be pleased to:
-a) Direct that in the event of arrest of the Applicant in connection with FIR No. {{FACT:fir_number}} of Police Station {{FACT:police_station}}, the Applicant be released on bail on furnishing solvent surety;
-b) Grant ad-interim protection against any coercive steps or arrest during the pendency of the present application.
 
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:application_date}}

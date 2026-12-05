@@ -83,6 +83,23 @@ public class WorkspaceDocument implements Persistable<UUID> {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
+    @Column(name = "updated_at")
+    private Instant updatedAt = Instant.now();
+
+    @PrePersist
+    void touchOnCreate() {
+        Instant now = Instant.now();
+        if (this.createdAt == null) {
+            this.createdAt = now;
+        }
+        this.updatedAt = now;
+    }
+
+    @PreUpdate
+    void touchOnUpdate() {
+        this.updatedAt = Instant.now();
+    }
+
     // ─── PERSISTABLE CONFIGURATION FOR PRE-ASSIGNED UUIDS ───
 
     @Transient

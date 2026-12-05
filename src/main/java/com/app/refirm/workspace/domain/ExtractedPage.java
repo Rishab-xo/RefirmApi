@@ -16,9 +16,11 @@ public record ExtractedPage(
 ) {
     public static final String SOURCE_PDFBOX = "PDFBOX";
     public static final String SOURCE_VISION_LLM = "VISION_LLM";
+    public static final String SOURCE_DOCAI_OCR = "DOCAI_OCR";
     public static final String SOURCE_TEXT = "TEXT";
     public static final String SOURCE_ILLEGIBLE = "ILLEGIBLE";
     public static final String SOURCE_BLANK_SKIPPED = "BLANK_SKIPPED";
+    public static final String SOURCE_OCR_QUOTA_SKIPPED = "OCR_QUOTA_SKIPPED";
 
     public ExtractedPage {
         rawText = rawText != null ? rawText : "";

@@ -88,7 +88,7 @@
     {
       "blockKey": "prayer_for_recovery_and_penal_interest",
       "title": "Prayer for Recovery Certificate & Penal Interest",
-      "draftingInstruction": "Draft statutory prayer for recovery certificate under Section 8, 10% compound interest under Section 7(3A), and recovery through District Collector as land revenue."
+      "draftingInstruction": "Draft clear itemized prayer seeking direction to {{FACT:respondent_employer_name}} to pay unpaid gratuity and statutory dues totaling ₹{{FACT:total_claim_amount}}/-, statutory compound interest under Section 7(3A) Payment of Gratuity Act where applicable, and issuance of recovery certificate under Section 8 to the Collector."
     }
   ]
 }

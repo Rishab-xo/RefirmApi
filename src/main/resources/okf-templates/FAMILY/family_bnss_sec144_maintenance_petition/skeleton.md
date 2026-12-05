@@ -1,6 +1,6 @@
-# IN THE COURT OF {{FACT:court_name}} AT {{FACT:place}}
+# BEFORE THE HON'BLE {{FACT:court_name}} AT {{FACT:place}}
 
-**MAINTENANCE PETITION NO. ______ OF 2026**
+**MAINTENANCE PETITION NO. ______ OF 20____**
 **(UNDER SECTION 144 OF THE BHARATIYA NAGARIK SURAKSHA SANHITA, 2023)**
 
 **IN THE MATTER OF:**
@@ -28,12 +28,6 @@
 3. **Reliefs & Interim Maintenance Prayer:**  
 {{AI_BLOCK:prayer_for_interim_and_final_maintenance}}
 
-**PRAYER:**  
-Wherefore, it is most respectfully prayed that this Hon'ble Court may graciously be pleased to:
-a) Direct the Respondent to pay monthly maintenance of ₹{{FACT:monthly_maintenance_claimed}}/- to the Applicant from the date of application;
-b) Direct the Respondent to pay interim monthly maintenance during the pendency of the present petition;
-c) Award litigation costs of ₹50,000/- to the Applicant.
-
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:application_date}}
 
@@ -44,7 +38,7 @@ Through Counsel
 ---
 
 ### AFFIDAVIT
-I, **{{FACT:applicant_name}}**, do hereby solemnly affirm that the contents of paragraphs 1 to 3 above are true and correct to my knowledge.
+I, **{{FACT:applicant_name}}**, do hereby solemnly affirm that the contents of the foregoing paragraphs are true and correct to my knowledge.
 
 Verified at {{FACT:place}} on this {{FACT:application_date}}.
 

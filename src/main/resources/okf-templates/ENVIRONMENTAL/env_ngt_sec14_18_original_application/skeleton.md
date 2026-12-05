@@ -1,6 +1,6 @@
 # BEFORE THE NATIONAL GREEN TRIBUNAL, {{FACT:tribunal_bench_name}} AT {{FACT:place}}
 
-**ORIGINAL APPLICATION NO. ______ OF 2026**
+**ORIGINAL APPLICATION NO. ______ OF 20____**
 **(UNDER SECTIONS 14, 15 AND 18 OF THE NATIONAL GREEN TRIBUNAL ACT, 2010)**
 
 **IN THE MATTER OF:**
@@ -32,12 +32,6 @@
 3. **Prayers for Remediation & Environmental Restitution:**  
 {{AI_BLOCK:prayers_for_injunction_remediation_and_compensation}}
 
-**PRAYER:**  
-Wherefore, it is most respectfully prayed that this Hon'ble Tribunal may graciously be pleased to:
-a) Restrain Respondent No. 1 from discharging untreated effluents/emissions into the environment;
-b) Direct Respondent No. 1 to deposit environmental compensation of ₹{{FACT:restitution_damages_amount}}/- under Section 15 for ecological restoration;
-c) Appoint an independent expert committee to inspect the premises and submit a factual report.
-
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:filing_date}}
 
@@ -48,7 +42,7 @@ Through Counsel
 ---
 
 ### VERIFICATION
-I, **{{FACT:applicant_name}}**, Applicant above-named, do hereby verify that the contents of paragraphs 1 to 3 above are true to my personal knowledge and information.
+I, **{{FACT:applicant_name}}**, Applicant above-named, do hereby verify that the contents of the foregoing paragraphs are true to my personal knowledge and information.
 
 Verified at {{FACT:place}} on this {{FACT:filing_date}}.
 

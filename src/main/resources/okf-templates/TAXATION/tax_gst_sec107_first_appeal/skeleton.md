@@ -1,7 +1,7 @@
 # BEFORE THE HON'BLE {{FACT:appellate_authority_name}} AT {{FACT:place}}
 **(FORM GST APL-01 - APPEAL UNDER SECTION 107 OF THE CGST ACT, 2017)**
 
-**APPEAL NO. ______ OF 2026**
+**APPEAL NO. ______ OF 20____**
 
 **IN THE MATTER OF:**
 
@@ -26,12 +26,6 @@ The Appellant has deposited 10% statutory pre-deposit under Section 107(6).
 
 **3. PRAYER & RELIEFS SOUGHT:**  
 {{AI_BLOCK:prayer_and_reliefs_sought}}
-
-**PRAYER:**  
-Wherefore, the Appellant prays that this Hon'ble Appellate Authority may graciously be pleased to:
-a) Set aside and quash the Impugned Order-in-Original No. {{FACT:impugned_order_number}};
-b) Grant refund of the statutory pre-deposit paid under Section 107(6);
-c) Pass such further order(s) as may be deemed fit in the interest of justice.
 
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:appeal_date}}

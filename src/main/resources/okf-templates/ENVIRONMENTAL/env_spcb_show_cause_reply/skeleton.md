@@ -26,12 +26,6 @@ The Noticee respectfully submits this comprehensive reply:
 ### 3. PRAYER & REQUEST FOR PERSONAL HEARING:
 {{AI_BLOCK:prayer_for_revocation_of_notice}}
 
-**PRAYER:**  
-In view of the above technical clarifications and satisfactory NABL test results, the Noticee prays that:
-a) The proposed show cause / closure notice No. {{FACT:spcb_scn_number}} be dropped and withdrawn;
-b) The validity of the Noticee's Consent to Operate (CTO) be reaffirmed;
-c) An opportunity of personal hearing before the Technical Committee be granted prior to any adverse order.
-
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:reply_date}}
 

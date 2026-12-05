@@ -159,11 +159,18 @@
 			<version>4.12.0</version>
 		</dependency>
 
-		<!-- AWS SDK v2 S3 for Cloudflare R2 Precedent Storage -->
+		<!-- AWS SDK v2 S3 for Cloudflare R2 Precedent & Private Workspace Storage -->
 		<dependency>
 			<groupId>software.amazon.awssdk</groupId>
 			<artifactId>s3</artifactId>
 			<version>2.29.35</version>
+		</dependency>
+
+		<!-- Lightweight Google OAuth2 client for Document AI REST v1 -->
+		<dependency>
+			<groupId>com.google.auth</groupId>
+			<artifactId>google-auth-library-oauth2-http</artifactId>
+			<version>1.30.0</version>
 		</dependency>
 
 		<dependency>

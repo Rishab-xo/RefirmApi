@@ -42,7 +42,7 @@
       "label": "Employer / Disciplinary Authority",
       "description": "Designation/Name of Management Authority",
       "required": true,
-      "ledgerSourceKey": "oppositeParties.primary"
+      "ledgerSourceKey": "perspectiveOpposite.name"
     },
     {
       "key": "employee_id",

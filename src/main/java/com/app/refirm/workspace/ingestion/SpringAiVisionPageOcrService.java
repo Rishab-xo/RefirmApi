@@ -9,6 +9,7 @@ import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.lang.Nullable;
@@ -36,6 +37,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * backoff, output token caps, and zero PII logging.
  */
 @Service
+@ConditionalOnProperty(name = "app.ocr.provider", havingValue = "gemini-vision", matchIfMissing = true)
 public class SpringAiVisionPageOcrService implements PageOcrProvider {
 
     private static final Logger log = LoggerFactory.getLogger(SpringAiVisionPageOcrService.class);

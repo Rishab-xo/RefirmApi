@@ -4,10 +4,12 @@ package com.app.refirm.workspace.domain;
  * Processing status for page-level OCR, markdown conversion, and OKF manifest extraction.
  */
 public enum IngestionStatus {
+    UPLOADING,
     PENDING,
     PROCESSING,
     READY,
     READY_WITH_WARNINGS,
+    FAILED,
     FAILED_LOW_QUALITY,
     FAILED_EMPTY_FILE,
     FAILED_PASSWORD_PROTECTED,

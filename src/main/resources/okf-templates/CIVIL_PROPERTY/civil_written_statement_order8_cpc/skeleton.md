@@ -1,6 +1,6 @@
-# IN THE COURT OF {{FACT:court_name}} AT {{FACT:place}}
+# BEFORE THE HON'BLE {{FACT:court_name}} AT {{FACT:place}}
 
-**CIVIL SUIT NO. ______ OF 2026**
+**CIVIL SUIT NO. ______ OF 20____**
 
 **IN THE MATTER OF:**
 
@@ -27,9 +27,6 @@
 3. **Prayer for Dismissal:**  
 {{AI_BLOCK:prayer_for_dismissal_with_costs}}
 
-**PRAYER:**  
-Wherefore, in light of the preliminary objections and factual submissions above, it is respectfully prayed that this Hon'ble Court may be pleased to dismiss the Plaintiff's suit with exemplary costs under Section 35A CPC.
-
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:filing_date}}
 
@@ -40,7 +37,7 @@ Through Counsel
 ---
 
 ### VERIFICATION
-I, **{{FACT:defendant_name}}**, Defendant above-named, do hereby verify that the contents of paragraphs 1 to 3 of the written statement are true to my personal knowledge and legal advice received.
+I, **{{FACT:defendant_name}}**, Defendant above-named, do hereby verify that the contents of the foregoing paragraphs of the written statement are true to my personal knowledge and legal advice received.
 
 Verified at {{FACT:place}} on this {{FACT:filing_date}}.
 

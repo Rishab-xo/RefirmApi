@@ -50,7 +50,7 @@
       "label": "Plaintiff Name",
       "description": "Full name of plaintiff",
       "required": true,
-      "ledgerSourceKey": "oppositeParties.primary"
+      "ledgerSourceKey": "perspectiveOpposite.name"
     },
     {
       "key": "filing_date",

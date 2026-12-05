@@ -16,6 +16,7 @@ import com.app.refirm.workspace.repository.LegalWorkspaceRepository;
 import com.app.refirm.workspace.repository.WorkspaceDocumentRepository;
 import com.app.refirm.workspace.service.FactReconcilerService;
 import com.app.refirm.workspace.service.WorkspaceAssistantService;
+import com.app.refirm.workspace.service.WorkspaceAsyncIngestionService;
 import com.app.refirm.workspace.service.WorkspaceOrchestratorService;
 import com.app.refirm.workspace.service.WorkspacePromptRouterService;
 import org.slf4j.Logger;
@@ -46,6 +47,7 @@ public class WorkspaceController {
     private final WorkspaceAssistantService assistantService;
     private final WorkspacePromptRouterService promptRouterService;
     private final MatterDashboardService dashboardService;
+    private final WorkspaceAsyncIngestionService asyncIngestionService;
 
     @Autowired
     public WorkspaceController(
@@ -56,12 +58,14 @@ public class WorkspaceController {
             @Autowired(required = false) WorkspaceAssistantService assistantService,
             @Autowired(required = false) WorkspacePromptRouterService promptRouterService,
             @Autowired(required = false) MatterDashboardService dashboardService,
-            @Autowired(required = false) WorkspaceArgumentSheetRepository argumentSheetRepository
+            @Autowired(required = false) WorkspaceArgumentSheetRepository argumentSheetRepository,
+            @Autowired(required = false) WorkspaceAsyncIngestionService asyncIngestionService
     ) {
         this.orchestratorService = orchestratorService;
         this.assistantService = assistantService;
         this.promptRouterService = promptRouterService;
         this.dashboardService = dashboardService;
+        this.asyncIngestionService = asyncIngestionService;
     }
 
     public WorkspaceController(
@@ -70,7 +74,8 @@ public class WorkspaceController {
             WorkspaceDocumentRepository documentRepository,
             FactReconcilerService factReconcilerService
     ) {
-        this(orchestratorService, workspaceRepository, documentRepository, factReconcilerService, null, null, null, null);
+        this(orchestratorService, workspaceRepository, documentRepository, factReconcilerService,
+                null, null, null, null, null);
     }
 
     /**
@@ -337,6 +342,65 @@ public class WorkspaceController {
             log.error("Failed to ingest document for workspace {}: {}", workspaceId, e.getMessage(), e);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to ingest document: " + e.getMessage());
         }
+    }
+
+    /**
+     * GET /api/v1.0/workspaces/{workspaceId}/documents
+     * Lightweight polling endpoint returning document ingestion statuses, OCR page counts, and error reasons.
+     */
+    @GetMapping("/{workspaceId}/documents")
+    public ResponseEntity<List<WorkspaceDocumentDTO>> listDocuments(
+            @PathVariable UUID workspaceId,
+            @RequestHeader(value = "X-User-Id", required = false) String headerUserId
+    ) {
+        String clerkUserId = headerUserId != null && !headerUserId.isBlank()
+                ? headerUserId
+                : getAuthenticatedUserId();
+        try {
+            return ResponseEntity.ok(orchestratorService.listWorkspaceDocuments(workspaceId, clerkUserId));
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
+        }
+    }
+
+    /**
+     * POST /api/v1.0/workspaces/{workspaceId}/documents/upload-url
+     * Issues a 15-minute Cloudflare R2 presigned PUT URL for direct browser uploads.
+     */
+    @PostMapping("/{workspaceId}/documents/upload-url")
+    public ResponseEntity<PresignedUploadUrlResponse> createUploadUrl(
+            @PathVariable UUID workspaceId,
+            @RequestBody CreateUploadUrlRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) String headerUserId
+    ) {
+        if (asyncIngestionService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Async R2 ingestion service not configured");
+        }
+        String clerkUserId = headerUserId != null && !headerUserId.isBlank()
+                ? headerUserId
+                : getAuthenticatedUserId();
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(asyncIngestionService.createPresignedUpload(workspaceId, clerkUserId, request));
+    }
+
+    /**
+     * POST /api/v1.0/workspaces/{workspaceId}/documents/{documentId}/confirm-upload
+     * Verifies uploaded object in R2 via headObject, transitions UPLOADING -> PENDING, and queues async OCR.
+     */
+    @PostMapping("/{workspaceId}/documents/{documentId}/confirm-upload")
+    public ResponseEntity<WorkspaceDocumentDTO> confirmUpload(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID documentId,
+            @RequestHeader(value = "X-User-Id", required = false) String headerUserId
+    ) {
+        if (asyncIngestionService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Async R2 ingestion service not configured");
+        }
+        String clerkUserId = headerUserId != null && !headerUserId.isBlank()
+                ? headerUserId
+                : getAuthenticatedUserId();
+        return ResponseEntity.accepted()
+                .body(asyncIngestionService.confirmUploadAndQueue(workspaceId, documentId, clerkUserId));
     }
 
     /**

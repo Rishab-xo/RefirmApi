@@ -29,12 +29,6 @@ I, **{{FACT:complainant_name}}**, respectfully lodge this formal cyber crime com
 ### 3. PRAYER FOR IMMEDIATE ACTION & ACCOUNT FREEZE:
 {{AI_BLOCK:urgent_prayers_for_account_freeze_and_cdr_tracking}}
 
-**PRAYER:**  
-It is urgently prayed that your good office may be pleased to:
-1. Register an FIR under Section 173(1) BNSS, 2023 read with Section 66D IT Act and Section 318(4) BNS, 2023;
-2. Immediately communicate with the nodal officers of the beneficiary banks to freeze the siphoned sum of ₹{{FACT:fraud_amount}}/-;
-3. Subpoena IP access logs, IMEI numbers, and CDR records to apprehend the culprits.
-
 Yours faithfully,
 
 ___________________________  

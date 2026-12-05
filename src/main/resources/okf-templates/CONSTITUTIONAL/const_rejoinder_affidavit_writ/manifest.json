@@ -72,8 +72,8 @@
     },
     {
       "blockKey": "verification_and_affirmation",
-      "title": "Affirmation & Prayer for Grant of Writ",
-      "draftingInstruction": "Draft concluding affirmation reiterating prayers of main writ petition and praying for dismissal of objections raised by respondent."
+      "title": "Affirmation & Traversal of New Pleas",
+      "draftingInstruction": "Reaffirm all factual and legal averments made in the main Writ Petition and specifically deny any new, inconsistent, or misconceived pleas introduced in the Counter Affidavit. Do NOT draft a separate PRAYER heading as the template provides the Prayer footer."
     }
   ]
 }

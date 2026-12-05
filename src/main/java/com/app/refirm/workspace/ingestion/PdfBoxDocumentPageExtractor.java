@@ -68,6 +68,7 @@ public class PdfBoxDocumentPageExtractor implements DocumentPageExtractor {
     private final long maxRenderPixels;
     private final double blankInkDensityThreshold;
     private final Semaphore ocrConcurrencyLimiter;
+    private final int maxOcrPagesPerDoc;
 
     @Autowired
     public PdfBoxDocumentPageExtractor(
@@ -78,7 +79,8 @@ public class PdfBoxDocumentPageExtractor implements DocumentPageExtractor {
             @Value("${refirm.ingestion.ocr-dpi:220}") float ocrRenderDpi,
             @Value("${refirm.ingestion.max-render-pixels:20000000}") long maxRenderPixels,
             @Value("${refirm.ingestion.blank-ink-density-threshold:0.0015}") double blankInkDensityThreshold,
-            @Value("${refirm.ingestion.max-concurrent-ocr:5}") int maxConcurrentOcr
+            @Value("${refirm.ingestion.max-concurrent-ocr:5}") int maxConcurrentOcr,
+            @Value("${app.ocr.max-pages-per-doc:150}") int maxOcrPagesPerDoc
     ) {
         this.qualityGate = qualityGate != null ? qualityGate : new OcrQualityGate();
         this.pageOcrProvider = pageOcrProvider;
@@ -89,6 +91,21 @@ public class PdfBoxDocumentPageExtractor implements DocumentPageExtractor {
         this.blankInkDensityThreshold = blankInkDensityThreshold >= 0.0
                 ? blankInkDensityThreshold : OcrQualityGate.CONTENT_INK_DENSITY_THRESHOLD;
         this.ocrConcurrencyLimiter = new Semaphore(Math.max(1, maxConcurrentOcr));
+        this.maxOcrPagesPerDoc = maxOcrPagesPerDoc > 0 ? maxOcrPagesPerDoc : 150;
+    }
+
+    public PdfBoxDocumentPageExtractor(
+            OcrQualityGate qualityGate,
+            @Nullable PageOcrProvider pageOcrProvider,
+            long maxFileSizeBytes,
+            int maxPageCount,
+            float ocrRenderDpi,
+            long maxRenderPixels,
+            double blankInkDensityThreshold,
+            int maxConcurrentOcr
+    ) {
+        this(qualityGate, pageOcrProvider, maxFileSizeBytes, maxPageCount, ocrRenderDpi,
+                maxRenderPixels, blankInkDensityThreshold, maxConcurrentOcr, 150);
     }
 
     public PdfBoxDocumentPageExtractor(
@@ -145,6 +162,8 @@ public class PdfBoxDocumentPageExtractor implements DocumentPageExtractor {
                     PageOcrProvider.OcrResolutionHint.HIGH
             );
             return List.of(page);
+        } catch (GoogleDocumentAiOcrProvider.QuotaExceededException qee) {
+            return List.of(quotaSkippedPage(1, prepared != null ? prepared.inkDensity() : -1.0));
         } catch (IOException e) {
             throw new DocumentExtractionException(
                     IngestionStatus.FAILED_CORRUPTED,
@@ -179,6 +198,8 @@ public class PdfBoxDocumentPageExtractor implements DocumentPageExtractor {
 
             ExtractedPage[] orderedResults = new ExtractedPage[total];
             List<CompletableFuture<Void>> pendingOcrTasks = new CopyOnWriteArrayList<>();
+            List<PendingBatchOcrCandidate> batchOcrCandidates = new ArrayList<>();
+            boolean useBatchPdfOcr = pageOcrProvider instanceof BatchPdfOcrProvider && pageOcrProvider.isAvailable();
             AtomicReference<OcrProviderUnavailableException> fatalOutage = new AtomicReference<>();
             int pagesWithNoContents = 0;
 
@@ -259,6 +280,14 @@ public class PdfBoxDocumentPageExtractor implements DocumentPageExtractor {
                         continue;
                     }
 
+                    if (useBatchPdfOcr) {
+                        batchOcrCandidates.add(new PendingBatchOcrCandidate(pageNumber, pageQuality, inkDensity));
+                        renderedImage.flush();
+                        renderedImage = null;
+                        ocrConcurrencyLimiter.release();
+                        continue;
+                    }
+
                     pngBytes = ImagePreprocessor.encodePng(renderedImage);
                 } catch (Exception renderEx) {
                     log.warn("Failed to render PDF page {}: {}", pageNumber, renderEx.getClass().getSimpleName());
@@ -309,6 +338,10 @@ public class PdfBoxDocumentPageExtractor implements DocumentPageExtractor {
                 }, OCR_EXECUTOR);
 
                 pendingOcrTasks.add(future);
+            }
+
+            if (!batchOcrCandidates.isEmpty() && pageOcrProvider instanceof BatchPdfOcrProvider batchProvider) {
+                executeBatchPdfOcr(doc, batchProvider, batchOcrCandidates, orderedResults);
             }
 
             if (!pendingOcrTasks.isEmpty()) {
@@ -530,6 +563,60 @@ public class PdfBoxDocumentPageExtractor implements DocumentPageExtractor {
                 "[BLANK_PAGE_" + pageNumber + "]",
                 ExtractedPage.SOURCE_BLANK_SKIPPED,
                 false,
+                inkDensity,
+                0
+        );
+    }
+
+    private record PendingBatchOcrCandidate(
+            int pageNumber,
+            OcrQualityGate.PageQualityResult qualityResult,
+            double inkDensity
+    ) {}
+
+    private void executeBatchPdfOcr(
+            PDDocument doc,
+            BatchPdfOcrProvider batchProvider,
+            List<PendingBatchOcrCandidate> candidates,
+            ExtractedPage[] orderedResults
+    ) {
+        List<Integer> failedPageNumbers = candidates.stream()
+                .map(PendingBatchOcrCandidate::pageNumber)
+                .toList();
+        BatchPdfOcrProvider.BatchPdfOcrResult batchResult = batchProvider.transcribeFailedPdfPages(
+                doc, failedPageNumbers, maxOcrPagesPerDoc
+        );
+        String modelName = pageOcrProvider != null ? pageOcrProvider.getProviderModelName() : "docai";
+        for (PendingBatchOcrCandidate candidate : candidates) {
+            int p = candidate.pageNumber();
+            if (batchResult.quotaExhaustedPages() != null && batchResult.quotaExhaustedPages().contains(p)) {
+                orderedResults[p - 1] = quotaSkippedPage(p, candidate.inkDensity());
+                continue;
+            }
+            String rawText = batchResult.pageTextByOriginalPageNumber() != null
+                    ? batchResult.pageTextByOriginalPageNumber().get(p)
+                    : null;
+            String normalized = normalizeText(rawText);
+            boolean readable = isReadableTranscription(normalized)
+                    && !OcrQualityGate.isRepetitionLoop(normalized)
+                    && !OcrQualityGate.isSuspiciouslySparseForInkyPage(normalized, candidate.inkDensity());
+            if (readable) {
+                orderedResults[p - 1] = new ExtractedPage(
+                        p, normalized, ExtractedPage.SOURCE_DOCAI_OCR, false,
+                        candidate.inkDensity(), 0, modelName, false
+                );
+            } else {
+                orderedResults[p - 1] = fallbackOrIllegible(p, candidate.qualityResult(), candidate.inkDensity(), 0);
+            }
+        }
+    }
+
+    private ExtractedPage quotaSkippedPage(int pageNumber, double inkDensity) {
+        return new ExtractedPage(
+                pageNumber,
+                "[OCR_QUOTA_EXCEEDED_PAGE_" + pageNumber + "]",
+                ExtractedPage.SOURCE_OCR_QUOTA_SKIPPED,
+                true,
                 inkDensity,
                 0
         );

@@ -1,6 +1,6 @@
-# IN THE COURT OF {{FACT:court_name}} AT {{FACT:place}}
+# BEFORE THE HON'BLE {{FACT:court_name}} AT {{FACT:place}}
 
-**CRIMINAL MISCELLANEOUS (REGULAR BAIL) APPLICATION NO. ______ OF 2026**
+**CRIMINAL MISCELLANEOUS (REGULAR BAIL) APPLICATION NO. ______ OF 20____**
 
 **IN THE MATTER OF:**
 
@@ -29,9 +29,6 @@ The Applicant was arrested on **{{FACT:arrest_date}}** and has been continuously
 
 3. **Undertaking & Prayer:**  
 {{AI_BLOCK:undertaking_and_bail_prayer}}
-
-**PRAYER:**  
-In view of the facts and circumstances stated above, it is most respectfully prayed that this Hon'ble Court may be pleased to release the Applicant / Accused, **{{FACT:applicant_accused_name}}**, on regular bail in FIR No. {{FACT:fir_number}} of PS {{FACT:police_station}}, on such terms and conditions as this Hon'ble Court may deem fit and proper.
 
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:application_date}}

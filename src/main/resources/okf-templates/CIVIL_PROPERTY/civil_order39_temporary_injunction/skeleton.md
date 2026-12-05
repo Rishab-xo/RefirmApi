@@ -1,6 +1,6 @@
-# IN THE COURT OF {{FACT:court_name}} AT {{FACT:place}}
+# BEFORE THE HON'BLE {{FACT:court_name}} AT {{FACT:place}}
 
-**IN CIVIL SUIT NO. ______ OF 2026**
+**IN CIVIL SUIT NO. ______ OF 20____**
 
 **IN THE MATTER OF:**
 
@@ -27,11 +27,6 @@
 3. **Prayer for Interlocutory Protection:**  
 {{AI_BLOCK:prayer_for_ex_parte_injunction}}
 
-**PRAYER:**  
-Wherefore, it is most respectfully prayed that this Hon'ble Court may graciously be pleased to:
-a) Pass an ad-interim ex-parte temporary injunction restraining the Respondent / Defendant, his agents, and assigns from selling, transferring, encumbering, or interfering with peaceful possession of **{{FACT:property_description}}** till the final disposal of the suit;
-b) Dispense with notice under Order XXXIX Rule 3 CPC in view of the extreme urgency.
-
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:application_date}}
 
@@ -42,7 +37,7 @@ Through Counsel
 ---
 
 ### AFFIDAVIT IN SUPPORT
-I, **{{FACT:applicant_plaintiff}}**, Applicant above-named, do hereby solemnly affirm that the facts stated in paragraphs 1 to 3 of the application are true to my personal knowledge.
+I, **{{FACT:applicant_plaintiff}}**, Applicant above-named, do hereby solemnly affirm that the facts stated in the foregoing paragraphs of the application are true to my personal knowledge.
 
 Verified at {{FACT:place}} on this {{FACT:application_date}}.
 

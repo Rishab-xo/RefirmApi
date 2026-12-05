@@ -43,6 +43,7 @@ public class TemplateFactResolver {
             "propertySizeSqMeters",
             "primaryStatuteCited",
             "perspectiveClient.name",
+            "perspectiveOpposite.name",
             "currentDate",
             "MANUAL"
     );
@@ -98,6 +99,20 @@ public class TemplateFactResolver {
                         yield facts.claimant().name();
                     }
                     yield workspace.getClientName();
+                }
+            }
+
+            case "perspectiveOpposite.name" -> {
+                if (workspace.getPartyPerspective() == PartyPerspective.OPPOSITE_PARTY_RESPONDENT) {
+                    if (facts != null && facts.claimant() != null && facts.claimant().name() != null) {
+                        yield facts.claimant().name();
+                    }
+                    yield null;
+                } else {
+                    if (facts != null && facts.oppositeParties() != null && !facts.oppositeParties().isEmpty()) {
+                        yield facts.oppositeParties().get(0).name();
+                    }
+                    yield null;
                 }
             }
 

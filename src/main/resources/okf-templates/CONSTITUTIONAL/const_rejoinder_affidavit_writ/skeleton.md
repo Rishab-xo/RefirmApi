@@ -1,6 +1,6 @@
-# IN THE HIGH COURT OF {{FACT:high_court_name}} AT {{FACT:place}}
+# BEFORE THE HON'BLE {{FACT:high_court_name}} AT {{FACT:place}}
 
-**IN WRIT PETITION (CIVIL) NO. ______ OF 2026**
+**IN WRIT PETITION (CIVIL) NO. ______ OF 20____**
 
 **IN THE MATTER OF:**
 
@@ -24,7 +24,7 @@ I, **{{FACT:deponent_petitioner_name}}**, do hereby solemnly affirm and state on
 2. **Para-Wise Traversal of Counter Affidavit:**  
 {{AI_BLOCK:para_wise_rebuttal_of_state_averments}}
 
-3. **Affirmation & Reiteration of Prayers:**  
+3. **Affirmation & Traversal of New Pleas:**  
 {{AI_BLOCK:verification_and_affirmation}}
 
 **PRAYER:**  
@@ -39,7 +39,7 @@ ___________________________
 ---
 
 ### VERIFICATION
-I, the Deponent above-named, do hereby verify that the contents of paragraphs 1 to 3 of the Rejoinder Affidavit are true to my personal knowledge and belief based on legal records.
+I, the Deponent above-named, do hereby verify that the contents of the foregoing paragraphs of the Rejoinder Affidavit are true to my personal knowledge and belief based on legal records.
 
 Verified at {{FACT:place}} on this {{FACT:affidavit_date}}.
 

@@ -1,6 +1,6 @@
-# IN THE HIGH COURT OF {{FACT:high_court_name}} AT {{FACT:place}}
+# BEFORE THE HON'BLE {{FACT:high_court_name}} AT {{FACT:place}}
 
-**WRIT PETITION (CIVIL) NO. ______ OF 2026**
+**WRIT PETITION (CIVIL) NO. ______ OF 20____**
 **(UNDER ARTICLE 226 OF THE CONSTITUTION OF INDIA)**
 
 **IN THE MATTER OF:**
@@ -29,12 +29,6 @@
 3. **Prayer for Reliefs & Interim Protection:**  
 {{AI_BLOCK:prayer_for_mandamus_and_interim_stay}}
 
-**PRAYER:**  
-Wherefore, it is most respectfully prayed that this Hon'ble Court may graciously be pleased to:
-a) Issue a Writ of Certiorari or any other appropriate writ quashing the arbitrary impugned decision/order passed by Respondent No. 2;
-b) Issue a Writ of Mandamus commanding the Respondents to perform their public duties and grant the statutory entitlement to the Petitioner;
-c) Grant ad-interim stay of the impugned proceedings during the pendency of this Writ Petition.
-
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:petition_date}}
 
@@ -45,7 +39,7 @@ Through Counsel
 ---
 
 ### AFFIDAVIT
-I, **{{FACT:petitioner_name}}**, Petitioner above-named, do hereby solemnly affirm that the facts stated in paragraphs 1 to 3 above are true to my knowledge and information.
+I, **{{FACT:petitioner_name}}**, Petitioner above-named, do hereby solemnly affirm that the facts stated in the foregoing paragraphs are true to my knowledge and information.
 
 Verified at {{FACT:place}} on this {{FACT:petition_date}}.
 

@@ -43,7 +43,7 @@
       "label": "Payee / Claimant Name",
       "description": "Name of payee who sent notice",
       "required": true,
-      "ledgerSourceKey": "oppositeParties.primary"
+      "ledgerSourceKey": "perspectiveOpposite.name"
     },
     {
       "key": "cheque_number",

@@ -195,4 +195,85 @@ class TemplateCorpusIntegrityTest {
                     () -> "Template " + tid + " rendered text leaked raw {{AI_BLOCK: token after zero-token render: " + rendered);
         }
     }
+
+    @Test
+    @DisplayName("Gate 6: No duplicate Prayer blocks and no double 'IN THE COURT OF {{FACT:' headers")
+    void testNoDuplicatePrayersOrDoubleCourtHeaders() {
+        Pattern staticPrayerHeading = Pattern.compile("(?m)^\\s*\\*\\*(PRAYER|RELIEFS SOUGHT):\\*\\*");
+        Pattern prayerAiSection = Pattern.compile("\\{\\{AI_BLOCK:[^}]*(prayer|relief|bail_prayer|interim_protection)[^}]*\\}\\}", Pattern.CASE_INSENSITIVE);
+        Pattern duplicateParaHeading = Pattern.compile("(?im)^\\s*(?:###\\s*|\\d+\\.\\s*\\*\\*)[^\\n]*PRAYER[^\\n]*[\\r\\n]+\\s*\\{\\{AI_BLOCK:");
+
+        for (TemplateManifest manifest : registryService.getAllTemplates()) {
+            String tid = manifest.templateId();
+            String skeleton = manifest.skeletonMarkdown();
+
+            boolean hasStaticPrayer = staticPrayerHeading.matcher(skeleton).find();
+            boolean hasPrayerAi = prayerAiSection.matcher(skeleton).find() || duplicateParaHeading.matcher(skeleton).find();
+            assertFalse(hasStaticPrayer && hasPrayerAi,
+                    () -> "Template " + tid + " has BOTH an AI prayer section/block and a hardcoded **PRAYER:**/**RELIEFS SOUGHT:** section");
+
+            assertFalse(skeleton.contains("IN THE COURT OF {{"),
+                    () -> "Template " + tid + " must use BEFORE THE HON'BLE {{FACT:...}} to avoid 'IN THE COURT OF Court of...' duplication");
+            assertFalse(skeleton.contains("IN THE COURT OF HON'BLE {{"),
+                    () -> "Template " + tid + " must use BEFORE THE HON'BLE {{FACT:...}} to avoid 'IN THE COURT OF Court of...' duplication");
+            assertFalse(skeleton.contains("IN THE HIGH COURT OF {{"),
+                    () -> "Template " + tid + " must use BEFORE THE HON'BLE {{FACT:...}} to avoid 'IN THE HIGH COURT OF High Court of...' duplication");
+        }
+    }
+
+    @Test
+    @DisplayName("Gate 7: Real-life legal cleanliness (statutory ingredients, no hardcoded 2026/amounts/para ranges, valid UTF-8)")
+    void testRealLifeLegalCleanlinessAcrossCorpus() {
+        List<String> staleVerificationPhrases = List.of(
+                "paragraphs 1 to 3",
+                "paragraphs 1 to 4",
+                "paragraphs 1 to 5",
+                "paragraphs 1 to v",
+                "paragraphs i to vi"
+        );
+        Pattern hardcodedCaseYear = Pattern.compile("NO\\.\\s*_+\\s+OF\\s+2026", Pattern.CASE_INSENSITIVE);
+
+        for (TemplateManifest manifest : registryService.getAllTemplates()) {
+            String tid = manifest.templateId();
+            String skeleton = manifest.skeletonMarkdown();
+            String skeletonLower = skeleton.toLowerCase(Locale.ROOT);
+
+            assertNotNull(manifest.mandatoryStatutoryIngredients(),
+                    () -> "Template " + tid + " mandatoryStatutoryIngredients must not be null");
+            assertTrue(manifest.mandatoryStatutoryIngredients().size() >= 3,
+                    () -> "Template " + tid + " must declare at least 3 mandatoryStatutoryIngredients");
+
+            assertFalse(hardcodedCaseYear.matcher(skeleton).find(),
+                    () -> "Template " + tid + " hardcodes 'OF 2026' in case number instead of 'OF 20____'");
+
+            for (String phrase : staleVerificationPhrases) {
+                assertFalse(skeletonLower.contains(phrase),
+                        () -> "Template " + tid + " verification hardcodes fixed range '" + phrase + "' instead of 'the foregoing paragraphs'");
+            }
+
+            assertFalse(skeleton.contains("₹1,00,000/-"),
+                    () -> "Template " + tid + " hardcodes arbitrary ₹1,00,000/- claim in skeleton");
+            assertFalse(skeleton.contains("₹50,000/-"),
+                    () -> "Template " + tid + " hardcodes arbitrary ₹50,000/- litigation cost in skeleton");
+
+            String combined = skeleton + " " + manifest.title() + " " + manifest.legalBasis();
+            assertFalse(combined.contains("\uFFFD") || combined.contains("â‚"),
+                    () -> "Template " + tid + " contains mojibake / encoding corruption");
+        }
+    }
+
+    @Test
+    @DisplayName("Gate 8: Respondent/Accused templates using perspectiveClient.name must not pair it with oppositeParties.primary")
+    void testNoSelfVsSelfPartyMappingOnOppositePartyTemplates() {
+        for (TemplateManifest manifest : registryService.getAllTemplates()) {
+            if (manifest.targetPerspective() != com.app.refirm.workspace.domain.PartyPerspective.OPPOSITE_PARTY_RESPONDENT) {
+                continue;
+            }
+            Set<String> sourceKeys = manifest.particulars().stream()
+                    .map(TemplateParticular::ledgerSourceKey)
+                    .collect(Collectors.toSet());
+            assertFalse(sourceKeys.contains("perspectiveClient.name") && sourceKeys.contains("oppositeParties.primary"),
+                    () -> "Template " + manifest.templateId() + " uses BOTH perspectiveClient.name and oppositeParties.primary, causing Client-vs-Client duplication when workspace is OPPOSITE_PARTY_RESPONDENT");
+        }
+    }
 }

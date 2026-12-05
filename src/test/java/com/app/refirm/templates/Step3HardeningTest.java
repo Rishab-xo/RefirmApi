@@ -299,4 +299,108 @@ class Step3HardeningTest {
         assertTrue(draftV4.getRenderedMarkdown().contains("PRAYER REFINED: Refund ₹54,000"));
         assertTrue(draftV4.getRenderedMarkdown().contains(manualFacts));
     }
+
+    @Test
+    @DisplayName("5. Accused-Filed Anticipatory Bail Uses Moving Applicant Posture & Correct Opposing State")
+    void testAnticipatoryBailUsesMovingApplicantPostureAndCorrectStateParty() {
+        LegalWorkspace bailWorkspace = new LegalWorkspace();
+        UUID bailWsId = UUID.randomUUID();
+        bailWorkspace.setWorkspaceId(bailWsId);
+        bailWorkspace.setClerkUserId(clerkUserId);
+        bailWorkspace.setPrimaryDomain(LegalDomain.CRIMINAL);
+        bailWorkspace.setPartyPerspective(PartyPerspective.OPPOSITE_PARTY_RESPONDENT);
+
+        PartyEntity stateClaimant = new PartyEntity("State of Rajasthan", EntityRole.GOVERNMENT_BODY, RelationshipType.PRIMARY_CLAIMANT, FinancialRole.NONE);
+        PartyEntity accusedClient = new PartyEntity("Fakeer Muhammad", EntityRole.OPPOSITE_PARTY, RelationshipType.OPPOSING_ENTITY, FinancialRole.NONE);
+        ExtractedFacts facts = new ExtractedFacts(LegalDomain.CRIMINAL, stateClaimant, null, List.of(accusedClient), List.of(), null);
+        bailWorkspace.setFactLedger(CaseFactLedger.initial(facts, null));
+        bailWorkspace.setLatestDraftingContext(new DraftingContext(
+                "Apprehension of arrest in commercial property dispute registered as FIR",
+                facts,
+                List.of(),
+                new ResolvedForum("High Court of Judicature for Rajasthan", "Criminal Misc", "Sec 482 BNSS")
+        ));
+
+        when(workspaceRepository.findByWorkspaceIdAndClerkUserId(bailWsId, clerkUserId))
+                .thenReturn(Optional.of(bailWorkspace));
+
+        WorkspaceDraft draft = draftService.initializeDraft(
+                bailWsId,
+                clerkUserId,
+                "bnss_sec482_anticipatory_bail",
+                Map.of("place", "Jodhpur")
+        );
+
+        assertEquals("Fakeer Muhammad", draft.getFilledParticulars().get("applicant_name"));
+        assertEquals("State of Rajasthan", draft.getFilledParticulars().get("respondent_state"));
+        assertTrue(draft.getRenderedMarkdown().contains("# BEFORE THE HON'BLE High Court of Judicature for Rajasthan AT Jodhpur"));
+
+        when(draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserId(draft.getDraftId(), bailWsId, clerkUserId))
+                .thenReturn(Optional.of(draft));
+
+        org.mockito.ArgumentCaptor<String> systemPromptCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<String> userPromptCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+        ChatClient.ChatClientRequestSpec reqSpec = mock(ChatClient.ChatClientRequestSpec.class, Answers.RETURNS_DEEP_STUBS);
+        ChatClient.CallResponseSpec callSpec = mock(ChatClient.CallResponseSpec.class);
+        when(chatClient.prompt()).thenReturn(reqSpec);
+        when(reqSpec.system(systemPromptCaptor.capture())).thenReturn(reqSpec);
+        when(reqSpec.user(userPromptCaptor.capture())).thenReturn(reqSpec);
+        when(reqSpec.call()).thenReturn(callSpec);
+        when(callSpec.content()).thenReturn("Submitted on behalf of Applicant seeking pre-arrest protection.");
+
+        WorkspaceDraft populated = draftService.populateAiNarrativeBlocks(bailWsId, draft.getDraftId(), clerkUserId, "");
+
+        assertFalse(systemPromptCaptor.getAllValues().isEmpty());
+        for (String capturedSystemPrompt : systemPromptCaptor.getAllValues()) {
+            assertTrue(capturedSystemPrompt.contains("MOVING APPLICANT / PETITIONER"),
+                    "Anticipatory Bail must draft from Applicant/Petitioner posture, not Opposite Party defense");
+            assertFalse(capturedSystemPrompt.contains("para-wise denials"),
+                    "Anticipatory Bail must NOT instruct para-wise denials against the Applicant");
+        }
+        assertTrue(userPromptCaptor.getAllValues().get(1).contains("ALREADY DRAFTED SIBLING SECTIONS"),
+                "Subsequent blocks should receive sibling summary guard to prevent repetition");
+
+        draftService.refineSingleAiBlock(bailWsId, populated.getDraftId(), clerkUserId, "grounds_for_anticipatory_bail", "Highlight no custodial interrogation required", false);
+        String refineSystem = systemPromptCaptor.getValue();
+        assertTrue(refineSystem.contains("MOVING APPLICANT / PETITIONER"));
+    }
+
+    @Test
+    @DisplayName("6. Written Statement Uses Defense Respondent Posture & Opposite Claimant Party")
+    void testWrittenStatementUsesDefensePostureAndOppositeClaimant() {
+        LegalWorkspace defenseWs = new LegalWorkspace();
+        UUID defWsId = UUID.randomUUID();
+        defenseWs.setWorkspaceId(defWsId);
+        defenseWs.setClerkUserId(clerkUserId);
+        defenseWs.setPrimaryDomain(LegalDomain.CONSUMER);
+        defenseWs.setPartyPerspective(PartyPerspective.OPPOSITE_PARTY_RESPONDENT);
+
+        PartyEntity claimant = new PartyEntity("Rajesh Kumar", EntityRole.CONSUMER, RelationshipType.PRIMARY_CLAIMANT, FinancialRole.PAID_CONSIDERATION);
+        PartyEntity clientOp = new PartyEntity("GoMechanic", EntityRole.OPPOSITE_PARTY, RelationshipType.OPPOSING_ENTITY, FinancialRole.PROMOTER_OR_MERCHANT);
+        ExtractedFacts facts = new ExtractedFacts(LegalDomain.CONSUMER, claimant, null, List.of(clientOp), List.of(), 54000.0);
+        defenseWs.setFactLedger(CaseFactLedger.initial(facts, null));
+
+        when(workspaceRepository.findByWorkspaceIdAndClerkUserId(defWsId, clerkUserId))
+                .thenReturn(Optional.of(defenseWs));
+
+        WorkspaceDraft draft = draftService.initializeDraft(defWsId, clerkUserId, "written_statement_opposite_party", Map.of("place", "New Delhi"));
+        assertEquals("GoMechanic", draft.getFilledParticulars().get("opposite_party_name"));
+        assertEquals("Rajesh Kumar", draft.getFilledParticulars().get("complainant_name"));
+
+        when(draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserId(draft.getDraftId(), defWsId, clerkUserId))
+                .thenReturn(Optional.of(draft));
+
+        org.mockito.ArgumentCaptor<String> systemPromptCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+        ChatClient.ChatClientRequestSpec reqSpec = mock(ChatClient.ChatClientRequestSpec.class, Answers.RETURNS_DEEP_STUBS);
+        ChatClient.CallResponseSpec callSpec = mock(ChatClient.CallResponseSpec.class);
+        when(chatClient.prompt()).thenReturn(reqSpec);
+        when(reqSpec.system(systemPromptCaptor.capture())).thenReturn(reqSpec);
+        when(reqSpec.user(anyString())).thenReturn(reqSpec);
+        when(reqSpec.call()).thenReturn(callSpec);
+        when(callSpec.content()).thenReturn("Para-wise reply denying baseless allegations.");
+
+        draftService.populateAiNarrativeBlocks(defWsId, draft.getDraftId(), clerkUserId, "");
+        assertTrue(systemPromptCaptor.getValue().contains("DEFENSE / RESPONDENT POSTURE"),
+                "Written Statement must use DEFENSE / RESPONDENT POSTURE");
+    }
 }

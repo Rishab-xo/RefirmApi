@@ -1,9 +1,12 @@
 package com.app.refirm.templates.service;
 
 import com.app.refirm.templates.domain.TemplateAiBlockSpec;
+import com.app.refirm.templates.domain.TemplateCategory;
 import com.app.refirm.templates.domain.TemplateManifest;
+import com.app.refirm.templates.domain.TemplateStage;
 import com.app.refirm.templates.entity.WorkspaceDraft;
 import com.app.refirm.templates.repository.WorkspaceDraftRepository;
+import com.app.refirm.workspace.domain.PartyPerspective;
 import com.app.refirm.workspace.entity.LegalWorkspace;
 import com.app.refirm.workspace.entity.WorkspaceDocument;
 import com.app.refirm.workspace.repository.LegalWorkspaceRepository;
@@ -379,70 +382,23 @@ public class HybridTemplateDraftService {
             String integrityHeader,
             String customLawyerInstruction
     ) {
-        String systemPrompt = """
-                You are a Senior Indian Legal Drafting Specialist drafting a specific, bounded section of a formal legal instrument.
-                Block Identifier: "%s"
-                Section Title: "%s"
-                Drafting Directive: "%s"
-                Governing Domain: %s
-                Retained Perspective: %s
-                Applicable Statutory Basis: %s
-                
-                STRICT BOUNDARY MANDATES:
-                1. Output ONLY the drafted legal content for this specific section.
-                2. Do NOT include document titles, case caption, cause title, court headers, index, verification clause, or advocate signatures. The master template shell deterministically handles all structural boundaries.
-                3. Ground all factual assertions strictly in the provided case ledger and document annexures. Never invent facts, dates, transaction reference numbers, or monetary sums.
-                4. Tone: If CLAIMANT_PETITIONER, assertive and aggrieved pleading tone. If OPPOSITE_PARTY_RESPONDENT, rigorous legal defense with preliminary objections and para-wise denials. If NEUTRAL_EVALUATOR, balanced, binding contractual terms.
-                """.formatted(
-                blockSpec.blockKey(),
-                blockSpec.title(),
-                blockSpec.draftingInstruction(),
-                manifest.primaryDomain(),
-                workspace.getPartyPerspective(),
-                manifest.legalBasis()
-        );
+        String systemPrompt = buildBlockSystemPrompt(blockSpec, manifest, workspace, draft, false);
 
         StringBuilder userPrompt = new StringBuilder();
-        userPrompt.append("### RESOLVED CASE PARTICULARS:\n");
-        if (draft.getFilledParticulars() != null && !draft.getFilledParticulars().isEmpty()) {
-            draft.getFilledParticulars().forEach((k, v) -> userPrompt.append("- ").append(k).append(": ").append(v).append("\n"));
-        } else {
-            userPrompt.append("No particulars supplied.\n");
-        }
+        appendWorkspaceEvidenceContext(userPrompt, workspace, draft, manifest, annexuresList, integrityHeader);
 
-        if (workspace.getFactLedger() != null) {
-            if (workspace.getFactLedger().extractedFacts() != null) {
-                userPrompt.append("\n### EXTRACTED FACT GRAPH:\n")
-                        .append(workspace.getFactLedger().extractedFacts().toString()).append("\n");
+        if (draft.getGeneratedAiBlocks() != null && !draft.getGeneratedAiBlocks().isEmpty()) {
+            StringBuilder siblingSummary = new StringBuilder();
+            draft.getGeneratedAiBlocks().forEach((existingKey, existingText) -> {
+                if (!existingKey.equals(blockSpec.blockKey()) && existingText != null && !existingText.isBlank()) {
+                    String preview = existingText.length() > 240 ? existingText.substring(0, 240) + "..." : existingText;
+                    siblingSummary.append("- ").append(existingKey).append(": ").append(preview.replace('\n', ' ')).append("\n");
+                }
+            });
+            if (!siblingSummary.isEmpty()) {
+                userPrompt.append("\n### ALREADY DRAFTED SIBLING SECTIONS (DO NOT REPEAT OR PARAPHRASE):\n")
+                        .append(siblingSummary);
             }
-            if (workspace.getFactLedger().ruleEvaluationFacts() != null) {
-                userPrompt.append("\n### RULE EVALUATION FACTS:\n")
-                        .append(workspace.getFactLedger().ruleEvaluationFacts().toString()).append("\n");
-            }
-        }
-
-        if (workspace.getLatestDraftingContext() != null) {
-            userPrompt.append("\n### DISPUTE NARRATIVE:\n")
-                    .append(workspace.getLatestDraftingContext().userNarrative()).append("\n");
-
-            if (workspace.getLatestDraftingContext().statutePack() != null && !workspace.getLatestDraftingContext().statutePack().isEmpty()) {
-                userPrompt.append("\n### GOVERNING STATUTE PACK:\n");
-                workspace.getLatestDraftingContext().statutePack().forEach(statute ->
-                        userPrompt.append("- ").append(statute.actName()).append(" ")
-                                .append(statute.sectionNumber()).append(": ")
-                                .append(statute.operativeText()).append("\n"));
-            }
-        }
-
-        if (manifest.mandatoryStatutoryIngredients() != null && !manifest.mandatoryStatutoryIngredients().isEmpty()) {
-            userPrompt.append("\n### MANDATORY STATUTORY INGREDIENTS TO PLEAD/COVER:\n");
-            manifest.mandatoryStatutoryIngredients().forEach(ing -> userPrompt.append("- ").append(ing).append("\n"));
-        }
-
-        userPrompt.append("\n### VERIFIED DOCUMENT ANNEXURES:\n").append(annexuresList).append("\n");
-
-        if (integrityHeader != null && !integrityHeader.isBlank()) {
-            userPrompt.append("\n").append(integrityHeader).append("\n");
         }
 
         if (customLawyerInstruction != null && !customLawyerInstruction.isBlank()) {
@@ -475,28 +431,7 @@ public class HybridTemplateDraftService {
             String currentBlockText,
             String lawyerInstruction
     ) {
-        String systemPrompt = """
-                You are a Senior Indian Legal Drafting Specialist refining a specific, bounded section of a formal legal instrument.
-                Block Identifier: "%s"
-                Section Title: "%s"
-                Drafting Directive: "%s"
-                Governing Domain: %s
-                Retained Perspective: %s
-                Applicable Statutory Basis: %s
-                
-                STRICT BOUNDARY MANDATES:
-                1. Output ONLY the refined legal content for this specific narrative section.
-                2. Do NOT include document titles, case caption, cause title, court headers, index, verification clause, or advocate signatures.
-                3. Ground all factual assertions strictly in the provided case ledger and document annexures. Never invent facts, dates, transaction reference numbers, or monetary sums.
-                4. Follow the advocate's specific refinement instruction while strictly preserving accurate facts and governing statutory rules.
-                """.formatted(
-                blockSpec.blockKey(),
-                blockSpec.title(),
-                blockSpec.draftingInstruction(),
-                manifest.primaryDomain(),
-                workspace.getPartyPerspective(),
-                manifest.legalBasis()
-        );
+        String systemPrompt = buildBlockSystemPrompt(blockSpec, manifest, workspace, draft, true);
 
         StringBuilder userPrompt = new StringBuilder();
         userPrompt.append("### CURRENT DRAFT TEXT FOR THIS BLOCK:\n")
@@ -508,6 +443,125 @@ public class HybridTemplateDraftService {
                     .append(lawyerInstruction.trim()).append("\n\n");
         }
 
+        appendWorkspaceEvidenceContext(userPrompt, workspace, draft, manifest, annexuresList, integrityHeader);
+
+        userPrompt.append("\nGenerate the refined narrative block for '").append(blockSpec.title()).append("' now:\n");
+
+        try {
+            String rawOutput = chatClient.prompt()
+                    .system(systemPrompt)
+                    .user(userPrompt.toString())
+                    .call()
+                    .content();
+
+            return cleanMarkdownBlock(rawOutput);
+        } catch (Exception e) {
+            log.error("Failed to refine AI block '{}' for draft '{}': {}", blockSpec.blockKey(), draft.getDraftId(), e.getMessage(), e);
+            throw new IllegalStateException("AI refinement failed for block: " + blockSpec.title(), e);
+        }
+    }
+
+    private String buildBlockSystemPrompt(
+            TemplateAiBlockSpec blockSpec,
+            TemplateManifest manifest,
+            LegalWorkspace workspace,
+            WorkspaceDraft draft,
+            boolean refinementMode
+    ) {
+        String postureMandate = resolveDraftingPostureMandate(manifest, workspace);
+        String siblingGuard = buildSiblingBlocksGuard(manifest, blockSpec);
+        String roleVerb = refinementMode ? "refining" : "drafting";
+        String contentLabel = refinementMode ? "refined legal content" : "drafted legal content";
+        String modeRule = refinementMode
+                ? "5. Follow the advocate's specific refinement instruction while strictly preserving accurate facts and governing statutory rules."
+                : "5. Stay strictly within the scope of this single block without anticipating or duplicating sibling sections.";
+
+        return """
+                You are a Senior Indian Legal Drafting Specialist %s a specific, bounded section of a formal legal instrument.
+                Instrument Title: "%s"
+                Block Identifier: "%s"
+                Section Title: "%s"
+                Drafting Directive: "%s"
+                Governing Domain: %s
+                Workspace Party Perspective: %s
+                Template Filing Posture: %s
+                Applicable Statutory Basis: %s
+                %s
+                STRICT BOUNDARY MANDATES:
+                1. Output ONLY the %s for this specific section.
+                2. Do NOT include document titles, case caption, cause title, court headers, index, verification clause, or advocate signatures. The master template shell deterministically handles all structural boundaries.
+                3. Ground all factual assertions strictly in the provided case ledger and document annexures. Never invent facts, dates, transaction reference numbers, or monetary sums.
+                4. Posture & Tone: %s
+                %s
+                """.formatted(
+                roleVerb,
+                manifest.title(),
+                blockSpec.blockKey(),
+                blockSpec.title(),
+                blockSpec.draftingInstruction(),
+                manifest.primaryDomain(),
+                workspace.getPartyPerspective(),
+                manifest.stage() != null ? manifest.stage() : manifest.category(),
+                manifest.legalBasis(),
+                siblingGuard,
+                contentLabel,
+                postureMandate,
+                modeRule
+        );
+    }
+
+    /**
+     * Resolves pleading posture from the instrument's procedural role rather than raw PartyPerspective alone,
+     * ensuring accused-filed moving petitions (Bail, Anticipatory Bail, Quashing) plead FOR the Applicant.
+     */
+    private String resolveDraftingPostureMandate(TemplateManifest manifest, LegalWorkspace workspace) {
+        if (manifest.category() == TemplateCategory.AGREEMENTS_DEEDS
+                || manifest.stage() == TemplateStage.TRANSACTIONAL_AGREEMENT) {
+            return "CONTRACTUAL / TRANSACTIONAL POSTURE: Draft balanced, binding contractual terms reflecting mutual obligations under Indian law.";
+        }
+        if (manifest.templateId() != null && manifest.templateId().contains("mutual_consent")) {
+            return "JOINT PETITIONER POSTURE: Draft respectfully and jointly on behalf of Petitioner No. 1 and Petitioner No. 2 seeking mutual statutory relief.";
+        }
+        if (manifest.stage() == TemplateStage.DEFENSE_REPLY
+                || manifest.category() == TemplateCategory.REPLIES_DEFENSE) {
+            return "DEFENSE / RESPONDENT POSTURE: Draft a rigorous legal defense STRICTLY ON BEHALF OF the answering Respondent / Opposite Party / Noticee, with preliminary objections on maintainability and specific para-wise denials or rebuttals. Never argue in favor of the opposing claimant/complainant.";
+        }
+        if (workspace.getPartyPerspective() == PartyPerspective.NEUTRAL_EVALUATOR
+                && manifest.targetPerspective() == PartyPerspective.NEUTRAL_EVALUATOR) {
+            return "NEUTRAL POSTURE: Balanced, objective legal terms.";
+        }
+        return "MOVING APPLICANT / PETITIONER / COMPLAINANT POSTURE: Draft assertively STRICTLY ON BEHALF OF the Applicant / Petitioner / Complainant seeking the relief in this instrument (even where the client stands accused/respondent in underlying criminal/civil proceedings). Argue exclusively for granting this petition or notice; never adopt prosecution, State, or opposite-party defense denials against the Applicant.";
+    }
+
+    private String buildSiblingBlocksGuard(TemplateManifest manifest, TemplateAiBlockSpec currentBlock) {
+        List<String> siblings = new ArrayList<>();
+        if (manifest.aiBlocks() != null) {
+            for (TemplateAiBlockSpec spec : manifest.aiBlocks()) {
+                if (!spec.blockKey().equals(currentBlock.blockKey())) {
+                    siblings.add(spec.blockKey() + " (" + spec.title() + ")");
+                }
+            }
+        }
+        StringBuilder guard = new StringBuilder();
+        if (!siblings.isEmpty()) {
+            guard.append("Sibling Blocks Owned Elsewhere: ").append(String.join("; ", siblings)).append(".\n");
+        }
+        String skeleton = manifest.skeletonMarkdown() != null ? manifest.skeletonMarkdown() : "";
+        boolean hasStaticPrayer = skeleton.contains("**PRAYER:**") || skeleton.contains("**RELIEFS SOUGHT:**");
+        if (hasStaticPrayer) {
+            guard.append("Static Footer Rule: A deterministic **PRAYER:** clause already exists in the template shell below — do NOT generate any Prayer section, Prayer heading, or Prayer clauses inside this block.\n");
+        }
+        return guard.toString();
+    }
+
+    private void appendWorkspaceEvidenceContext(
+            StringBuilder userPrompt,
+            LegalWorkspace workspace,
+            WorkspaceDraft draft,
+            TemplateManifest manifest,
+            String annexuresList,
+            String integrityHeader
+    ) {
         userPrompt.append("### RESOLVED CASE PARTICULARS:\n");
         if (draft.getFilledParticulars() != null && !draft.getFilledParticulars().isEmpty()) {
             draft.getFilledParticulars().forEach((k, v) -> userPrompt.append("- ").append(k).append(": ").append(v).append("\n"));
@@ -548,21 +602,6 @@ public class HybridTemplateDraftService {
 
         if (integrityHeader != null && !integrityHeader.isBlank()) {
             userPrompt.append("\n").append(integrityHeader).append("\n");
-        }
-
-        userPrompt.append("\nGenerate the refined narrative block for '").append(blockSpec.title()).append("' now:\n");
-
-        try {
-            String rawOutput = chatClient.prompt()
-                    .system(systemPrompt)
-                    .user(userPrompt.toString())
-                    .call()
-                    .content();
-
-            return cleanMarkdownBlock(rawOutput);
-        } catch (Exception e) {
-            log.error("Failed to refine AI block '{}' for draft '{}': {}", blockSpec.blockKey(), draft.getDraftId(), e.getMessage(), e);
-            throw new IllegalStateException("AI refinement failed for block: " + blockSpec.title(), e);
         }
     }
 

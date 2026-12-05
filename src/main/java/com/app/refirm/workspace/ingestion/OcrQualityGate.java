@@ -473,6 +473,7 @@ public class OcrQualityGate {
         int docTotalPrintable = 0;
         List<ExtractedPage> sanitized = new ArrayList<>(pages.size());
         List<Integer> illegiblePageNumbers = new ArrayList<>();
+        List<Integer> quotaSkippedPageNumbers = new ArrayList<>();
         List<Integer> partialIllegiblePageNumbers = new ArrayList<>();
         List<Integer> redactedPageNumbers = new ArrayList<>();
 
@@ -502,16 +503,32 @@ public class OcrQualityGate {
             docTotalPrintable += metrics.printable();
 
             double pageRatio = metrics.ratio();
-            boolean visionFailedInvariant = ExtractedPage.SOURCE_VISION_LLM.equals(p.extractionSource())
+            boolean isQuotaSkipped = ExtractedPage.SOURCE_OCR_QUOTA_SKIPPED.equals(p.extractionSource());
+            boolean visionFailedInvariant = (ExtractedPage.SOURCE_VISION_LLM.equals(p.extractionSource())
+                    || ExtractedPage.SOURCE_DOCAI_OCR.equals(p.extractionSource()))
                     && (isRepetitionLoop(raw) || isSuspiciouslySparseForInkyPage(raw, p.inkDensity()));
 
-            boolean pageIllegible = p.illegible()
+            boolean pageIllegible = isQuotaSkipped
+                    || p.illegible()
                     || ExtractedPage.SOURCE_ILLEGIBLE.equals(p.extractionSource())
                     || visionFailedInvariant
                     || metrics.alphanumeric() < MIN_READABLE_CHARS_PER_PAGE
                     || (metrics.printable() > 0 && pageRatio < MIN_ALPHANUMERIC_RATIO);
 
-            if (pageIllegible) {
+            if (isQuotaSkipped) {
+                quotaSkippedPageNumbers.add(p.pageNumber());
+                illegiblePageNumbers.add(p.pageNumber());
+                sanitized.add(new ExtractedPage(
+                        p.pageNumber(),
+                        "[OCR_QUOTA_EXCEEDED_PAGE_" + p.pageNumber() + "]",
+                        ExtractedPage.SOURCE_OCR_QUOTA_SKIPPED,
+                        true,
+                        p.inkDensity(),
+                        p.ocrRetries(),
+                        p.ocrModelUsed(),
+                        p.usedFallbackOcr()
+                ));
+            } else if (pageIllegible) {
                 illegiblePageNumbers.add(p.pageNumber());
                 String placeholder = "[ILLEGIBLE_SCAN_PAGE_" + p.pageNumber() + "]";
                 sanitized.add(new ExtractedPage(
@@ -579,17 +596,35 @@ public class OcrQualityGate {
             );
         }
 
+        int nonQuotaIllegibleCount = (int) illegibleSorted.stream()
+                .filter(pNum -> !quotaSkippedPageNumbers.contains(pNum))
+                .count();
+
         int maxAllowedBadPages = (nonBlankPages < singlePageGraceMinPages)
                 ? 0
                 : Math.max(1, (int) Math.floor(nonBlankPages * maxIllegiblePageRatio + 1e-9));
 
-        if (illegibleSorted.size() > maxAllowedBadPages) {
+        if (nonQuotaIllegibleCount > maxAllowedBadPages) {
             return new QualityCheckResult(
                     false,
                     String.format("Document quality rejected: %d of %d non-blank page(s) are illegible (max allowed: %d)",
                             illegibleSorted.size(), nonBlankPages, maxAllowedBadPages),
                     sanitized,
                     IngestionStatus.FAILED_LOW_QUALITY,
+                    illegibleSorted,
+                    partialSorted,
+                    redactedSorted
+            );
+        }
+
+        if (!quotaSkippedPageNumbers.isEmpty()) {
+            String quotaWarning = "OCR monthly or per-document quota limit reached; partial document preserved ("
+                    + quotaSkippedPageNumbers.size() + " scanned page(s) skipped: " + quotaSkippedPageNumbers + ").";
+            return new QualityCheckResult(
+                    true,
+                    quotaWarning,
+                    sanitized,
+                    IngestionStatus.READY_WITH_WARNINGS,
                     illegibleSorted,
                     partialSorted,
                     redactedSorted

@@ -88,7 +88,7 @@
     {
       "blockKey": "prayer_and_reliefs_sought",
       "title": "Appellate Prayer & Stay Relief",
-      "draftingInstruction": "Draft prayer to set aside impugned order, quash demand of ₹{{FACT:disputed_amount}}/- and penalties, and stay balance 90% demand pending adjudication."
+      "draftingInstruction": "Draft formal appellate prayer seeking setting aside of Impugned Order-in-Original No. {{FACT:impugned_order_number}} confirming disputed demand of ₹{{FACT:disputed_amount}}/-, grant of consequential relief and refund/adjustment of statutory 10% pre-deposit under Section 107(6) CGST Act, and stay on coercive recovery."
     }
   ]
 }

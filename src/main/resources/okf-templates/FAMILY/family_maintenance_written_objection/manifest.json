@@ -40,17 +40,17 @@
     },
     {
       "key": "respondent_name",
-      "label": "Respondent (Husband)",
+      "label": "Respondent Full Name",
       "description": "Full legal name of respondent spouse",
       "required": true,
       "ledgerSourceKey": "perspectiveClient.name"
     },
     {
       "key": "applicant_name",
-      "label": "Applicant (Wife)",
+      "label": "Applicant Full Name",
       "description": "Full legal name of applicant spouse",
       "required": true,
-      "ledgerSourceKey": "oppositeParties.primary"
+      "ledgerSourceKey": "perspectiveOpposite.name"
     },
     {
       "key": "reply_date",

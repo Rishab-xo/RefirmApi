@@ -51,14 +51,14 @@
       "label": "State Respondent (R-1)",
       "description": "Prosecuting State Authority",
       "required": true,
-      "ledgerSourceKey": "oppositeParties.primary"
+      "ledgerSourceKey": "perspectiveOpposite.name"
     },
     {
       "key": "complainant_respondent",
       "label": "Complainant Respondent (R-2)",
       "description": "Original Informant / Complainant",
       "required": true,
-      "ledgerSourceKey": "oppositeParties.second"
+      "ledgerSourceKey": "MANUAL"
     },
     {
       "key": "fir_case_number",
@@ -89,7 +89,7 @@
     {
       "blockKey": "quashing_prayer_and_interim_stay",
       "title": "Prayer for Quashing & Interim Relief",
-      "draftingInstruction": "Draft exhaustive prayer for quashing FIR No. {{FACT:fir_case_number}} and all consequential proceedings, with prayer for interim stay on coercive steps."
+      "draftingInstruction": "Draft formal prayer invoking inherent jurisdiction under Section 528 BNSS seeking quashing of FIR/Criminal Case No. {{FACT:fir_case_number}} and all consequential proceedings against the Petitioner, together with ad-interim stay of further coercive action/proceedings pending disposal."
     }
   ]
 }

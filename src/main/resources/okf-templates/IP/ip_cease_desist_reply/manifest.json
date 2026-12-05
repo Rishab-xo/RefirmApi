@@ -43,7 +43,7 @@
       "label": "Claimant Name",
       "description": "Name of claimant issuing notice",
       "required": true,
-      "ledgerSourceKey": "oppositeParties.primary"
+      "ledgerSourceKey": "perspectiveOpposite.name"
     },
     {
       "key": "disputed_mark",

@@ -82,7 +82,7 @@
     {
       "blockKey": "reliefs_and_compensation_sought",
       "title": "Restoration & Compensation Claim",
-      "draftingInstruction": "Specify exact financial restitution of disputed sum with savings bank interest and compensation for harassment under Ombudsman Scheme 2021."
+      "draftingInstruction": "Draft itemized prayer seeking reversal of unauthorized debit of ₹{{FACT:disputed_amount}}/- with due interest, compensation for mental agony and harassment commensurate with actual distress under RBI Integrated Ombudsman Scheme 2021, and strict regulatory compliance. Do not invent arbitrary fixed lump-sum penalty amounts not supported by facts."
     }
   ]
 }

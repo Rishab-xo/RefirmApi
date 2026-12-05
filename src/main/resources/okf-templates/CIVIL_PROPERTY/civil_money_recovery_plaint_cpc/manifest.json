@@ -80,9 +80,9 @@
       "draftingInstruction": "Detail defendant's default, dishonoured commitments, service of demand notice, accrual of cause of action, and compliance with 3-year limitation."
     },
     {
-      "blockKey": "valuation_court_fees_and_plaint_prayer",
-      "title": "Valuation, Court Fees & Plaint Prayer",
-      "draftingInstruction": "Set out court fee valuation under Court-fees Act, and draft formal prayer for decree of ₹{{FACT:principal_sum_claimed}}/- with 18% p.a. pendente-lite and future interest."
+      "blockKey": "valuation_court_fees_and_jurisdiction",
+      "title": "Valuation, Court Fees & Territorial Jurisdiction",
+      "draftingInstruction": "Set out precise pecuniary valuation at ₹{{FACT:principal_sum_claimed}}/- for recovery, undertaking on ad-valorem court fee paid under the Court Fees Act, and territorial/pecuniary jurisdiction under Section 20 CPC. Do NOT draft a separate Prayer heading as the template provides the Prayer footer."
     }
   ]
 }

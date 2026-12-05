@@ -9,7 +9,17 @@
   "variantComparisonNote": "Statutory pre-condition before filing criminal complaint under Section 138/142 NI Act. Distinct from civil money recovery notice under Order XXXVII CPC.",
   "youWillNeed": "Original dishonoured cheque, Bank Return Memo with return reason, proof of debt/liability (invoice/promissory note/contract), proof of postal dispatch (Speed Post/AD receipt).",
   "legalBasis": "Section 138 Proviso (b), Section 142(2) Negotiable Instruments Act, 1881; Dashrath Rupsingh Rathod v. State of Maharashtra (2014); Bir Singh v. Mukesh Kumar (2019).",
-  "triggerKeywords": ["138", "cheque", "dishonour", "bounce", "memo", "insufficient funds", "drawer", "payee", "return memo"],
+  "triggerKeywords": [
+    "138",
+    "cheque",
+    "dishonour",
+    "bounce",
+    "memo",
+    "insufficient funds",
+    "drawer",
+    "payee",
+    "return memo"
+  ],
   "mandatoryStatutoryIngredients": [
     "Issuance of cheque towards discharge in whole or in part of any legally enforceable debt or liability",
     "Presentation of cheque to the bank within its validity period of 3 months",

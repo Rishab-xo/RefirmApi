@@ -31,12 +31,6 @@ I, the undersigned Complainant, state on solemn affirmation as under:
 ### 3. PRAYER FOR REGISTRATION OF FIR & INVESTIGATION:
 {{AI_BLOCK:investigation_prayer_and_demands}}
 
-**PRAYER:**  
-In light of the mandatory law laid down in *Lalita Kumari v. Govt of U.P.*, it is respectfully prayed that:
-1. An FIR be registered forthwith under Section 173(1) BNSS, 2023 against **{{FACT:accused_names}}**;
-2. Investigation be instituted to trace and recover the defrauded sum of ₹{{FACT:disputed_financial_loss}}/-;
-3. A free authenticated copy of the FIR be provided to the Complainant under Section 173(2) BNSS.
-
 Yours faithfully,
 
 ___________________________  

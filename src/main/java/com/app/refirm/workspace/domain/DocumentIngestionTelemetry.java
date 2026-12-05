@@ -21,7 +21,9 @@ public record DocumentIngestionTelemetry(
         boolean usedFallbackOcr,
         List<Integer> illegiblePageNumbers,
         List<Integer> partialIllegiblePageNumbers,
-        List<Integer> redactedPageNumbers
+        List<Integer> redactedPageNumbers,
+        boolean ocrQuotaExceeded,
+        List<String> warnings
 ) {
     public DocumentIngestionTelemetry {
         actualModelsUsed = actualModelsUsed != null ? List.copyOf(actualModelsUsed) : List.of();
@@ -29,6 +31,27 @@ public record DocumentIngestionTelemetry(
         illegiblePageNumbers = normalizeSortedPageNumbers(illegiblePageNumbers);
         partialIllegiblePageNumbers = normalizeSortedPageNumbers(partialIllegiblePageNumbers);
         redactedPageNumbers = normalizeSortedPageNumbers(redactedPageNumbers);
+        warnings = warnings != null ? List.copyOf(warnings) : List.of();
+    }
+
+    public DocumentIngestionTelemetry(
+            int pdfboxPages,
+            int visionOcrPages,
+            int blankSkippedPages,
+            int illegiblePages,
+            int ocrRetries,
+            String ocrModel,
+            long ingestionDurationMs,
+            List<String> actualModelsUsed,
+            int fallbackCount,
+            boolean usedFallbackOcr,
+            List<Integer> illegiblePageNumbers,
+            List<Integer> partialIllegiblePageNumbers,
+            List<Integer> redactedPageNumbers
+    ) {
+        this(pdfboxPages, visionOcrPages, blankSkippedPages, illegiblePages, ocrRetries,
+                ocrModel, ingestionDurationMs, actualModelsUsed, fallbackCount, usedFallbackOcr,
+                illegiblePageNumbers, partialIllegiblePageNumbers, redactedPageNumbers, false, List.of());
     }
 
     public DocumentIngestionTelemetry(

@@ -86,9 +86,9 @@
       "draftingInstruction": "Detail full and final settlement, payment of ₹{{FACT:permanent_alimony_amount}}/- as permanent alimony, return of all stridhan articles, child custody arrangement, and mutual waiver of future claims."
     },
     {
-      "blockKey": "statutory_averments_and_joint_prayer",
-      "title": "Statutory Declarations & Joint Prayer",
-      "draftingInstruction": "Declare free consent without force/fraud/collusion under Section 23(1)(bb) of Hindu Marriage Act, 1955 and pray for decree of dissolution by mutual consent."
+      "blockKey": "statutory_averments",
+      "title": "Mandatory Statutory Averments (Section 13B & Section 23 HMA)",
+      "draftingInstruction": "Affirm mandatory Section 13B(1) and Section 23 Hindu Marriage Act conditions: over one year of separate living, inability to cohabit together, free mutual consent without force, fraud, or undue influence, and absence of collusion. Do NOT draft a separate PRAYER heading as the template provides the Joint Prayer footer."
     }
   ]
 }

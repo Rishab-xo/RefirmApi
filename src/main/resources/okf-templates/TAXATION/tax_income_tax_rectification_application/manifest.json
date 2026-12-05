@@ -88,7 +88,7 @@
     {
       "blockKey": "prayer_for_rectification_and_refund",
       "title": "Prayer for Rectification & Revised Refund",
-      "draftingInstruction": "Pray for rectification of intimation, grant of lawful tax credit, cancellation of demand of ₹{{FACT:rectification_amount}}/- and issuance of refund with interest under Section 244A."
+      "draftingInstruction": "Draft formal prayer under Section 154 Income-tax Act seeking rectification of the mistake apparent from record, grant of full TDS/prepaid tax credit per Form 26AS/AIS, cancellation of erroneous demand of ₹{{FACT:rectification_amount}}/-, and issuance of lawful refund with statutory interest under Section 244A."
     }
   ]
 }

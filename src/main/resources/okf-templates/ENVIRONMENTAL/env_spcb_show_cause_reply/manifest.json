@@ -74,7 +74,7 @@
     {
       "blockKey": "prayer_for_revocation_of_notice",
       "title": "Prayer for Withdrawal of Notice & Personal Hearing",
-      "draftingInstruction": "Draft prayer to drop proposed closure / revocation of CTO, confirm continued operation, and grant personal hearing before the Technical Advisory Committee."
+      "draftingInstruction": "Draft formal prayer praying that Show Cause / Proposed Closure Notice No. {{FACT:spcb_scn_number}} be dropped and withdrawn, validity of the Noticee's Consent to Operate (CTO) be reaffirmed, and an opportunity of personal hearing before the Technical Committee be granted prior to any adverse order."
     }
   ]
 }

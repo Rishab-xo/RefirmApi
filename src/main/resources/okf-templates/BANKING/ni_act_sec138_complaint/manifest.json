@@ -97,9 +97,9 @@
       "draftingInstruction": "Detail statutory dates of presentation, return memo with dishonour reason, dispatch and service of 15-day statutory demand notice."
     },
     {
-      "blockKey": "cause_of_action_and_prayer",
-      "title": "Cause of Action, Limitation & Prayer",
-      "draftingInstruction": "Detail cause of action accrual under Section 138(c), compliance with Section 142 limitation, and prayer for process issuance, maximum penalty and 20% interim compensation under Section 143A."
+      "blockKey": "cause_of_action_and_jurisdiction",
+      "title": "Cause of Action, Limitation & Territorial Jurisdiction",
+      "draftingInstruction": "Establish accrual of cause of action on expiry of the 15-day statutory payment window, filing within the 30-day limitation under Section 142(1)(b) NI Act, and territorial jurisdiction of this Hon'ble Court under Section 142(2) NI Act based on payee/collection bank branch. Do NOT draft a separate Prayer heading as the template provides the Prayer footer."
     }
   ]
 }

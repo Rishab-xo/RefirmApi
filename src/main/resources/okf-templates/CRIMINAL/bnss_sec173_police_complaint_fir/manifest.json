@@ -90,7 +90,7 @@
     {
       "blockKey": "investigation_prayer_and_demands",
       "title": "Prayer for Immediate FIR & Investigation",
-      "draftingInstruction": "Demand immediate registration of FIR under Section 173(1) BNSS, seizure of incriminating material, arrest of accused, and issuance of free copy of FIR."
+      "draftingInstruction": "Draft formal prayer invoking Lalita Kumari v. Govt of UP seeking forthwith registration of FIR under Section 173(1) BNSS against {{FACT:accused_names}}, thorough investigation to trace/recover ₹{{FACT:disputed_financial_loss}}/-, and supply of a free authenticated copy of the FIR under Section 173(2) BNSS."
     }
   ]
 }

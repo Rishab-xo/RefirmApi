@@ -50,7 +50,7 @@
       "label": "Prosecuting State",
       "description": "State / Prosecution Authority",
       "required": true,
-      "ledgerSourceKey": "oppositeParties.primary"
+      "ledgerSourceKey": "perspectiveOpposite.name"
     },
     {
       "key": "fir_number",
@@ -88,7 +88,7 @@
     {
       "blockKey": "interim_protection_prayer",
       "title": "Prayer for Pre-Arrest Bail & Interim Protection",
-      "draftingInstruction": "Draft comprehensive prayer for direction that in the event of arrest in FIR No. {{FACT:fir_number}}, Applicant be enlarged on bail, with ad-interim ex-parte protection pending notice."
+      "draftingInstruction": "Draft formal prayer seeking Anticipatory Bail under Section 482 BNSS directing the Investigating Officer / SHO (PS {{FACT:police_station}}) to release the Applicant on bail in the event of arrest in FIR No. {{FACT:fir_number}}, along with ad-interim pre-arrest protection during pendency of this application and standard cooperation undertakings."
     }
   ]
 }

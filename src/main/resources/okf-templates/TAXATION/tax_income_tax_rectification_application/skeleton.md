@@ -25,12 +25,6 @@ The Assessee respectfully submits this application under Section 154 of the Inco
 ### 3. PRAYER FOR RECTIFICATION & REFUND:
 {{AI_BLOCK:prayer_for_rectification_and_refund}}
 
-**PRAYER:**  
-It is therefore respectfully prayed that your good office may be pleased to:
-a) Rectify the apparent mistake under Section 154 and grant full credit of TDS/prepaid taxes;
-b) Nullify the erroneous demand of ₹{{FACT:rectification_amount}}/-;
-c) Issue the determined refund along with statutory interest under Section 244A.
-
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:application_date}}
 

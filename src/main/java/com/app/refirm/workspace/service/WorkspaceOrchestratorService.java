@@ -674,11 +674,11 @@ public class WorkspaceOrchestratorService {
         long elapsedMs = (System.nanoTime() - ingestStartNs) / 1_000_000L;
         DocumentIngestionTelemetry telemetry = computeTelemetry(sanitizedPages, elapsedMs);
 
-        // 4–6. Atomically persist document, pages, and reconciled CaseFactLedger
+        // 4–6. Atomically persist document, pages, and reconciled CaseFactLedger under row lock
         return executeInTransaction(() -> {
             LegalWorkspace workspace = (transactionOperations != null)
-                    ? requireOwnedWorkspace(workspaceId, clerkUserId)
-                    : initialCheck.workspace();
+                    ? requireOwnedWorkspaceForUpdate(workspaceId, clerkUserId)
+                    : requireOwnedWorkspaceForUpdate(workspaceId, clerkUserId, initialCheck.workspace());
             WorkspaceDocument savedDoc = persistReadyDocumentAndReconcile(
                     workspace, workspaceId, clerkUserId, fileName, effectiveType,
                     sha256Hash, sanitizedPages, indexingOutput, telemetry,
@@ -778,13 +778,34 @@ public class WorkspaceOrchestratorService {
         return savedDoc;
     }
 
-    private DocumentIngestionTelemetry computeTelemetry(List<ExtractedPage> pages, long elapsedMs) {
+    /**
+     * Lists all documents and ingestion statuses for a tenant-owned workspace.
+     */
+    @Transactional(readOnly = true)
+    public List<com.app.refirm.workspace.controller.dto.WorkspaceDocumentDTO> listWorkspaceDocuments(
+            UUID workspaceId,
+            String clerkUserId
+    ) {
+        requireOwnedWorkspace(workspaceId, clerkUserId);
+        int ledgerVersion = getFactLedgerVersion(workspaceId, clerkUserId);
+        return documentRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(workspaceId, clerkUserId)
+                .stream()
+                .map(doc -> com.app.refirm.workspace.controller.dto.WorkspaceDocumentDTO.from(doc, ledgerVersion))
+                .toList();
+    }
+
+    public DocumentIngestionTelemetry computeTelemetry(List<ExtractedPage> pages, long elapsedMs) {
+        return computeTelemetry(pages, elapsedMs, List.of());
+    }
+
+    public DocumentIngestionTelemetry computeTelemetry(List<ExtractedPage> pages, long elapsedMs, List<String> extraWarnings) {
         int pdfbox = 0;
         int vision = 0;
         int blankSkipped = 0;
         int illegible = 0;
         int retries = 0;
         int fallbackCount = 0;
+        boolean ocrQuotaExceeded = false;
         Set<String> modelsUsed = new LinkedHashSet<>();
         List<Integer> illegiblePageNumbers = new ArrayList<>();
         List<Integer> partialIllegiblePageNumbers = new ArrayList<>();
@@ -798,9 +819,14 @@ public class WorkspaceOrchestratorService {
                 if (p.usedFallbackOcr()) {
                     fallbackCount++;
                 }
+                if (ExtractedPage.SOURCE_OCR_QUOTA_SKIPPED.equals(p.extractionSource())) {
+                    ocrQuotaExceeded = true;
+                }
                 if (ExtractedPage.SOURCE_BLANK_SKIPPED.equals(p.extractionSource())) {
                     blankSkipped++;
-                } else if (p.illegible() || ExtractedPage.SOURCE_ILLEGIBLE.equals(p.extractionSource())) {
+                } else if (p.illegible()
+                        || ExtractedPage.SOURCE_ILLEGIBLE.equals(p.extractionSource())
+                        || ExtractedPage.SOURCE_OCR_QUOTA_SKIPPED.equals(p.extractionSource())) {
                     illegible++;
                     illegiblePageNumbers.add(p.pageNumber());
                 } else {
@@ -810,7 +836,8 @@ public class WorkspaceOrchestratorService {
                     if (OcrQualityGate.containsRedactedMarker(p.rawText())) {
                         redactedPageNumbers.add(p.pageNumber());
                     }
-                    if (ExtractedPage.SOURCE_VISION_LLM.equals(p.extractionSource())) {
+                    if (ExtractedPage.SOURCE_VISION_LLM.equals(p.extractionSource())
+                            || ExtractedPage.SOURCE_DOCAI_OCR.equals(p.extractionSource())) {
                         vision++;
                     } else {
                         pdfbox++;
@@ -834,7 +861,9 @@ public class WorkspaceOrchestratorService {
                 fallbackCount > 0,
                 illegiblePageNumbers,
                 partialIllegiblePageNumbers,
-                redactedPageNumbers
+                redactedPageNumbers,
+                ocrQuotaExceeded,
+                extraWarnings != null ? extraWarnings : List.of()
         );
     }
 
@@ -893,6 +922,21 @@ public class WorkspaceOrchestratorService {
         );
         pageEntity.setIllegible(illegible);
         return pageEntity;
+    }
+
+    private LegalWorkspace requireOwnedWorkspaceForUpdate(UUID workspaceId, String clerkUserId) {
+        return requireOwnedWorkspaceForUpdate(workspaceId, clerkUserId, null);
+    }
+
+    private LegalWorkspace requireOwnedWorkspaceForUpdate(UUID workspaceId, String clerkUserId, LegalWorkspace fallbackWorkspace) {
+        Optional<LegalWorkspace> locked = workspaceRepository.findByWorkspaceIdAndClerkUserIdForUpdate(workspaceId, clerkUserId);
+        if (locked != null && locked.isPresent()) {
+            return locked.get();
+        }
+        if (fallbackWorkspace != null) {
+            return fallbackWorkspace;
+        }
+        return requireOwnedWorkspace(workspaceId, clerkUserId);
     }
 
     private LegalWorkspace requireOwnedWorkspace(UUID workspaceId, String clerkUserId) {
