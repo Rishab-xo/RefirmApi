@@ -251,7 +251,7 @@ export function RioPopup() {
     <section
       role="dialog"
       aria-label="Rio AI Companion"
-      className="fixed inset-x-4 bottom-20 z-50 flex h-[480px] max-h-[70svh] w-auto flex-col overflow-hidden rounded-3xl border border-white/90 bg-[#FCF8F5]/85 shadow-[0_24px_60px_rgba(150,52,23,0.15)] backdrop-blur-2xl sm:inset-x-auto sm:right-6 sm:bottom-24 sm:w-[360px] sm:max-h-[75vh]"
+      className="fixed inset-x-4 bottom-4 z-50 flex h-[min(480px,calc(100dvh-5.5rem))] w-auto flex-col overflow-hidden rounded-3xl border border-white/90 bg-[#FCF8F5]/85 shadow-[0_24px_60px_rgba(150,52,23,0.15)] backdrop-blur-2xl sm:inset-x-auto sm:right-6 sm:bottom-6 sm:h-[min(480px,calc(100dvh-6.25rem))] sm:w-[360px]"
     >
       {/* Compact Header */}
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#111110]/[0.06] px-4 py-3.5">

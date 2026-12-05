@@ -100,7 +100,7 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
 
   return (
     <div ref={wrapRef} className="z-40 flex shrink-0 flex-col">
-      <header className="flex min-h-[68px] items-center justify-between gap-3 bg-transparent px-4 pt-5 pb-3 sm:px-6 lg:px-8 xl:px-10">
+      <header className="flex min-h-[60px] items-center justify-between gap-3 bg-transparent px-4 pt-3.5 pb-2.5 sm:px-6 lg:min-h-[68px] lg:px-8 lg:pt-5 lg:pb-3 xl:px-10">
         {/* Left: Mobile/tablet drawer toggle + Dynamic route breadcrumb */}
         <div className="flex min-w-0 items-center gap-3">
           <Button
@@ -144,7 +144,7 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
         {/* Right: Credits left, Upgrade to Pro, Bell, Sign In (when guest), Rio at far right */}
         <div className="flex items-center gap-2 sm:gap-2.5">
           {/* Credits left dropdown */}
-          <div className="relative hidden md:block">
+          <div className="relative hidden lg:block">
             <button
               type="button"
               aria-expanded={openMenu === 'credits'}
@@ -243,21 +243,9 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
           </div>
 
           {!isSignedIn && (
-            <div className="flex items-center gap-2">
-              <Link
-                href="/"
-                className={buttonClassName({
-                  variant: 'ghost',
-                  size: 'sm',
-                  className: 'hidden sm:inline-flex',
-                })}
-              >
-                Back to Home
-              </Link>
-              <Link href="/sign-in" className={buttonClassName({ variant: 'primary', size: 'sm' })}>
-                Sign In
-              </Link>
-            </div>
+            <Link href="/sign-in" className={buttonClassName({ variant: 'primary', size: 'sm' })}>
+              Sign In
+            </Link>
           )}
 
           {/* Global Rio AI Companion anchored at far top-right */}

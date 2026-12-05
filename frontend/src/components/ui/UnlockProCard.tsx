@@ -18,7 +18,7 @@ export function UnlockProCard({ onUpgrade, compact = false, className }: UnlockP
       className={cn(
         'relative overflow-hidden rounded-2xl border border-[#F5B895]/85 bg-gradient-to-br from-[#FDE0CC] via-[#F59C68] to-[#E05E28] shadow-[0_10px_28px_rgba(224,94,40,0.24)]',
         compact
-          ? 'flex flex-col gap-2.5 px-3.5 py-3.5'
+          ? 'flex flex-col gap-1.5 px-3 py-2.5'
           : 'flex flex-col justify-between gap-4 px-5 py-4 sm:flex-row sm:items-end',
         className,
       )}

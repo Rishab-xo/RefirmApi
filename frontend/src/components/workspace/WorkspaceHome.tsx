@@ -56,9 +56,9 @@ function formatRelativeAge(iso?: string | null): string {
 }
 
 const CIRCLE_BTN_CLS =
-  'inline-flex h-14 w-14 items-center justify-center rounded-full border border-[#E7E7E4]/90 bg-white/80 text-[#111110] shadow-[0_6px_18px_rgba(150,52,23,0.06),inset_0_1px_1px_rgba(255,255,255,0.95)] backdrop-blur-md transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-[#963417]/30 group-hover:bg-white group-hover:text-[#963417] group-hover:shadow-[0_10px_24px_rgba(150,52,23,0.10)]';
+  'inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#E7E7E4]/90 bg-white/80 text-[#111110] shadow-[0_6px_18px_rgba(150,52,23,0.06),inset_0_1px_1px_rgba(255,255,255,0.95)] backdrop-blur-md transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-[#963417]/30 group-hover:bg-white group-hover:text-[#963417] group-hover:shadow-[0_10px_24px_rgba(150,52,23,0.10)] sm:h-[52px] sm:w-[52px] [@media(min-height:820px)]:h-14 [@media(min-height:820px)]:w-14';
 const CIRCLE_LABEL_CLS =
-  'mt-2.5 whitespace-nowrap text-[12.5px] font-medium text-[#232323]/80 transition-colors group-hover:text-[#111110]';
+  'mt-2 whitespace-nowrap text-[12px] font-medium text-[#232323]/80 transition-colors group-hover:text-[#111110] [@media(min-height:820px)]:mt-2.5 [@media(min-height:820px)]:text-[12.5px]';
 
 /**
  * Calm, single-column Workspace Home inspired by ultra-minimal accessible layouts:
@@ -136,11 +136,11 @@ export function WorkspaceHome({ prompt, onTask: _onTask, onNavigateView }: Works
 
   return (
     <div className="h-full flex-1 overflow-x-clip overflow-y-auto">
-      <div className="mx-auto flex min-h-full w-full max-w-[760px] flex-col justify-between px-4 pt-5 pb-5 sm:px-6 sm:pt-7">
+      <div className="mx-auto flex min-h-full w-full max-w-[760px] flex-col justify-between px-4 pt-3 pb-4 sm:px-6 sm:pt-4 sm:pb-5 [@media(min-height:820px)]:pt-7 [@media(min-height:820px)]:pb-6">
         {/* ─── MAIN ACCESSIBLE HUB COLUMN ─── */}
         <div className="flex w-full flex-col">
           {/* 1. Greeting Row with Larger Blinking Rio */}
-          <header className="flex items-center gap-4">
+          <header className="flex items-center gap-3.5 sm:gap-4">
             <button
               type="button"
               onClick={() => setAssistantOpen((open) => !open)}
@@ -152,10 +152,10 @@ export function WorkspaceHome({ prompt, onTask: _onTask, onNavigateView }: Works
                 decorative
                 blink
                 happyOnHover
-                className="h-14 w-14 drop-shadow-[0_8px_18px_rgba(180,80,35,0.2)] sm:h-16 sm:w-16"
+                className="h-12 w-12 drop-shadow-[0_8px_18px_rgba(180,80,35,0.2)] sm:h-14 sm:w-14 [@media(min-height:820px)]:h-16 [@media(min-height:820px)]:w-16"
               />
             </button>
-            <h1 className="font-display text-[24px] leading-tight font-semibold tracking-[-0.02em] text-[#111110] sm:text-[28px]">
+            <h1 className="font-display text-[21px] leading-tight font-semibold tracking-[-0.02em] text-[#111110] sm:text-[25px] [@media(min-height:820px)]:text-[28px]">
               {greetingLine}
             </h1>
           </header>
@@ -163,7 +163,7 @@ export function WorkspaceHome({ prompt, onTask: _onTask, onNavigateView }: Works
           {/* 2. Single Row of 6 Circular Quick-Access Tools flush with rail edges */}
           <nav
             aria-label="Quick workspace tools"
-            className="mt-8 grid w-full grid-cols-3 justify-items-center gap-y-5 sm:flex sm:items-start sm:justify-between"
+            className="mt-5 grid w-full grid-cols-3 justify-items-center gap-y-4 sm:flex sm:items-start sm:justify-between [@media(min-height:820px)]:mt-8"
           >
             <button
               type="button"
@@ -290,7 +290,10 @@ export function WorkspaceHome({ prompt, onTask: _onTask, onNavigateView }: Works
           </nav>
 
           {/* 4. Recent Header + All chats / Matters Filter Pills */}
-          <section aria-labelledby="recent-heading" className="mt-8">
+          <section
+            aria-labelledby="recent-heading"
+            className="mt-5 [@media(min-height:820px)]:mt-8"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2
                 id="recent-heading"
@@ -339,7 +342,7 @@ export function WorkspaceHome({ prompt, onTask: _onTask, onNavigateView }: Works
                       ws.workspaceId,
                       ws.mode === 'CASE_PROJECT' ? 'matter' : 'chat',
                     )}
-                    className="group flex items-center justify-between gap-3 rounded-2xl border border-white/85 bg-white/68 px-4 py-3.5 shadow-[0_4px_16px_rgba(150,52,23,0.04)] backdrop-blur-md transition-all hover:border-[#963417]/25 hover:bg-white/88"
+                    className="group flex items-center justify-between gap-3 rounded-2xl border border-white/85 bg-white/68 px-4 py-3 shadow-[0_4px_16px_rgba(150,52,23,0.04)] backdrop-blur-md transition-all hover:border-[#963417]/25 hover:bg-white/88 [@media(min-height:820px)]:py-3.5"
                   >
                     <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-[#111110]">
                       {ws.title || 'Untitled session'}
@@ -356,7 +359,7 @@ export function WorkspaceHome({ prompt, onTask: _onTask, onNavigateView }: Works
                 ))}
               </div>
             ) : (
-              <p className="mt-3 rounded-2xl border border-white/85 bg-white/68 px-4 py-3.5 text-xs text-[#3A3A3A]/75 shadow-[0_4px_16px_rgba(150,52,23,0.04)] backdrop-blur-md">
+              <p className="mt-3 rounded-2xl border border-white/85 bg-white/68 px-4 py-3 text-xs text-[#3A3A3A]/75 shadow-[0_4px_16px_rgba(150,52,23,0.04)] backdrop-blur-md [@media(min-height:820px)]:py-3.5">
                 {recentFilter === 'matters'
                   ? 'No saved matters yet — create one anytime from the bar below.'
                   : 'Your recent conversations and matters will appear here.'}
@@ -366,7 +369,7 @@ export function WorkspaceHome({ prompt, onTask: _onTask, onNavigateView }: Works
         </div>
 
         {/* ─── PINNED BOTTOM PROMPT COMPOSER ─── */}
-        <div className="relative mt-auto shrink-0 pt-4">
+        <div className="relative mt-auto shrink-0 pt-3 [@media(min-height:820px)]:pt-4">
           <form
             className="relative z-30 flex w-full flex-col rounded-3xl border border-white/90 bg-white/75 px-4 pt-3.5 pb-2.5 shadow-[0_14px_38px_rgba(180,80,35,0.08)] backdrop-blur-2xl transition-all focus-within:border-white focus-within:bg-white/92"
             onSubmit={(event) => {

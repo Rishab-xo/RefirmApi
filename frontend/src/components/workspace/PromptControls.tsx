@@ -90,7 +90,7 @@ export function MatterMenu({
       trigger={
         <>
           <Briefcase size={12} className="text-[#3A3A3A]/70" aria-hidden="true" />
-          <span className="max-w-[140px] truncate">{label}</span>
+          <span className="max-w-[105px] truncate sm:max-w-[140px]">{label}</span>
           <Chevron size={12} className="text-[#3A3A3A]/65" aria-hidden="true" />
         </>
       }

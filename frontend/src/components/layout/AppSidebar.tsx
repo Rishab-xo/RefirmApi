@@ -329,7 +329,7 @@ export function AppSidebar({
                 onClick={onCloseMobile}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex min-w-0 flex-1 items-center justify-between px-2.5 py-2 text-[13.5px] font-medium transition-colors',
+                  'flex min-w-0 flex-1 items-center justify-between px-2.5 py-1.5 text-[13px] font-medium transition-colors [@media(min-height:820px)]:py-2 [@media(min-height:820px)]:text-[13.5px]',
                   active && 'font-semibold text-[#A83814]',
                 )}
               >
@@ -370,13 +370,13 @@ export function AppSidebar({
     <aside
       id="app-sidebar"
       className={cn(
-        'fixed inset-y-0 left-0 z-[100] flex h-dvh w-[min(288px,86vw)] flex-col border-r border-white/60 bg-[#FAF6F2]/58 px-5 pt-6 pb-6 shadow-xl backdrop-blur-xl transition-transform duration-200 lg:static lg:z-20 lg:h-full lg:w-[256px] lg:min-w-[256px] lg:translate-x-0 lg:shadow-none',
+        'fixed inset-y-0 left-0 z-[100] flex h-dvh w-[min(288px,86vw)] flex-col border-r border-white/60 bg-[#FAF6F2]/58 px-4 pt-4 pb-4 shadow-xl backdrop-blur-xl transition-transform duration-200 lg:static lg:z-20 lg:h-full lg:w-[256px] lg:min-w-[256px] lg:translate-x-0 lg:px-5 lg:shadow-none [@media(min-height:820px)]:pt-6 [@media(min-height:820px)]:pb-6',
         mobileOpen ? 'translate-x-0' : '-translate-x-full',
       )}
       aria-label="Primary application navigation"
     >
-      {/* Top brand bar with 28px buffer before Workspace section */}
-      <div className="mb-7 flex shrink-0 items-center justify-between px-1">
+      {/* Top brand bar */}
+      <div className="mb-3.5 flex shrink-0 items-center justify-between px-1 [@media(min-height:820px)]:mb-7">
         <RefirmLogo href="/workspaces?tab=home" ariaLabel="REFIRM home" onClick={onCloseMobile} />
         <div className="flex items-center gap-1">
           <button
@@ -402,13 +402,16 @@ export function AppSidebar({
 
       {/* Navigation + Quick Search */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <nav className="space-y-6" aria-label="Workspace and research sections">
+        <nav
+          className="space-y-3 [@media(min-height:820px)]:space-y-6"
+          aria-label="Workspace and research sections"
+        >
           {renderGroup('Workspace', workspaceGroups)}
           {renderGroup('Research & Studio', researchGroups)}
         </nav>
 
         {/* Global Quick Search pill (Cmd/Ctrl+K) */}
-        <div className="mt-6">
+        <div className="mt-3 [@media(min-height:820px)]:mt-6">
           <div className="relative flex items-center">
             <Search
               size={14}
@@ -475,7 +478,7 @@ export function AppSidebar({
       </div>
 
       {/* Bottom Utility Stack floating cleanly over luminous bottom-left peach-orange glow */}
-      <div className="mt-auto flex shrink-0 flex-col gap-4 pt-4">
+      <div className="mt-auto flex shrink-0 flex-col gap-2.5 pt-2.5 [@media(min-height:820px)]:gap-4 [@media(min-height:820px)]:pt-4">
         <UnlockProCard compact onUpgrade={() => setUpgradeOpen(true)} />
 
         <div ref={profileWrapRef} className="relative">
