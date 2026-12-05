@@ -74,14 +74,14 @@ export interface TaskCard {
 export const TASK_CARDS: readonly TaskCard[] = [
   {
     id: 'research-issue',
-    title: 'Research a legal issue',
+    title: 'Research a Legal Issue',
     description: 'Get the applicable law, provisions and current legal position',
     action: { kind: 'prompt', mode: 'RESEARCH', initialPrompt: 'Research legal position on: ' },
   },
   {
     id: 'find-judgments',
-    title: 'Find judgments for my argument',
-    description: 'Find cases that support or weaken your argument',
+    title: 'Find Judgments for my Argument',
+    description: 'Search and analyse relevant judgments',
     action: {
       kind: 'prompt',
       mode: 'RESEARCH',
@@ -90,35 +90,34 @@ export const TASK_CARDS: readonly TaskCard[] = [
   },
   {
     id: 'draft-facts',
-    title: 'Draft from my facts',
-    description: 'Turn your facts into the right legal draft',
+    title: 'Draft from my Facts',
+    description: 'Turn your facts into a legal draft',
     action: { kind: 'prompt', mode: 'DRAFT', initialPrompt: 'Draft from these facts: ' },
   },
   {
     id: 'upload-review-doc',
-    title: 'Upload & review a document',
-    description:
-      'Extract searchable text from PDFs and spot weak points, risks and missing protections',
+    title: 'Upload & Review a Document',
+    description: 'Extract insights from PDFs and spot key points',
     action: { kind: 'view', view: 'documents' },
   },
   {
     id: 'prepare-hearing',
-    title: 'Prepare for a hearing',
-    description: 'Build arguments, anticipate counters and prepare authorities',
+    title: 'Prepare for a Hearing',
+    description: 'Build arguments, anticipate counter arguments',
     action: { kind: 'view', view: 'free-arguments' },
   },
   {
     id: 'draft-template',
-    title: 'Draft with a verified legal template',
-    description: 'Use a verified legal structure instead of drafting from scratch.',
+    title: 'Draft with a Verified Legal Template',
+    description: 'Use a vetted template instead of starting from scratch',
     action: { kind: 'view', view: 'drafting' },
   },
 ];
 
-export function greetingForHour(hour: number): string {
-  if (hour < 12) return 'Good morning.';
-  if (hour < 17) return 'Good afternoon.';
-  return 'Good evening.';
+export function greetingForHour(hour: number, firstName?: string | null): string {
+  const salutation = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const trimmed = firstName?.trim();
+  return trimmed ? `${salutation}, ${trimmed}.` : `${salutation}.`;
 }
 
 /** e.g. "5 Oct 2026", or '' for missing/invalid dates. */

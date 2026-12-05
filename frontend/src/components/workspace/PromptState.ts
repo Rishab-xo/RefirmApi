@@ -1,6 +1,6 @@
 import type { PromptExecutionMode, WorkspaceSummaryItem } from '@/lib/workspaces/types';
 
-/** Prompt input state shared by the home bar and the chat dock. */
+/** Prompt input state shared by the home bar, assistant panel, and chat dock. */
 export interface PromptState {
   input: string;
   setInput: (value: string) => void;
@@ -10,6 +10,7 @@ export interface PromptState {
   toggleTemporary: () => void;
   isSending: boolean;
   send: () => void;
+  submitText?: (text: string, mode?: PromptExecutionMode) => void;
   /** Matter selector. */
   workspaces: readonly WorkspaceSummaryItem[];
   selectedWorkspaceId: string | null;

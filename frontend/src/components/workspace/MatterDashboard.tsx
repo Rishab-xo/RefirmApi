@@ -5,6 +5,7 @@ import { useCallback, useRef, useState, type ChangeEvent } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, SectionHeader } from '@/components/ui/Card';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { StateView } from '@/components/ui/StateView';
 import { useToast } from '@/components/ui/Toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -77,7 +78,7 @@ export function MatterDashboard({
 
   if (error || !dashboard) {
     return (
-      <div className="mx-auto max-w-[1120px] px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
         <Card>
           <StateView
             kind="error"
@@ -102,7 +103,7 @@ export function MatterDashboard({
   const courtCases = dashboard.courtCasesTracked;
 
   return (
-    <div className="mx-auto flex max-w-[1120px] flex-col gap-6 px-4 py-8 sm:px-6">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-8 sm:px-6">
       <input
         ref={fileInputRef}
         type="file"
@@ -111,33 +112,36 @@ export function MatterDashboard({
         onChange={handleFileChange}
       />
 
-      <div>
-        <div className="mb-2 flex flex-wrap gap-3 text-xs text-gray-500">
-          {workspace.createdAt && <span>Created {formatDateShort(workspace.createdAt)}</span>}
-          {workspace.updatedAt && <span>Last edited {formatDateShort(workspace.updatedAt)}</span>}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl leading-tight font-bold tracking-tight text-gray-900">
-            {workspace.title || 'Untitled Matter'}
-          </h1>
+      <PageHeader
+        eyebrow="Matter Case File"
+        title={workspace.title || 'Untitled Matter'}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#3A3A3A]/75">
+            <span>
+              {chats.length} chat{chats.length !== 1 ? 's' : ''} · {files.length} file
+              {files.length !== 1 ? 's' : ''}
+            </span>
+            {workspace.createdAt && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Created {formatDateShort(workspace.createdAt)}</span>
+              </>
+            )}
+            {workspace.updatedAt && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Updated {formatDateShort(workspace.updatedAt)}</span>
+              </>
+            )}
+          </span>
+        }
+        actions={
           <Button variant="primary" size="md" onClick={onStartChat}>
             <span>New chat with matter</span>
           </Button>
-        </div>
-
-        <div className="mt-2 text-sm text-gray-500">
-          {chats.length} chat{chats.length !== 1 ? 's' : ''} · {files.length} file
-          {files.length !== 1 ? 's' : ''}
-        </div>
-
-        <div className="mt-3">
-          <Button variant="ghost" size="sm" disabled title="Coming soon">
-            <span>+ Add description</span>
-            <Badge variant="neutral">Coming soon</Badge>
-          </Button>
-        </div>
-      </div>
+        }
+        className="mb-0"
+      />
 
       {/* ─── COURT CASES ─── */}
       <Card>
@@ -158,11 +162,11 @@ export function MatterDashboard({
             {courtCases.map((courtCase, index) => (
               <div
                 key={courtCase.cnrNumber ?? index}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-gray-200 bg-gray-50 p-3.5"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E7E4] bg-[#FAF9F6] p-3.5"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   {courtCase.cnrNumber && <Badge variant="accent">{courtCase.cnrNumber}</Badge>}
-                  <h3 className="text-base font-semibold text-gray-900">{courtCase.courtName}</h3>
+                  <h3 className="text-base font-semibold text-[#111110]">{courtCase.courtName}</h3>
                 </div>
                 {courtCase.nextHearingDate && (
                   <Badge variant="neutral">
@@ -174,9 +178,9 @@ export function MatterDashboard({
             ))}
           </div>
         ) : (
-          <p className="rounded-md bg-gray-50 px-4 py-3 text-sm text-gray-500">
-            No court cases in this Matter. Case tracking by CNR is coming soon.
-          </p>
+          <div className="rounded-xl border border-[#E7E7E4]/80 bg-[#FAF9F6] px-4 py-3 text-sm text-[#3A3A3A]/75">
+            No linked court cases in this Matter yet.
+          </div>
         )}
       </Card>
 

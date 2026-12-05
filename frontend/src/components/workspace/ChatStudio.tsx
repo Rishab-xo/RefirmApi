@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AiProgress } from '@/components/ui/AiProgress';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
 import { StateView } from '@/components/ui/StateView';
@@ -24,9 +23,8 @@ import { downloadBlob } from '@/lib/download';
 import { exportBriefPdf } from '@/lib/intake/api';
 import type { ChatMessage } from '@/lib/workspaces/chat';
 import type { NextStepSuggestionCard } from '@/lib/workspaces/types';
-import { promptModeLabel } from '@/lib/workspaces/view';
 import { MAX_PROMPT_LENGTH, type PromptState } from './PromptState';
-import { LanguageBadge, MatterMenu, ModeMenu, TemporaryToggle } from './PromptControls';
+import { LanguageMenu, MatterMenu, ModeMenu, TemporaryToggle } from './PromptControls';
 import { WhatIsNextCards } from './WhatIsNextCards';
 
 interface ChatStudioProps {
@@ -143,9 +141,9 @@ export function ChatStudio({
         <div ref={endRef} />
       </div>
 
-      <div className="pointer-events-none absolute right-0 bottom-0 left-0 z-40 flex flex-col items-center bg-gradient-to-t from-white via-white/90 to-transparent px-3 pb-3 sm:px-6 sm:pb-4">
+      <div className="pointer-events-none absolute right-0 bottom-0 left-0 z-40 flex flex-col items-center bg-transparent px-3 pb-3 sm:px-6 sm:pb-4">
         <form
-          className="pointer-events-auto flex w-full max-w-[760px] flex-col rounded-lg border border-gray-200 bg-white px-4 pt-3.5 pb-2.5 shadow-md"
+          className="pointer-events-auto flex w-full max-w-[760px] flex-col rounded-2xl border border-white/85 bg-white/78 px-4 pt-3.5 pb-2.5 shadow-[0_12px_36px_rgba(150,52,23,0.07)] backdrop-blur-xl focus-within:border-white/95 focus-within:bg-white/92 focus-within:shadow-[0_14px_36px_-10px_rgba(150,52,23,0.14)]"
           onSubmit={(event) => {
             event.preventDefault();
             if (canSend) prompt.send();
@@ -154,7 +152,7 @@ export function ChatStudio({
           <textarea
             ref={textareaRef}
             rows={1}
-            className="min-h-6 w-full resize-none bg-transparent text-base leading-normal text-gray-900 outline-none placeholder:text-gray-400"
+            className="min-h-6 w-full resize-none bg-transparent text-base leading-normal text-[#111110] outline-none placeholder:text-[#3A3A3A]/50 focus:shadow-none focus-visible:shadow-none"
             placeholder="Ask a follow-up or start something new..."
             aria-label="Message Refirm"
             maxLength={MAX_PROMPT_LENGTH}
@@ -168,9 +166,8 @@ export function ChatStudio({
             }}
           />
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="accent">{promptModeLabel(prompt.mode)}</Badge>
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E7E4]/65 pt-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <ModeMenu mode={prompt.mode} onChange={prompt.setMode} opensUp />
               <MatterMenu
                 workspaces={prompt.workspaces}
@@ -178,18 +175,20 @@ export function ChatStudio({
                 selectedTitle={prompt.selectedWorkspaceTitle}
                 onSelect={prompt.selectWorkspace}
                 onCreate={prompt.createMatter}
+                opensUp
               />
+              <LanguageMenu opensUp />
+            </div>
+
+            <div className="flex items-center gap-2">
               <TemporaryToggle
                 active={prompt.temporary}
                 onToggle={prompt.toggleTemporary}
                 iconSize={12}
               />
-            </div>
-
-            <div className="flex items-center gap-2">
               <button
                 type="button"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#3A3A3A]/75 transition-colors hover:bg-[#F3F2EF] hover:text-[#111110] disabled:cursor-not-allowed disabled:opacity-40"
                 onClick={prompt.attachFile ?? undefined}
                 disabled={!prompt.attachFile || prompt.isUploading}
                 aria-label="Attach a PDF to this matter"
@@ -205,25 +204,24 @@ export function ChatStudio({
                   <Paperclip size={15} aria-hidden="true" />
                 )}
               </button>
-              <LanguageBadge />
               <button
                 type="submit"
                 className={cn(
                   'inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors',
                   canSend
-                    ? 'bg-gray-900 text-white hover:bg-gray-800'
-                    : 'cursor-not-allowed bg-gray-100 text-gray-400',
+                    ? 'bg-[#111110] text-white hover:bg-[#232323]'
+                    : 'cursor-not-allowed bg-[#E7E7E4] text-[#9E9D97]',
                 )}
                 disabled={!canSend}
                 aria-label="Send"
               >
-                <ArrowUp size={16} aria-hidden="true" />
+                <ArrowUp size={15} aria-hidden="true" />
               </button>
             </div>
           </div>
         </form>
 
-        <div className="pointer-events-auto mt-2 text-xs text-gray-400">
+        <div className="pointer-events-auto mt-2 text-xs text-[#3A3A3A]/55">
           Refirm can make mistakes. Check important info.
         </div>
       </div>

@@ -1,26 +1,16 @@
 'use client';
 
-import { useClerk, useUser } from '@clerk/nextjs';
-import {
-  ChevronDown,
-  ChevronRight,
-  HelpCircle,
-  Home,
-  Lock,
-  LogOut,
-  Menu,
-  Settings,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { Bell, ChevronDown, ChevronRight, Lock, Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button, buttonClassName } from '@/components/ui/Button';
+import { RioMascotAvatar } from '@/components/workspace/RioMascotAvatar';
+import { cn } from '@/lib/cn';
 import { parseWorkspaceView } from '@/lib/workspaces/view';
 import { useWorkspaceShell } from './WorkspaceShellContext';
 
-type OpenMenu = 'credits' | 'upgrade' | 'help' | 'user' | null;
+type OpenMenu = 'credits' | 'upgrade' | 'help' | null;
 
 interface AppTopbarProps {
   mobileSidebarOpen: boolean;
@@ -30,22 +20,33 @@ interface AppTopbarProps {
 export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopbarProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { user } = useUser();
-  const { openUserProfile, signOut } = useClerk();
-  const { isSignedIn, activeMatterTitle, temporaryBanner } = useWorkspaceShell();
+  const {
+    isSignedIn,
+    activeMatterTitle,
+    temporaryBanner,
+    assistantOpen,
+    setAssistantOpen,
+    upgradeOpen,
+    setUpgradeOpen,
+  } = useWorkspaceShell();
 
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const creditsMenuId = useId();
-  const userMenuId = useId();
 
   useEffect(() => {
-    if (!openMenu) return;
+    if (!openMenu && !upgradeOpen) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (!wrapRef.current?.contains(event.target as Node)) setOpenMenu(null);
+      if (!wrapRef.current?.contains(event.target as Node)) {
+        setOpenMenu(null);
+        setUpgradeOpen(false);
+      }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenMenu(null);
+      if (event.key === 'Escape') {
+        setOpenMenu(null);
+        setUpgradeOpen(false);
+      }
     };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -53,7 +54,11 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [openMenu]);
+  }, [openMenu, setUpgradeOpen, upgradeOpen]);
+
+  const activeView = pathname.startsWith('/workspace')
+    ? parseWorkspaceView(searchParams.get('tab'))
+    : null;
 
   const breadcrumb = useMemo<{ section: string; page: string; context?: string | null }>(() => {
     if (pathname === '/judgments') {
@@ -69,8 +74,7 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
       return { section: 'Workspace', page: 'Intake' };
     }
 
-    const view = parseWorkspaceView(searchParams.get('tab'));
-    switch (view) {
+    switch (activeView) {
       case 'matter':
         return { section: 'Workspace', page: 'Matters', context: activeMatterTitle };
       case 'case-tracking':
@@ -92,28 +96,18 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
       default:
         return { section: 'Workspace', page: 'Home' };
     }
-  }, [pathname, searchParams, activeMatterTitle]);
-
-  const initials = useMemo(() => {
-    const first = user?.firstName?.[0] ?? '';
-    const last = user?.lastName?.[0] ?? '';
-    const email = user?.primaryEmailAddress?.emailAddress?.[0] ?? '';
-    return (first + last || email || 'U').toUpperCase();
-  }, [user]);
-
-  const displayName =
-    user?.fullName || user?.primaryEmailAddress?.emailAddress || 'Signed-in Advocate';
+  }, [pathname, activeView, activeMatterTitle]);
 
   return (
     <div ref={wrapRef} className="z-40 flex shrink-0 flex-col">
-      <header className="flex h-[58px] items-center justify-between gap-3 border-b border-[#E7E7E4] bg-white px-4 sm:px-6">
-        {/* Left: Mobile drawer toggle + Dynamic route breadcrumb */}
+      <header className="flex min-h-[68px] items-center justify-between gap-3 bg-transparent px-4 pt-5 pb-3 sm:px-6 lg:px-8 xl:px-10">
+        {/* Left: Mobile/tablet drawer toggle + Dynamic route breadcrumb */}
         <div className="flex min-w-0 items-center gap-3">
           <Button
             variant="secondary"
             size="sm"
             iconOnly
-            className="sm:hidden"
+            className="border-white/80 bg-white/75 backdrop-blur-md lg:hidden"
             onClick={onToggleMobileSidebar}
             aria-expanded={mobileSidebarOpen}
             aria-controls="app-sidebar"
@@ -147,7 +141,7 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
           </div>
         </div>
 
-        {/* Right: Credits left, Upgrade to Pro, Help (?), User Profile Dropdown */}
+        {/* Right: Credits left, Upgrade to Pro, Bell, Sign In (when guest), Rio at far right */}
         <div className="flex items-center gap-2 sm:gap-2.5">
           {/* Credits left dropdown */}
           <div className="relative hidden md:block">
@@ -155,16 +149,19 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
               type="button"
               aria-expanded={openMenu === 'credits'}
               aria-controls={creditsMenuId}
-              onClick={() => setOpenMenu((m) => (m === 'credits' ? null : 'credits'))}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E7E7E4] bg-[#F3F2EF] px-3 text-xs font-medium text-[#3A3A3A] transition-colors hover:border-[#D4D3CE] hover:text-[#111110]"
+              onClick={() => {
+                setUpgradeOpen(false);
+                setOpenMenu((m) => (m === 'credits' ? null : 'credits'));
+              }}
+              className="relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/55 bg-[#FFF6F0]/35 px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-[#3A3A3A] shadow-[0_6px_20px_rgba(190,90,45,0.08),inset_0_1.5px_2px_rgba(255,255,255,0.95),inset_0_0_10px_rgba(255,255,255,0.65)] backdrop-blur-md transition-all hover:bg-[#FFF6F0]/50 hover:text-[#111110]"
             >
               <span>Credits left</span>
-              <ChevronDown size={12} aria-hidden="true" />
+              <ChevronDown size={13} aria-hidden="true" />
             </button>
             {openMenu === 'credits' && (
               <div
                 id={creditsMenuId}
-                className="absolute top-full right-0 z-100 mt-1.5 w-[240px] rounded-lg border border-[#E7E7E4] bg-white p-3.5 text-xs shadow-lg"
+                className="absolute top-full right-0 z-100 mt-1.5 w-[240px] rounded-xl border border-white/90 bg-white/95 p-3.5 text-xs shadow-xl backdrop-blur-xl"
               >
                 <div className="font-semibold text-[#111110]">Workspace credits</div>
                 <p className="mt-1 leading-normal text-[#3A3A3A]/80">
@@ -178,15 +175,31 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
           <div className="relative hidden sm:block">
             <button
               type="button"
-              aria-expanded={openMenu === 'upgrade'}
-              onClick={() => setOpenMenu((m) => (m === 'upgrade' ? null : 'upgrade'))}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#963417]/25 bg-[#963417]/10 px-3 text-xs font-semibold text-[#963417] transition-colors hover:bg-[#963417]/15"
+              aria-expanded={openMenu === 'upgrade' || upgradeOpen}
+              onClick={() => {
+                setOpenMenu(null);
+                setUpgradeOpen(!upgradeOpen);
+              }}
+              className="relative inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-white/55 bg-[#FFF6F0]/35 px-4 py-1.5 text-[13.5px] font-semibold tracking-[-0.01em] whitespace-nowrap text-[#8F3214] shadow-[0_6px_20px_rgba(190,90,45,0.08),inset_0_1.5px_2px_rgba(255,255,255,0.95),inset_0_0_10px_rgba(255,255,255,0.65)] backdrop-blur-md transition-all hover:bg-[#FFF6F0]/50"
             >
-              <Sparkles size={12} aria-hidden="true" />
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4 shrink-0 text-[#EB5017] drop-shadow-[0_0_4px_rgba(235,80,23,0.25)]"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M13.2 4.4L15.1 10L20.6 12L15.1 14L13.2 19.6L11.3 14L5.8 12L11.3 10L13.2 4.4Z"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
+                />
+                <circle cx="5.2" cy="5.8" r="1.6" fill="currentColor" />
+              </svg>
               <span>Upgrade to Pro</span>
             </button>
-            {openMenu === 'upgrade' && (
-              <div className="absolute top-full right-0 z-100 mt-1.5 w-[250px] rounded-lg border border-[#E7E7E4] bg-white p-3.5 text-xs shadow-lg">
+            {(openMenu === 'upgrade' || upgradeOpen) && (
+              <div className="absolute top-full right-0 z-100 mt-1.5 w-[260px] rounded-xl border border-white/90 bg-white/95 p-3.5 text-xs shadow-xl backdrop-blur-xl">
                 <div className="font-semibold text-[#111110]">REFIRM Pro</div>
                 <p className="mt-1 leading-normal text-[#3A3A3A]/80">
                   Team chambers, priority research quotas, and court tracking plans are coming soon.
@@ -195,99 +208,41 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
             )}
           </div>
 
-          {/* Help (?) button */}
+          {/* Subtle vertical hairline divider */}
+          <span aria-hidden="true" className="hidden h-5 w-px bg-[#111110]/10 sm:block" />
+
+          {/* Notifications / Help bell rendered directly on translucent topbar */}
           <div className="relative">
             <button
               type="button"
-              aria-label="Help and shortcuts"
+              aria-label="Help and workspace notifications"
               aria-expanded={openMenu === 'help'}
-              onClick={() => setOpenMenu((m) => (m === 'help' ? null : 'help'))}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E7E7E4] bg-white text-[#3A3A3A] transition-colors hover:bg-[#F3F2EF] hover:text-[#111110]"
-              title="Help"
+              onClick={() => {
+                setUpgradeOpen(false);
+                setOpenMenu((m) => (m === 'help' ? null : 'help'));
+              }}
+              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-[#3A3A3A] transition-colors hover:bg-white/45 hover:text-[#111110]"
+              title="Notifications & help"
             >
-              <HelpCircle size={15} aria-hidden="true" />
+              <Bell size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span
+                aria-hidden="true"
+                className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[#D94E24]"
+              />
             </button>
             {openMenu === 'help' && (
-              <div className="absolute top-full right-0 z-100 mt-1.5 w-[250px] rounded-lg border border-[#E7E7E4] bg-white p-3.5 text-xs shadow-lg">
-                <div className="font-semibold text-[#111110]">Workspace help</div>
+              <div className="absolute top-full right-0 z-100 mt-1.5 w-[250px] rounded-xl border border-white/90 bg-white/95 p-3.5 text-xs shadow-xl backdrop-blur-xl">
+                <div className="font-semibold text-[#111110]">Workspace tips</div>
                 <ul className="mt-1.5 flex list-none flex-col gap-1 text-[#3A3A3A]/80">
+                  <li>· Press ⌘K to search recent chats &amp; matters.</li>
                   <li>· Select a Matter first to organize PDFs &amp; drafts.</li>
-                  <li>· Press Esc to close dialogs and drawers.</li>
                   <li>· Citation badges open full Supreme Court text.</li>
                 </ul>
               </div>
             )}
           </div>
 
-          {/* User Profile Avatar dropdown or Sign In */}
-          {isSignedIn ? (
-            <div className="relative">
-              <button
-                type="button"
-                aria-label="Account menu"
-                aria-expanded={openMenu === 'user'}
-                aria-controls={userMenuId}
-                onClick={() => setOpenMenu((m) => (m === 'user' ? null : 'user'))}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E7E7E4] bg-white pr-2 pl-1 text-xs font-semibold text-[#111110] transition-colors hover:bg-[#F3F2EF]"
-              >
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#111110] text-[11px] font-semibold text-white">
-                  {initials}
-                </span>
-                <ChevronDown size={12} className="text-[#3A3A3A]/70" aria-hidden="true" />
-              </button>
-
-              {openMenu === 'user' && (
-                <div
-                  id={userMenuId}
-                  role="menu"
-                  className="absolute top-full right-0 z-100 mt-1.5 w-[220px] overflow-hidden rounded-lg border border-[#E7E7E4] bg-white shadow-lg"
-                >
-                  <div className="border-b border-[#E7E7E4] bg-[#F3F2EF] px-3.5 py-2.5">
-                    <div className="truncate text-xs font-semibold text-[#111110]">
-                      {displayName}
-                    </div>
-                    <div className="text-[11px] text-[#3A3A3A]/70">REFIRM Advocate Account</div>
-                  </div>
-                  <div className="p-1.5">
-                    <Link
-                      href="/"
-                      role="menuitem"
-                      onClick={() => setOpenMenu(null)}
-                      className="flex w-full items-center gap-2 rounded-sm px-2.5 py-2 text-xs font-medium text-[#111110] transition-colors hover:bg-[#F3F2EF]"
-                    >
-                      <Home size={14} className="text-[#3A3A3A]" aria-hidden="true" />
-                      <span>Back to Home</span>
-                    </Link>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setOpenMenu(null);
-                        openUserProfile();
-                      }}
-                      className="flex w-full items-center gap-2 rounded-sm px-2.5 py-2 text-left text-xs font-medium text-[#111110] transition-colors hover:bg-[#F3F2EF]"
-                    >
-                      <Settings size={14} className="text-[#3A3A3A]" aria-hidden="true" />
-                      <span>Manage Account</span>
-                    </button>
-                    <div className="my-1 border-t border-[#E7E7E4]" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setOpenMenu(null);
-                        void signOut({ redirectUrl: '/' });
-                      }}
-                      className="flex w-full items-center gap-2 rounded-sm px-2.5 py-2 text-left text-xs font-semibold text-[#963417] transition-colors hover:bg-[#963417]/10"
-                    >
-                      <LogOut size={14} aria-hidden="true" />
-                      <span>Sign Out</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
+          {!isSignedIn && (
             <div className="flex items-center gap-2">
               <Link
                 href="/"
@@ -304,12 +259,33 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
               </Link>
             </div>
           )}
+
+          {/* Global Rio AI Companion anchored at far top-right */}
+          <button
+            type="button"
+            aria-expanded={assistantOpen}
+            aria-label={assistantOpen ? 'Close Rio' : 'Ask Rio'}
+            title="Ask Rio"
+            onClick={() => {
+              setOpenMenu(null);
+              setUpgradeOpen(false);
+              setAssistantOpen((open) => !open);
+            }}
+            className={cn(
+              'relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border backdrop-blur-md transition-all',
+              assistantOpen
+                ? 'border-[#C84B1E]/35 bg-[#FDE6D8]/85 shadow-[0_6px_18px_rgba(190,90,45,0.12)]'
+                : 'border-white/55 bg-[#FFF6F0]/35 shadow-[0_6px_20px_rgba(190,90,45,0.08),inset_0_1.5px_2px_rgba(255,255,255,0.95),inset_0_0_10px_rgba(255,255,255,0.65)] hover:bg-[#FFF6F0]/55',
+            )}
+          >
+            <RioMascotAvatar decorative blink className="h-6 w-6" />
+          </button>
         </div>
       </header>
 
       {temporaryBanner?.isTemporary && (
         <div
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-[#963417]/20 bg-[#963417]/8 px-4 py-1.5 text-xs font-medium text-[#963417] sm:px-6"
+          className="flex flex-wrap items-center justify-between gap-2 border-y border-[#963417]/15 bg-[#963417]/10 px-4 py-1.5 text-xs font-medium text-[#963417] backdrop-blur-md sm:px-6"
           role="status"
         >
           <span className="inline-flex items-center gap-1.5">

@@ -1,5 +1,6 @@
 package com.app.refirm.inspector.repository;
 
+import com.app.refirm.core.db.PostgresSafeQueryExecutor;
 import com.app.refirm.inspector.domain.PrecedentIndexRecord;
 import com.app.refirm.inspector.domain.PrecedentSearchCriteria;
 import com.app.refirm.inspector.dto.InspectorDTOs.DrawerPage;
@@ -99,35 +100,35 @@ public class PrecedentIndexRepository {
             }
         }
 
-        MapSqlParameterSource params = new MapSqlParameterSource();
-        params.addValue("authorityId", record.authorityId());
-        params.addValue("canonicalDedupKey", record.canonicalDedupKey());
-        params.addValue("parquetDocId", record.parquetDocId());
-        params.addValue("parquetShard", record.parquetShard());
-        params.addValue("enrichmentStatus", record.enrichmentStatus());
-        params.addValue("caseTitle", record.caseTitle());
-        params.addValue("courtCode", record.courtCode());
-        params.addValue("courtName", record.courtName());
-        params.addValue("courtTierWeight", record.courtTierWeight());
-        params.addValue("judgmentDate", record.judgmentDate());
-        params.addValue("decisionYear", record.decisionYear());
-        params.addValue("primaryCitation", record.primaryCitation());
-        params.addValue("equivalentCitations", toPgArrayLiteral(record.equivalentCitations()));
-        params.addValue("primaryDomain", record.primaryDomain() != null ? record.primaryDomain().name() : "UNKNOWN");
-        params.addValue("secondaryDomains", toPgArrayLiteral(record.secondaryDomains()));
-        params.addValue("actSectionTuples", toPgArrayLiteral(record.actSectionTuples()));
-        params.addValue("topicSlugs", toPgArrayLiteral(record.topicSlugs()));
-        params.addValue("issueTags", toPgArrayLiteral(record.issueTags()));
-        params.addValue("supportingPosture", record.supportingPosture());
-        params.addValue("disposalNature", record.disposalNature());
-        params.addValue("twoLineRatio", record.twoLineRatio());
-        params.addValue("legalPropositions", toPgArrayLiteral(record.legalPropositions()));
-        params.addValue("triggerKeywords", toPgArrayLiteral(record.triggerKeywords()));
-        params.addValue("iracJson", iracJson);
-        params.addValue("hasFullText", record.hasFullText());
-        params.addValue("r2ObjectKey", record.r2ObjectKey());
-        params.addValue("r2Url", record.r2Url());
-        params.addValue("parserVersion", record.parserVersion());
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("authorityId", record.authorityId())
+                .addVarchar("canonicalDedupKey", record.canonicalDedupKey())
+                .addVarchar("parquetDocId", record.parquetDocId())
+                .addVarchar("parquetShard", record.parquetShard())
+                .addVarchar("enrichmentStatus", record.enrichmentStatus())
+                .addVarchar("caseTitle", record.caseTitle())
+                .addVarchar("courtCode", record.courtCode())
+                .addVarchar("courtName", record.courtName())
+                .addInteger("courtTierWeight", record.courtTierWeight())
+                .addVarchar("judgmentDate", record.judgmentDate())
+                .addInteger("decisionYear", record.decisionYear())
+                .addVarchar("primaryCitation", record.primaryCitation())
+                .addVarchar("equivalentCitations", toPgArrayLiteral(record.equivalentCitations()))
+                .addVarchar("primaryDomain", record.primaryDomain() != null ? record.primaryDomain().name() : "UNKNOWN")
+                .addVarchar("secondaryDomains", toPgArrayLiteral(record.secondaryDomains()))
+                .addVarchar("actSectionTuples", toPgArrayLiteral(record.actSectionTuples()))
+                .addVarchar("topicSlugs", toPgArrayLiteral(record.topicSlugs()))
+                .addVarchar("issueTags", toPgArrayLiteral(record.issueTags()))
+                .addVarchar("supportingPosture", record.supportingPosture())
+                .addVarchar("disposalNature", record.disposalNature())
+                .addVarchar("twoLineRatio", record.twoLineRatio())
+                .addVarchar("legalPropositions", toPgArrayLiteral(record.legalPropositions()))
+                .addVarchar("triggerKeywords", toPgArrayLiteral(record.triggerKeywords()))
+                .addVarchar("iracJson", iracJson)
+                .addBoolean("hasFullText", record.hasFullText())
+                .addVarchar("r2ObjectKey", record.r2ObjectKey())
+                .addVarchar("r2Url", record.r2Url())
+                .addVarchar("parserVersion", record.parserVersion());
 
         String sqlTable1 = """
             INSERT INTO legal_precedent_index (
@@ -214,11 +215,11 @@ public class PrecedentIndexRepository {
                 }
             }
 
-            MapSqlParameterSource paramsT2 = new MapSqlParameterSource();
-            paramsT2.addValue("authorityId", record.authorityId());
-            paramsT2.addValue("okfMarkdownFull", okfMarkdownFull);
-            paramsT2.addValue("pagesJson", pagesJson);
-            paramsT2.addValue("sourceUrl", sourceUrl);
+            MapSqlParameterSource paramsT2 = PostgresSafeQueryExecutor.params()
+                    .addVarchar("authorityId", record.authorityId())
+                    .addVarchar("okfMarkdownFull", okfMarkdownFull)
+                    .addVarchar("pagesJson", pagesJson)
+                    .addVarchar("sourceUrl", sourceUrl);
 
             String sqlTable2 = """
                 INSERT INTO legal_precedent_okf_content (
@@ -252,8 +253,8 @@ public class PrecedentIndexRepository {
                 SELECT
                     CAST(:queryTuples AS TEXT[]) AS q_tuples,
                     CASE
-                        WHEN :rawQuery IS NULL OR btrim(:rawQuery) = '' THEN NULL
-                        ELSE websearch_to_tsquery('english', :rawQuery)
+                        WHEN CAST(:rawQuery AS TEXT) IS NULL OR btrim(CAST(:rawQuery AS TEXT)) = '' THEN NULL
+                        ELSE websearch_to_tsquery('english', CAST(:rawQuery AS TEXT))
                     END AS ts_q,
                     CAST(:preferredDomain AS VARCHAR) AS pref_domain,
                     CAST(:topicSlug AS VARCHAR) AS topic_filter,
@@ -311,21 +312,23 @@ public class PrecedentIndexRepository {
             LIMIT :limit
         """;
 
-        MapSqlParameterSource params = new MapSqlParameterSource();
-        params.addValue("queryTuples", toPgArrayLiteral(criteria.expandedActSectionTuples()));
-        params.addValue("rawQuery", criteria.propositionQueryText());
-        params.addValue("preferredDomain", criteria.preferredDomain());
-        params.addValue("topicSlug", criteria.topicSlug());
-        params.addValue("issueTag", criteria.issueTag());
-        params.addValue("courtCode", criteria.courtCode());
-        params.addValue("limit", criteria.limit());
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("queryTuples", toPgArrayLiteral(criteria.expandedActSectionTuples()))
+                .addVarchar("rawQuery", criteria.propositionQueryText())
+                .addVarchar("preferredDomain", criteria.preferredDomain())
+                .addVarchar("topicSlug", criteria.topicSlug())
+                .addVarchar("issueTag", criteria.issueTag())
+                .addVarchar("courtCode", criteria.courtCode())
+                .addInteger("limit", criteria.limit());
 
-        try {
-            return namedJdbcTemplate.query(sql, params, rowMapper);
-        } catch (Exception e) {
-            log.warn("Notice during precedent search: {}", e.getMessage());
-            return List.of();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(sql, params, rowMapper),
+                e -> {
+                    log.warn("Notice during precedent search: {}", e.getMessage());
+                    return List.of();
+                }
+        );
     }
 
     /**
@@ -337,44 +340,54 @@ public class PrecedentIndexRepository {
         }
 
         String sql = "SELECT pages_json FROM legal_precedent_okf_content WHERE authority_id = :authorityId";
-        MapSqlParameterSource params = new MapSqlParameterSource("authorityId", authorityId);
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params().addVarchar("authorityId", authorityId);
 
-        try {
-            List<String> results = namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("pages_json"));
-            if (!results.isEmpty() && results.get(0) != null && !results.get(0).isBlank() && !results.get(0).trim().equals("[]")) {
-                return objectMapper.readValue(results.get(0), new TypeReference<List<DrawerPage>>() {});
-            }
-
-            // Fallback to Cloudflare R2 public URL if Table 2 is offloaded
-            String r2Sql = "SELECT r2_url FROM legal_precedent_index WHERE authority_id = :authorityId";
-            List<String> r2Urls = namedJdbcTemplate.query(r2Sql, params, (rs, rowNum) -> rs.getString("r2_url"));
-            if (!r2Urls.isEmpty() && r2Urls.get(0) != null && !r2Urls.get(0).isBlank()) {
-                String r2Url = r2Urls.get(0);
-                try {
-                    java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
-                            .connectTimeout(java.time.Duration.ofSeconds(3))
-                            .build();
-                    java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder()
-                            .uri(java.net.URI.create(r2Url))
-                            .timeout(java.time.Duration.ofSeconds(5))
-                            .GET()
-                            .build();
-                    java.net.http.HttpResponse<byte[]> resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofByteArray());
-                    if (resp.statusCode() == 200 && resp.body() != null && resp.body().length > 0) {
-                        List<DrawerPage> parsed = parseDrawerPagesPayload(objectMapper, resp.body(), r2Url.endsWith(".gz"));
-                        if (!parsed.isEmpty()) {
-                            return parsed;
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> {
+                    try {
+                        List<String> results = namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("pages_json"));
+                        if (!results.isEmpty() && results.get(0) != null && !results.get(0).isBlank() && !results.get(0).trim().equals("[]")) {
+                            return objectMapper.readValue(results.get(0), new TypeReference<List<DrawerPage>>() {});
                         }
+
+                        // Fallback to Cloudflare R2 public URL if Table 2 is offloaded
+                        String r2Sql = "SELECT r2_url FROM legal_precedent_index WHERE authority_id = :authorityId";
+                        List<String> r2Urls = namedJdbcTemplate.query(r2Sql, params, (rs, rowNum) -> rs.getString("r2_url"));
+                        if (!r2Urls.isEmpty() && r2Urls.get(0) != null && !r2Urls.get(0).isBlank()) {
+                            String r2Url = r2Urls.get(0);
+                            try {
+                                java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                                        .connectTimeout(java.time.Duration.ofSeconds(3))
+                                        .build();
+                                java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder()
+                                        .uri(java.net.URI.create(r2Url))
+                                        .timeout(java.time.Duration.ofSeconds(5))
+                                        .GET()
+                                        .build();
+                                java.net.http.HttpResponse<byte[]> resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+                                if (resp.statusCode() == 200 && resp.body() != null && resp.body().length > 0) {
+                                    List<DrawerPage> parsed = parseDrawerPagesPayload(objectMapper, resp.body(), r2Url.endsWith(".gz"));
+                                    if (!parsed.isEmpty()) {
+                                        return parsed;
+                                    }
+                                }
+                            } catch (Exception ex) {
+                                log.warn("Notice reading drawer pages from Cloudflare R2 ({}): {}", r2Url, ex.getMessage());
+                            }
+                        }
+                    } catch (RuntimeException runtimeEx) {
+                        throw runtimeEx;
+                    } catch (Exception parseEx) {
+                        log.warn("Notice parsing drawer pages for {}: {}", authorityId, parseEx.getMessage());
                     }
-                } catch (Exception ex) {
-                    log.warn("Notice reading drawer pages from Cloudflare R2 ({}): {}", r2Url, ex.getMessage());
+                    return List.<DrawerPage>of();
+                },
+                e -> {
+                    log.warn("Notice querying drawer pages for {}: {}", authorityId, e.getMessage());
+                    return List.of();
                 }
-            }
-            return List.of();
-        } catch (Exception e) {
-            log.warn("Notice querying drawer pages for {}: {}", authorityId, e.getMessage());
-            return List.of();
-        }
+        );
     }
 
     /**
@@ -436,15 +449,19 @@ public class PrecedentIndexRepository {
         }
 
         String sql = "SELECT * FROM legal_precedent_index WHERE authority_id = :authorityId";
-        MapSqlParameterSource params = new MapSqlParameterSource("authorityId", authorityId);
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params().addVarchar("authorityId", authorityId);
 
-        try {
-            List<PrecedentIndexRecord> results = namedJdbcTemplate.query(sql, params, rowMapper);
-            return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
-        } catch (Exception e) {
-            log.warn("Notice querying precedent index by id {}: {}", authorityId, e.getMessage());
-            return Optional.empty();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> {
+                    List<PrecedentIndexRecord> results = namedJdbcTemplate.query(sql, params, rowMapper);
+                    return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
+                },
+                e -> {
+                    log.warn("Notice querying precedent index by id {}: {}", authorityId, e.getMessage());
+                    return Optional.empty();
+                }
+        );
     }
 
     /**
@@ -487,20 +504,24 @@ public class PrecedentIndexRepository {
             }
         }
 
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("authorityId", authorityId)
-                .addValue("canonicalDedupKey", canonicalDedupKey)
-                .addValue("decisionYear", decisionYear)
-                .addValue("caseTitle", caseTitle != null ? caseTitle.trim() : "")
-                .addValue("titlePrefix", prefix);
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("authorityId", authorityId)
+                .addVarchar("canonicalDedupKey", canonicalDedupKey)
+                .addInteger("decisionYear", decisionYear)
+                .addVarchar("caseTitle", caseTitle != null ? caseTitle.trim() : "")
+                .addVarchar("titlePrefix", prefix);
 
-        try {
-            List<PrecedentIndexRecord> results = namedJdbcTemplate.query(sql, params, rowMapper);
-            return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
-        } catch (Exception e) {
-            log.warn("Notice checking R2 counterpart for {}: {}", authorityId, e.getMessage());
-            return Optional.empty();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> {
+                    List<PrecedentIndexRecord> results = namedJdbcTemplate.query(sql, params, rowMapper);
+                    return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
+                },
+                e -> {
+                    log.warn("Notice checking R2 counterpart for {}: {}", authorityId, e.getMessage());
+                    return Optional.empty();
+                }
+        );
     }
 
     /**
@@ -528,7 +549,7 @@ public class PrecedentIndexRepository {
             SET irac_json = COALESCE(CAST(:iracJson AS JSONB), irac_json),
                 enrichment_status = 'IRAC_ENRICHED',
                 two_line_ratio = CASE
-                    WHEN :twoLineRatio IS NOT NULL AND btrim(:twoLineRatio) <> '' THEN :twoLineRatio
+                    WHEN CAST(:twoLineRatio AS VARCHAR) IS NOT NULL AND btrim(CAST(:twoLineRatio AS VARCHAR)) <> '' THEN CAST(:twoLineRatio AS VARCHAR)
                     ELSE two_line_ratio
                 END,
                 topic_slugs = ARRAY(SELECT DISTINCT UNNEST(array_cat(topic_slugs, CAST(:topicSlugs AS TEXT[])))),
@@ -540,21 +561,27 @@ public class PrecedentIndexRepository {
             WHERE authority_id = :targetAuthorityId
         """;
 
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("targetAuthorityId", targetAuthorityId)
-                .addValue("iracJson", iracJson)
-                .addValue("twoLineRatio", curated.twoLineRatio())
-                .addValue("topicSlugs", toPgArrayLiteral(curated.topicSlugs()))
-                .addValue("issueTags", toPgArrayLiteral(curated.issueTags()))
-                .addValue("triggerKeywords", toPgArrayLiteral(curated.triggerKeywords()))
-                .addValue("equivalentCitations", toPgArrayLiteral(curated.equivalentCitations()))
-                .addValue("legalPropositions", toPgArrayLiteral(curated.legalPropositions()));
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("targetAuthorityId", targetAuthorityId)
+                .addVarchar("iracJson", iracJson)
+                .addVarchar("twoLineRatio", curated.twoLineRatio())
+                .addVarchar("topicSlugs", toPgArrayLiteral(curated.topicSlugs()))
+                .addVarchar("issueTags", toPgArrayLiteral(curated.issueTags()))
+                .addVarchar("triggerKeywords", toPgArrayLiteral(curated.triggerKeywords()))
+                .addVarchar("equivalentCitations", toPgArrayLiteral(curated.equivalentCitations()))
+                .addVarchar("legalPropositions", toPgArrayLiteral(curated.legalPropositions()));
 
-        try {
-            namedJdbcTemplate.update(sql, params);
-        } catch (Exception e) {
-            log.warn("Notice enriching R2 record {}: {}", targetAuthorityId, e.getMessage());
-        }
+        PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> {
+                    namedJdbcTemplate.update(sql, params);
+                    return null;
+                },
+                e -> {
+                    log.warn("Notice enriching R2 record {}: {}", targetAuthorityId, e.getMessage());
+                    return null;
+                }
+        );
     }
 
     /**
@@ -582,25 +609,29 @@ public class PrecedentIndexRepository {
             LIMIT :limit
         """;
 
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("wild", wild)
-                .addValue("limit", maxRows);
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("wild", wild)
+                .addInteger("limit", maxRows);
 
-        try {
-            return namedJdbcTemplate.query(sql, params, rowMapper);
-        } catch (Exception e) {
-            log.warn("Notice querying candidate matches for text '{}': {}", textSnippetOrCitation, e.getMessage());
-            return Collections.emptyList();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(sql, params, rowMapper),
+                e -> {
+                    log.warn("Notice querying candidate matches for text '{}': {}", textSnippetOrCitation, e.getMessage());
+                    return Collections.emptyList();
+                }
+        );
     }
 
     public long count() {
-        try {
-            Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM legal_precedent_index", Long.class);
-            return count != null ? count : 0L;
-        } catch (Exception e) {
-            return 0L;
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                jdbcTemplate,
+                () -> {
+                    Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM legal_precedent_index", Long.class);
+                    return count != null ? count : 0L;
+                },
+                e -> 0L
+        );
     }
 
     private PrecedentIndexRecord mapRowToPrecedentIndexRecord(ResultSet rs, int rowNum) throws SQLException {

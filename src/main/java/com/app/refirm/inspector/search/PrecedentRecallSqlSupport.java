@@ -1,5 +1,6 @@
 package com.app.refirm.inspector.search;
 
+import com.app.refirm.core.db.PostgresSafeQueryExecutor;
 import com.app.refirm.inspector.domain.PrecedentSearchCriteria;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
@@ -30,10 +31,10 @@ final class PrecedentRecallSqlSupport {
         int count = Math.min(tokens.size(), 5);
         List<String> predicates = new ArrayList<>(count);
         List<String> sumTerms = new ArrayList<>(count);
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("courtFilter", criteria != null ? criteria.courtCode() : null)
-                .addValue("topicFilter", criteria != null ? criteria.topicSlug() : null)
-                .addValue("issueFilter", criteria != null ? criteria.issueTag() : null);
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("courtFilter", criteria != null ? criteria.courtCode() : null)
+                .addVarchar("topicFilter", criteria != null ? criteria.topicSlug() : null)
+                .addVarchar("issueFilter", criteria != null ? criteria.issueTag() : null);
 
         for (int i = 0; i < count; i++) {
             String paramName = "t" + i;
@@ -156,10 +157,10 @@ final class PrecedentRecallSqlSupport {
             unionTuples.addAll(criteria.expandedActSectionTuples());
         }
 
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("courtFilter", criteria != null ? criteria.courtCode() : null)
-                .addValue("topicFilter", criteria != null ? criteria.topicSlug() : null)
-                .addValue("issueFilter", criteria != null ? criteria.issueTag() : null);
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("courtFilter", criteria != null ? criteria.courtCode() : null)
+                .addVarchar("topicFilter", criteria != null ? criteria.topicSlug() : null)
+                .addVarchar("issueFilter", criteria != null ? criteria.issueTag() : null);
 
         List<String> groupSumTerms = new ArrayList<>(groupCount);
         for (int i = 0; i < groupCount; i++) {
@@ -231,10 +232,10 @@ final class PrecedentRecallSqlSupport {
             LIMIT 80
         """;
 
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("courtFilter", criteria.courtCode())
-                .addValue("topicFilter", criteria.topicSlug())
-                .addValue("issueFilter", criteria.issueTag());
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("courtFilter", criteria.courtCode())
+                .addVarchar("topicFilter", criteria.topicSlug())
+                .addVarchar("issueFilter", criteria.issueTag());
 
         return new SqlWithParams(sql, params);
     }

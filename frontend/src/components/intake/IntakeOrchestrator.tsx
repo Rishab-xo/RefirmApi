@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Field, Textarea } from '@/components/ui/Field';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { StateView } from '@/components/ui/StateView';
 import { getErrorMessage, isAbortError, useApiClient } from '@/lib/api';
 import { submitPipelineBrief } from '@/lib/intake/api';
@@ -78,7 +79,15 @@ export function IntakeOrchestrator() {
   };
 
   return (
-    <div className="fade-in mx-auto max-w-[760px]">
+    <div className="fade-in mx-auto max-w-[820px]">
+      {phase.kind === 'idle' && (
+        <PageHeader
+          eyebrow="Pre-Litigation Assessment"
+          title="AI Case Intake"
+          subtitle="Describe your legal dispute in plain language to receive a statute-grounded assessment across 163 Indian Bare Acts."
+        />
+      )}
+
       {phase.kind === 'submitting' && <IntakeProgressIndicator />}
 
       {phase.kind === 'complete' && (
@@ -108,29 +117,27 @@ export function IntakeOrchestrator() {
       )}
 
       {phase.kind === 'idle' && (
-        <Card className="p-5 shadow-md sm:p-8">
-          <div className="mb-4 flex items-start gap-4">
+        <Card className="p-5 sm:p-8">
+          <div className="mb-5 flex items-start gap-4">
             <div
-              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent-50 text-accent-600"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#963417]/10 text-[#963417]"
               aria-hidden="true"
             >
-              <Scale size={24} />
+              <Scale size={22} />
             </div>
             <div className="min-w-0">
-              <Badge variant="accent" className="mb-2">
-                AI case intake
+              <Badge variant="accent" className="mb-1.5">
+                Two-Pass Pipeline
               </Badge>
-              <h1 className="text-2xl leading-tight font-bold tracking-tight text-gray-900">
+              <h2 className="font-display text-xl leading-tight font-semibold tracking-tight text-[#111110]">
                 Describe your legal dispute
-              </h1>
+              </h2>
             </div>
           </div>
 
-          <p className="mb-6 text-base leading-normal text-gray-500">
-            Provide the facts in plain language. Detail the parties involved (who paid vs. who
-            suffered the breach), and relevant dates and financial amounts. Our pipeline will
-            extract structured facts, pin governing statutes from 163 Bare Acts, and formulate a
-            court-ready pre-litigation assessment.
+          <p className="mb-6 text-sm leading-relaxed text-[#3A3A3A]/75 sm:text-base">
+            Detail the parties involved (who paid vs. who suffered the breach), key dates, and
+            financial amounts so Refirm can extract structured facts and governing provisions.
           </p>
 
           <form onSubmit={handleSubmit}>
@@ -147,7 +154,7 @@ export function IntakeOrchestrator() {
             </Field>
 
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-[#3A3A3A]/65">
                 {trimmed.length.toLocaleString('en-IN')} /{' '}
                 {MAX_NARRATIVE_LENGTH.toLocaleString('en-IN')} characters
               </span>
@@ -165,8 +172,8 @@ export function IntakeOrchestrator() {
             </div>
           </form>
 
-          <div className="mt-6 border-t border-gray-100 pt-5">
-            <p className="mb-3 text-sm font-semibold text-gray-700">
+          <div className="mt-6 border-t border-[#E7E7E4] pt-5">
+            <p className="mb-3 text-sm font-semibold text-[#111110]">
               Or select a sample situation:
             </p>
             <div className="flex flex-col gap-2">
@@ -174,7 +181,7 @@ export function IntakeOrchestrator() {
                 <button
                   key={example}
                   type="button"
-                  className="w-full truncate rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-left text-sm text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-100"
+                  className="w-full truncate rounded-xl border border-[#E7E7E4] bg-[#FAF9F6] px-3.5 py-2.5 text-left text-sm text-[#3A3A3A] transition-colors hover:border-[#963417]/30 hover:bg-[#F3F2EF] hover:text-[#111110]"
                   title={example}
                   onClick={() => setNarrative(example)}
                 >

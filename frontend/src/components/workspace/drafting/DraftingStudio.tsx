@@ -115,22 +115,22 @@ export function DraftingStudio({
   const suggestedTemplate = suggested.data ?? null;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-2.5 sm:px-6">
+    <div className="flex h-full flex-col overflow-hidden bg-transparent">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E7E4]/65 bg-white/55 px-4 py-2.5 backdrop-blur-md sm:px-6">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 uppercase">
-            <Layers size={14} aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#3A3A3A]/70 uppercase">
+            <Layers size={14} className="text-[#963417]" aria-hidden="true" />
             <span>Workspace Drafts ({drafts.length}):</span>
           </span>
           {draftsResource.error ? (
-            <span className="flex items-center gap-2 text-sm text-danger-700" role="alert">
+            <span className="flex items-center gap-2 text-sm text-[#963417]" role="alert">
               <span>{draftsResource.error}</span>
               <Button variant="secondary" size="sm" onClick={draftsResource.reload}>
                 Retry
               </Button>
             </span>
           ) : drafts.length === 0 ? (
-            <span className="text-sm text-gray-500">
+            <span className="text-sm text-[#3A3A3A]/75">
               No drafts yet. Choose a template to create v1.
             </span>
           ) : (
@@ -143,8 +143,8 @@ export function DraftingStudio({
                   className={cn(
                     'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
                     isSelected
-                      ? 'border-gray-900 bg-gray-900 text-white'
-                      : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50',
+                      ? 'border-[#111110] bg-[#111110] text-white'
+                      : 'border-[#E7E7E4] bg-white text-[#3A3A3A] hover:border-[#D4D3CE] hover:bg-[#FAF9F6]',
                   )}
                   aria-current={isSelected ? 'true' : undefined}
                   onClick={() => onSelectDraft(item.draftId)}

@@ -102,13 +102,30 @@ export function Navbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [prevPathname, setPrevPathname] = useState(pathname);
+  const [scrolled, setScrolled] = useState(false);
   const mobileMenuId = useId();
   const hamburgerRef = useRef<HTMLButtonElement>(null);
+  const isLanding = pathname === '/';
 
   if (pathname !== prevPathname) {
     setPrevPathname(pathname);
     setMobileOpen(false);
   }
+
+  useEffect(() => {
+    if (!isLanding) return;
+    const onScroll = () => {
+      const threshold = window.innerWidth >= 768 ? window.innerHeight * 0.45 : 24;
+      setScrolled(window.scrollY > threshold);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [isLanding]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -138,7 +155,16 @@ export function Navbar() {
     );
 
   return (
-    <header className="relative z-[1000] flex h-16 items-center bg-transparent">
+    <header
+      className={cn(
+        'inset-x-0 z-50 flex h-16 items-center border-b transition-colors duration-300',
+        isLanding
+          ? scrolled || mobileOpen
+            ? 'fixed top-0 border-[#E7E7E4] bg-[#F3F2EF]/88 backdrop-blur-md'
+            : 'fixed top-0 border-transparent bg-transparent'
+          : 'relative border-[#E7E7E4] bg-[#F3F2EF]/90 backdrop-blur-md',
+      )}
+    >
       <nav
         className="mx-auto flex w-full max-w-[1320px] items-center justify-between px-4 sm:px-6"
         aria-label="Main"

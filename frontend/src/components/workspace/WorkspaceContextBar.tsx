@@ -36,14 +36,14 @@ export function WorkspaceContextBar({
   if (view === 'home') return null;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs sm:px-6">
-      <div className="flex min-w-0 items-center gap-1.5 text-gray-500">
-        <Briefcase size={13} className="shrink-0 text-gray-400" aria-hidden="true" />
-        <span className="truncate font-medium text-gray-700">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E4]/65 bg-white/55 px-4 py-2 text-xs backdrop-blur-md sm:px-6">
+      <div className="flex min-w-0 items-center gap-1.5 text-[#3A3A3A]/75">
+        <Briefcase size={13} className="shrink-0 text-[#963417]" aria-hidden="true" />
+        <span className="truncate font-medium text-[#3A3A3A]">
           {selectedWorkspaceTitle || 'No matter selected'}
         </span>
-        <ChevronRight size={13} className="shrink-0 text-gray-400" aria-hidden="true" />
-        <span className="font-semibold text-gray-900">{VIEW_LABELS[view]}</span>
+        <ChevronRight size={13} className="shrink-0 text-[#3A3A3A]/45" aria-hidden="true" />
+        <span className="font-semibold text-[#111110]">{VIEW_LABELS[view]}</span>
       </div>
 
       <div className="flex items-center gap-2">

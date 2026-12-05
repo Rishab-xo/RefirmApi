@@ -1,5 +1,6 @@
 package com.app.refirm.inspector.search;
 
+import com.app.refirm.core.db.PostgresSafeQueryExecutor;
 import com.app.refirm.inspector.domain.PrecedentIndexRecord;
 import com.app.refirm.inspector.domain.PrecedentSearchCriteria;
 import com.app.refirm.inspector.repository.PrecedentIndexRepository;
@@ -156,33 +157,38 @@ public class StandardPostgresRecallAdapter implements PrecedentRecallPort {
             LIMIT 40
         """;
 
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("rawQuery", canonicalRaw)
-                .addValue("courtFilter", criteria != null ? criteria.courtCode() : null)
-                .addValue("topicFilter", criteria != null ? criteria.topicSlug() : null)
-                .addValue("issueFilter", criteria != null ? criteria.issueTag() : null);
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("rawQuery", canonicalRaw)
+                .addVarchar("courtFilter", criteria != null ? criteria.courtCode() : null)
+                .addVarchar("topicFilter", criteria != null ? criteria.topicSlug() : null)
+                .addVarchar("issueFilter", criteria != null ? criteria.issueTag() : null);
 
-        List<String> fullQueryHits = Collections.emptyList();
-        try {
-            fullQueryHits = namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("authority_id"));
-        } catch (Exception e) {
-            log.warn("Standard adapter trigram notice: {}", e.getMessage());
-        }
+        List<String> fullQueryHits = PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("authority_id")),
+                e -> {
+                    log.warn("Standard adapter trigram notice: {}", e.getMessage());
+                    return Collections.emptyList();
+                }
+        );
 
         List<String> perTokenHits = Collections.emptyList();
         List<String> distinctiveTokens = PrecedentQuerySanitizer.extractDistinctiveTitleTokens(query);
         PrecedentRecallSqlSupport.SqlWithParams tokenQuery =
                 PrecedentRecallSqlSupport.buildPerTokenTrigramQuery(distinctiveTokens, criteria);
         if (tokenQuery != null) {
-            try {
-                perTokenHits = namedJdbcTemplate.query(
-                        tokenQuery.sql(),
-                        tokenQuery.params(),
-                        (rs, rowNum) -> rs.getString("authority_id")
-                );
-            } catch (Exception e) {
-                log.warn("Standard adapter per-token trigram notice: {}", e.getMessage());
-            }
+            perTokenHits = PostgresSafeQueryExecutor.queryWithSavepoint(
+                    namedJdbcTemplate,
+                    () -> namedJdbcTemplate.query(
+                            tokenQuery.sql(),
+                            tokenQuery.params(),
+                            (rs, rowNum) -> rs.getString("authority_id")
+                    ),
+                    e -> {
+                        log.warn("Standard adapter per-token trigram notice: {}", e.getMessage());
+                        return Collections.emptyList();
+                    }
+            );
         }
 
         return PrecedentRecallSqlSupport.mergeTrigramHits(fullQueryHits, perTokenHits);
@@ -215,21 +221,23 @@ public class StandardPostgresRecallAdapter implements PrecedentRecallPort {
                 WHERE lower(regexp_replace(replace(c, '.', ''), '\\s+', ' ', 'g')) = lower(:normCite)
               )
             )
-            AND (:courtFilter IS NULL OR court_code = :courtFilter)
+            AND (CAST(:courtFilter AS VARCHAR) IS NULL OR court_code = CAST(:courtFilter AS VARCHAR))
             LIMIT 10
         """;
 
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("likeCite", likeCite)
-                .addValue("normCite", cleanNorm)
-                .addValue("courtFilter", criteria != null ? criteria.courtCode() : null);
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("likeCite", likeCite)
+                .addVarchar("normCite", cleanNorm)
+                .addVarchar("courtFilter", criteria != null ? criteria.courtCode() : null);
 
-        try {
-            return namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("authority_id"));
-        } catch (Exception e) {
-            log.warn("Standard adapter exact citation notice: {}", e.getMessage());
-            return Collections.emptyList();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("authority_id")),
+                e -> {
+                    log.warn("Standard adapter exact citation notice: {}", e.getMessage());
+                    return Collections.emptyList();
+                }
+        );
     }
 
     private List<String> recallTuples(SanitizedPrecedentQuery query, PrecedentSearchCriteria criteria) {
@@ -239,16 +247,18 @@ public class StandardPostgresRecallAdapter implements PrecedentRecallPort {
             return Collections.emptyList();
         }
 
-        try {
-            return namedJdbcTemplate.query(
-                    tupleQuery.sql(),
-                    tupleQuery.params(),
-                    (rs, rowNum) -> rs.getString("authority_id")
-            );
-        } catch (Exception e) {
-            log.warn("Standard adapter tuple notice: {}", e.getMessage());
-            return Collections.emptyList();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(
+                        tupleQuery.sql(),
+                        tupleQuery.params(),
+                        (rs, rowNum) -> rs.getString("authority_id")
+                ),
+                e -> {
+                    log.warn("Standard adapter tuple notice: {}", e.getMessage());
+                    return Collections.emptyList();
+                }
+        );
     }
 
     private List<String> recallText(SanitizedPrecedentQuery query, PrecedentSearchCriteria criteria) {
@@ -261,40 +271,46 @@ public class StandardPostgresRecallAdapter implements PrecedentRecallPort {
                    ts_rank_cd(search_vector, websearch_to_tsquery('english', :lexicalQuery)) AS rank_score
             FROM legal_precedent_index
             WHERE search_vector @@ websearch_to_tsquery('english', :lexicalQuery)
-              AND (:courtFilter IS NULL OR court_code = :courtFilter)
-              AND (:topicFilter IS NULL OR :topicFilter = ANY(topic_slugs))
-              AND (:issueFilter IS NULL OR :issueFilter = ANY(issue_tags))
+              AND (CAST(:courtFilter AS VARCHAR) IS NULL OR court_code = CAST(:courtFilter AS VARCHAR))
+              AND (CAST(:topicFilter AS VARCHAR) IS NULL OR CAST(:topicFilter AS VARCHAR) = ANY(topic_slugs))
+              AND (CAST(:issueFilter AS VARCHAR) IS NULL OR CAST(:issueFilter AS VARCHAR) = ANY(issue_tags))
             ORDER BY rank_score DESC
             LIMIT 80
         """;
 
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("lexicalQuery", query.sanitizedLexicalQuery().trim())
-                .addValue("courtFilter", criteria != null ? criteria.courtCode() : null)
-                .addValue("topicFilter", criteria != null ? criteria.topicSlug() : null)
-                .addValue("issueFilter", criteria != null ? criteria.issueTag() : null);
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("lexicalQuery", query.sanitizedLexicalQuery().trim())
+                .addVarchar("courtFilter", criteria != null ? criteria.courtCode() : null)
+                .addVarchar("topicFilter", criteria != null ? criteria.topicSlug() : null)
+                .addVarchar("issueFilter", criteria != null ? criteria.issueTag() : null);
 
-        try {
-            return namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("authority_id"));
-        } catch (Exception e) {
-            log.warn("Standard adapter text notice: {}", e.getMessage());
-            return Collections.emptyList();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("authority_id")),
+                e -> {
+                    log.warn("Standard adapter text notice: {}", e.getMessage());
+                    return Collections.emptyList();
+                }
+        );
     }
 
     private Map<String, PrecedentIndexRecord> batchHydrate(List<String> ids) {
         if (ids == null || ids.isEmpty()) return Collections.emptyMap();
         String sql = "SELECT * FROM legal_precedent_index WHERE authority_id = ANY(CAST(:ids AS TEXT[]))";
         MapSqlParameterSource params = new MapSqlParameterSource("ids", ids.toArray(new String[0]));
-        try {
-            List<PrecedentIndexRecord> records = namedJdbcTemplate.query(sql, params, precedentRepository.getRowMapper());
-            Map<String, PrecedentIndexRecord> map = new HashMap<>();
-            for (PrecedentIndexRecord r : records) map.put(r.authorityId(), r);
-            return map;
-        } catch (Exception e) {
-            log.warn("Standard adapter hydrate notice: {}", e.getMessage());
-            return Collections.emptyMap();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> {
+                    List<PrecedentIndexRecord> records = namedJdbcTemplate.query(sql, params, precedentRepository.getRowMapper());
+                    Map<String, PrecedentIndexRecord> map = new HashMap<>();
+                    for (PrecedentIndexRecord r : records) map.put(r.authorityId(), r);
+                    return map;
+                },
+                e -> {
+                    log.warn("Standard adapter hydrate notice: {}", e.getMessage());
+                    return Collections.emptyMap();
+                }
+        );
     }
 
     private List<String> recallBrowseCandidates(PrecedentSearchCriteria criteria) {
@@ -302,15 +318,17 @@ public class StandardPostgresRecallAdapter implements PrecedentRecallPort {
         if (browseQuery == null) {
             return Collections.emptyList();
         }
-        try {
-            return namedJdbcTemplate.query(
-                    browseQuery.sql(),
-                    browseQuery.params(),
-                    (rs, rowNum) -> rs.getString("authority_id")
-            );
-        } catch (Exception e) {
-            log.warn("Standard adapter browse notice: {}", e.getMessage());
-            return Collections.emptyList();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(
+                        browseQuery.sql(),
+                        browseQuery.params(),
+                        (rs, rowNum) -> rs.getString("authority_id")
+                ),
+                e -> {
+                    log.warn("Standard adapter browse notice: {}", e.getMessage());
+                    return Collections.emptyList();
+                }
+        );
     }
 }

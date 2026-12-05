@@ -1,5 +1,6 @@
 package com.app.refirm.inspector.service;
 
+import com.app.refirm.core.db.PostgresSafeQueryExecutor;
 import com.app.refirm.inspector.domain.CorpusPrecedentEntry;
 import com.app.refirm.inspector.domain.PrecedentIndexRecord;
 import com.app.refirm.inspector.domain.PrecedentSearchCriteria;
@@ -67,19 +68,25 @@ public class JudgmentLibraryService {
             long scCount = 0;
 
             if (namedJdbcTemplate != null) {
-                try {
-                    MapSqlParameterSource params = new MapSqlParameterSource("topicSlug", topic.topicSlug());
-                    Long total = namedJdbcTemplate.queryForObject(
-                            "SELECT COUNT(*) FROM legal_precedent_index WHERE :topicSlug = ANY(topic_slugs)",
-                            params, Long.class);
-                    Long sc = namedJdbcTemplate.queryForObject(
-                            "SELECT COUNT(*) FROM legal_precedent_index WHERE :topicSlug = ANY(topic_slugs) AND court_code = 'SC'",
-                            params, Long.class);
-                    totalCount = total != null ? total : 0;
-                    scCount = sc != null ? sc : 0;
-                } catch (Exception e) {
-                    log.warn("Could not query DB topic counts for {}: {}", topic.topicSlug(), e.getMessage());
-                }
+                MapSqlParameterSource params = PostgresSafeQueryExecutor.params().addVarchar("topicSlug", topic.topicSlug());
+                long[] counts = PostgresSafeQueryExecutor.queryWithSavepoint(
+                        namedJdbcTemplate,
+                        () -> {
+                            Long total = namedJdbcTemplate.queryForObject(
+                                    "SELECT COUNT(*) FROM legal_precedent_index WHERE :topicSlug = ANY(topic_slugs)",
+                                    params, Long.class);
+                            Long sc = namedJdbcTemplate.queryForObject(
+                                    "SELECT COUNT(*) FROM legal_precedent_index WHERE :topicSlug = ANY(topic_slugs) AND court_code = 'SC'",
+                                    params, Long.class);
+                            return new long[]{total != null ? total : 0L, sc != null ? sc : 0L};
+                        },
+                        e -> {
+                            log.warn("Could not query DB topic counts for {}: {}", topic.topicSlug(), e.getMessage());
+                            return new long[]{0L, 0L};
+                        }
+                );
+                totalCount = counts[0];
+                scCount = counts[1];
             }
 
             // In-memory fallback if DB returned 0 or was offline
@@ -126,17 +133,22 @@ public class JudgmentLibraryService {
             for (PariMateriaCrosswalkService.IssuePillDefinition pill : topic.issuePills()) {
                 long count = 0;
                 if (namedJdbcTemplate != null) {
-                    try {
-                        MapSqlParameterSource params = new MapSqlParameterSource()
-                                .addValue("topicSlug", topicSlug)
-                                .addValue("issueSlug", pill.issueSlug());
-                        Long c = namedJdbcTemplate.queryForObject(
-                                "SELECT COUNT(*) FROM legal_precedent_index WHERE :topicSlug = ANY(topic_slugs) AND :issueSlug = ANY(issue_tags)",
-                                params, Long.class);
-                        count = c != null ? c : 0;
-                    } catch (Exception e) {
-                        log.warn("Could not query issue pill count for {}: {}", pill.issueSlug(), e.getMessage());
-                    }
+                    MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                            .addVarchar("topicSlug", topicSlug)
+                            .addVarchar("issueSlug", pill.issueSlug());
+                    count = PostgresSafeQueryExecutor.queryWithSavepoint(
+                            namedJdbcTemplate,
+                            () -> {
+                                Long c = namedJdbcTemplate.queryForObject(
+                                        "SELECT COUNT(*) FROM legal_precedent_index WHERE :topicSlug = ANY(topic_slugs) AND :issueSlug = ANY(issue_tags)",
+                                        params, Long.class);
+                                return c != null ? c : 0L;
+                            },
+                            e -> {
+                                log.warn("Could not query issue pill count for {}: {}", pill.issueSlug(), e.getMessage());
+                                return 0L;
+                            }
+                    );
                 }
                 pillCounts.add(new IssuePillCount(pill.issueSlug(), pill.label(), count));
             }

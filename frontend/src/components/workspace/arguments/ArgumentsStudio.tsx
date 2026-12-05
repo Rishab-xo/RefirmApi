@@ -227,7 +227,7 @@ export function ArgumentsStudio({
   const showSheetPane = Boolean(sheetId);
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-white">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-transparent">
       <div
         className={cn(
           'grid min-h-0 flex-1 grid-cols-1 overflow-hidden',
@@ -238,18 +238,20 @@ export function ArgumentsStudio({
           className="relative flex min-h-0 flex-col overflow-hidden"
           aria-label="Arguments conversation"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-3 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E7E4]/65 bg-white/55 px-4 py-3 backdrop-blur-md sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <div
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gray-900 text-white"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#111110] text-white"
                 aria-hidden="true"
               >
                 <Gavel size={15} />
               </div>
               <div className="min-w-0">
-                <h1 className="truncate text-md font-bold text-gray-900">{matterTitle}</h1>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-                  <label className="text-xs font-medium text-gray-500" htmlFor={domainId}>
+                <h1 className="font-display truncate text-md font-semibold text-[#111110]">
+                  {matterTitle}
+                </h1>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#3A3A3A]/75">
+                  <label className="text-xs font-medium text-[#3A3A3A]/75" htmlFor={domainId}>
                     Domain:
                   </label>
                   <Select
@@ -264,7 +266,7 @@ export function ArgumentsStudio({
                       </option>
                     ))}
                   </Select>
-                  <label className="text-xs font-medium text-gray-500" htmlFor={perspectiveId}>
+                  <label className="text-xs font-medium text-[#3A3A3A]/75" htmlFor={perspectiveId}>
                     Perspective:
                   </label>
                   <Select
@@ -361,22 +363,22 @@ export function ArgumentsStudio({
             aria-busy={isThinking}
           >
             {messages.length === 0 && !isThinking && (
-              <div className="my-auto flex flex-col items-center gap-3 py-8 text-center">
+              <div className="my-auto flex flex-col items-center gap-3 rounded-2xl border border-white/85 bg-white/75 px-6 py-10 text-center shadow-[0_10px_30px_rgba(150,52,23,0.05)] backdrop-blur-md">
                 <div
-                  className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-accent-50 text-accent-600"
+                  className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#963417]/10 text-[#963417]"
                   aria-hidden="true"
                 >
                   <Scale size={24} />
                 </div>
-                <h2 className="text-2xl font-bold tracking-tight text-gray-900">
+                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#111110]">
                   Courtroom Arguments Studio
                 </h2>
-                <p className="max-w-[52ch] text-base text-gray-500">
+                <p className="max-w-[52ch] text-base text-[#3A3A3A]/75">
                   Formulate courtroom submissions, anticipate questions from the bench, and build
                   statutory counter-rebuttals.
                 </p>
                 {workspaceId && (
-                  <p className="text-xs text-gray-400">
+                  <p className="text-xs text-[#3A3A3A]/55">
                     Earlier conversations for this matter are in its chat history.
                   </p>
                 )}
@@ -390,7 +392,7 @@ export function ArgumentsStudio({
             {messages.map((message) =>
               message.role === 'user' ? (
                 <div key={message.id} className="flex w-full justify-end">
-                  <div className="max-w-[680px] rounded-lg bg-gray-100 px-5 py-3.5 text-base leading-normal text-gray-900">
+                  <div className="max-w-[680px] rounded-2xl border border-[#E7E7E4] bg-white px-5 py-3.5 text-base leading-normal text-[#111110] shadow-xs">
                     <p className="whitespace-pre-wrap">{message.text}</p>
                   </div>
                 </div>
@@ -405,7 +407,7 @@ export function ArgumentsStudio({
 
             {isThinking && (
               <div className="flex w-full justify-start">
-                <Card className="w-full max-w-[760px] border-dashed bg-gray-50">
+                <Card className="w-full max-w-[760px] border-dashed bg-white">
                   <AiProgress label="Analyzing statutory grounds…" />
                 </Card>
               </div>
@@ -414,13 +416,13 @@ export function ArgumentsStudio({
           </div>
 
           <form
-            className="border-t border-gray-100 bg-white px-4 py-3 sm:px-6"
+            className="bg-transparent px-4 pt-2 pb-3 sm:px-6"
             onSubmit={(event) => void send(event)}
           >
-            <div className="mx-auto flex w-full max-w-[760px] flex-col rounded-lg border border-gray-200 bg-white px-4 pt-3 pb-2 shadow-sm">
+            <div className="mx-auto flex w-full max-w-[760px] flex-col rounded-2xl border border-white/85 bg-white/78 shadow-[0_12px_36px_rgba(150,52,23,0.07)] backdrop-blur-xl transition-all focus-within:border-[#963417]/40 focus-within:bg-white/92 focus-within:shadow-[0_14px_36px_-10px_rgba(150,52,23,0.14)]">
               <textarea
-                rows={1}
-                className="min-h-6 w-full resize-none bg-transparent text-base leading-normal text-gray-900 outline-none placeholder:text-gray-400"
+                rows={2}
+                className="min-h-[68px] w-full resize-none bg-transparent px-5 pt-4 pb-2 text-[15px] leading-relaxed text-[#111110] outline-none placeholder:text-[#3A3A3A]/50"
                 placeholder="Present an argument, ask a legal question, or submit an adversary contention..."
                 aria-label="Message the Arguments assistant"
                 maxLength={MAX_PROMPT_LENGTH}
@@ -433,15 +435,15 @@ export function ArgumentsStudio({
                   }
                 }}
               />
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-xs text-gray-400">Shift+Enter for new line</span>
+              <div className="flex items-center justify-between gap-2 border-t border-[#E7E7E4]/70 px-4 py-2.5">
+                <span className="text-xs text-[#3A3A3A]/55">Shift+Enter for new line</span>
                 <button
                   type="submit"
                   className={cn(
                     'inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors',
                     input.trim() && !isThinking
-                      ? 'bg-gray-900 text-white hover:bg-gray-800'
-                      : 'cursor-not-allowed bg-gray-100 text-gray-400',
+                      ? 'bg-[#111110] text-white hover:bg-[#232323]'
+                      : 'cursor-not-allowed bg-[#E7E7E4] text-[#9E9D97]',
                   )}
                   disabled={!input.trim() || isThinking}
                   aria-label="Send"
@@ -450,7 +452,7 @@ export function ArgumentsStudio({
                 </button>
               </div>
             </div>
-            <div className="mt-2 text-center text-xs text-gray-400">
+            <div className="mt-2 text-center text-xs text-[#3A3A3A]/55">
               Refirm can make mistakes. Verify important statutory citations independently.
             </div>
           </form>
@@ -590,10 +592,10 @@ function SheetPane({
 
   return (
     <aside
-      className="flex min-h-0 flex-col border-t border-gray-200 bg-gray-50 lg:border-t-0 lg:border-l"
+      className="flex min-h-0 flex-col border-t border-[#E7E7E4] bg-[#FAF9F6] lg:border-t-0 lg:border-l"
       aria-label="Courtroom argument sheet"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-[#E7E7E4] bg-white px-4 py-3">
         <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-900">
           <Scale size={15} className="shrink-0 text-accent-600" aria-hidden="true" />
           <span className="truncate">

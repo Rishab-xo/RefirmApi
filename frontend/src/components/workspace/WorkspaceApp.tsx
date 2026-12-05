@@ -345,6 +345,7 @@ export function WorkspaceApp() {
     toggleTemporary: () => setTemporary((value) => !value),
     isSending,
     send: () => void sendPrompt(input, mode),
+    submitText: (text, overrideMode) => void sendPrompt(text, overrideMode ?? mode),
     workspaces,
     selectedWorkspaceId: workspaceId,
     selectedWorkspaceTitle: selectedTitle,
@@ -370,7 +371,13 @@ export function WorkspaceApp() {
 
     switch (view) {
       case 'home':
-        return <WorkspaceHome prompt={prompt} onTask={handleTask} />;
+        return (
+          <WorkspaceHome
+            prompt={prompt}
+            onTask={handleTask}
+            onNavigateView={(target) => go(target)}
+          />
+        );
       case 'chat':
         if (workspaceId && detail.error && !workspace) {
           return (
@@ -607,7 +614,7 @@ export function WorkspaceApp() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[#F3F2EF] text-[#111110]">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-transparent text-[#111110]">
       <input ref={fileInputRef} type="file" accept={PDF_ACCEPT} hidden onChange={handleAttach} />
 
       <WorkspaceContextBar
@@ -647,8 +654,8 @@ function WorkspaceEmptyState({
 }) {
   return (
     <div className="h-full flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-[560px] px-4 py-12">
-        <div className="rounded-lg border border-[#E7E7E4] bg-white p-2 shadow-sm">
+      <div className="mx-auto max-w-[600px] px-4 py-12 sm:px-6">
+        <div className="rounded-2xl border border-white/85 bg-white/75 p-2 shadow-[0_10px_30px_rgba(150,52,23,0.05)] backdrop-blur-md">
           <StateView
             kind="empty"
             accentIcon
@@ -681,7 +688,7 @@ function WorkspaceEmptyState({
           />
         </div>
         {matters && matters.length > 0 && (
-          <ul className="mt-4 flex list-none flex-col divide-y divide-[#E7E7E4] rounded-lg border border-[#E7E7E4] bg-white">
+          <ul className="mt-4 flex list-none flex-col divide-y divide-[#E7E7E4]/70 overflow-hidden rounded-2xl border border-white/85 bg-white/75 shadow-[0_10px_30px_rgba(150,52,23,0.05)] backdrop-blur-md">
             {matters.map((matter) => (
               <li key={matter.id}>
                 <button
@@ -712,8 +719,8 @@ function WorkspaceErrorState({
 }) {
   return (
     <div className="h-full flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-[560px] px-4 py-12">
-        <div className="rounded-lg border border-[#963417]/25 bg-white p-2 shadow-sm">
+      <div className="mx-auto max-w-[600px] px-4 py-12 sm:px-6">
+        <div className="rounded-2xl border border-[#963417]/25 bg-white/75 p-2 shadow-[0_10px_30px_rgba(150,52,23,0.05)] backdrop-blur-md">
           <StateView
             kind="error"
             title={title}

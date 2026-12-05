@@ -2,12 +2,21 @@
 
 import { useAuth } from '@clerk/nextjs';
 import { useParams, useRouter } from 'next/navigation';
-import { createContext, use, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { ConfirmDeleteDialog, type DeleteTarget } from '@/components/workspace/ConfirmDeleteDialog';
 import { MatterFormDialog } from '@/components/workspace/MatterFormDialog';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useApiClient } from '@/lib/api';
-import { listWorkspaces } from '@/lib/workspaces/api';
+import { getMatterDashboard, listWorkspaces } from '@/lib/workspaces/api';
 import type { WorkspaceSummaryItem } from '@/lib/workspaces/types';
 import { workspaceHref } from '@/lib/workspaces/view';
 
@@ -18,17 +27,31 @@ export interface TemporaryBannerState {
   onSaveTemporary?: () => void;
 }
 
+export interface WorkspaceGlanceMetrics {
+  mattersCount: number;
+  recentMattersThisMonth: number;
+  documentsCount: number;
+  upcomingHearingsCount: number;
+  nextHearingDate: string | null;
+  loading: boolean;
+}
+
 interface WorkspaceShellContextValue {
   workspaces: WorkspaceSummaryItem[];
   workspacesLoading: boolean;
   workspacesError: string | null;
   reloadWorkspaces: () => void;
+  glanceMetrics: WorkspaceGlanceMetrics;
   isSignedIn: boolean;
   activeWorkspaceId: string | null;
   activeMatterTitle: string | null;
   setActiveMatterTitle: (title: string | null) => void;
   temporaryBanner: TemporaryBannerState | null;
   setTemporaryBanner: (state: TemporaryBannerState | null) => void;
+  assistantOpen: boolean;
+  setAssistantOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
+  upgradeOpen: boolean;
+  setUpgradeOpen: (open: boolean) => void;
   openNewMatterDialog: (promoteWorkspaceId?: string | null) => void;
   confirmDeleteWorkspace: (target: DeleteTarget) => void;
   notifyDeleted: (workspaceId: string) => void;
@@ -60,6 +83,96 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [activeMatterTitle, setActiveMatterTitle] = useState<string | null>(null);
   const [temporaryBanner, setTemporaryBanner] = useState<TemporaryBannerState | null>(null);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+
+  // Aggregate real document & upcoming hearing metrics from user's Case Project matters.
+  const caseMatters = useMemo(
+    () => workspaces.filter((ws) => ws.mode === 'CASE_PROJECT'),
+    [workspaces],
+  );
+  const matterIdsKey = useMemo(
+    () =>
+      caseMatters
+        .slice(0, 10)
+        .map((m) => m.workspaceId)
+        .join(','),
+    [caseMatters],
+  );
+
+  const [dashboardStats, setDashboardStats] = useState<{
+    key: string;
+    documentsCount: number;
+    upcomingHearingsCount: number;
+    nextHearingDate: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn || !matterIdsKey) return;
+    const ids = matterIdsKey.split(',').filter(Boolean);
+    const controller = new AbortController();
+
+    void Promise.allSettled(
+      ids.map((id) => getMatterDashboard(client, id, controller.signal)),
+    ).then((results) => {
+      if (controller.signal.aborted) return;
+
+      let docs = 0;
+      let hearings = 0;
+      let earliestTime = Number.POSITIVE_INFINITY;
+      let earliestDate: string | null = null;
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+
+      for (const res of results) {
+        if (res.status !== 'fulfilled') continue;
+        const dash = res.value;
+        docs += dash.statsSubtitle?.filesCount ?? dash.files.length;
+        for (const courtCase of dash.courtCasesTracked) {
+          if (!courtCase.nextHearingDate) continue;
+          const parsed = new Date(courtCase.nextHearingDate);
+          if (Number.isNaN(parsed.getTime())) continue;
+          if (parsed.getTime() >= startOfToday.getTime()) {
+            hearings += 1;
+            if (parsed.getTime() < earliestTime) {
+              earliestTime = parsed.getTime();
+              earliestDate = courtCase.nextHearingDate;
+            }
+          }
+        }
+      }
+
+      setDashboardStats({
+        key: matterIdsKey,
+        documentsCount: docs,
+        upcomingHearingsCount: hearings,
+        nextHearingDate: earliestDate,
+      });
+    });
+
+    return () => controller.abort();
+  }, [client, isLoaded, isSignedIn, matterIdsKey]);
+
+  const glanceMetrics = useMemo<WorkspaceGlanceMetrics>(() => {
+    const now = new Date();
+    const recentMattersThisMonth = caseMatters.filter((m) => {
+      if (!m.updatedAt) return false;
+      const d = new Date(m.updatedAt);
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    }).length;
+
+    const synced = Boolean(matterIdsKey) && dashboardStats?.key === matterIdsKey;
+    return {
+      mattersCount: caseMatters.length,
+      recentMattersThisMonth,
+      documentsCount: synced ? (dashboardStats?.documentsCount ?? 0) : 0,
+      upcomingHearingsCount: synced ? (dashboardStats?.upcomingHearingsCount ?? 0) : 0,
+      nextHearingDate: synced ? (dashboardStats?.nextHearingDate ?? null) : null,
+      loading:
+        Boolean(isLoaded && isSignedIn) &&
+        (workspaceList.loading || (Boolean(matterIdsKey) && !synced)),
+    };
+  }, [caseMatters, dashboardStats, isLoaded, isSignedIn, matterIdsKey, workspaceList.loading]);
 
   const newChatHandlerRef = useRef<(() => void) | null>(null);
   const matterSavedHandlerRef = useRef<((workspaceId: string) => void) | null>(null);
@@ -106,12 +219,17 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
       workspacesLoading: Boolean(isLoaded && isSignedIn && workspaceList.loading),
       workspacesError: isLoaded && isSignedIn ? workspaceList.error : null,
       reloadWorkspaces: workspaceList.reload,
+      glanceMetrics,
       isSignedIn: Boolean(isLoaded && isSignedIn),
       activeWorkspaceId,
       activeMatterTitle,
       setActiveMatterTitle,
       temporaryBanner,
       setTemporaryBanner,
+      assistantOpen,
+      setAssistantOpen,
+      upgradeOpen,
+      setUpgradeOpen,
       openNewMatterDialog,
       confirmDeleteWorkspace,
       notifyDeleted,
@@ -127,9 +245,12 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
       workspaceList.loading,
       workspaceList.error,
       workspaceList.reload,
+      glanceMetrics,
       activeWorkspaceId,
       activeMatterTitle,
       temporaryBanner,
+      assistantOpen,
+      upgradeOpen,
       openNewMatterDialog,
       confirmDeleteWorkspace,
       notifyDeleted,
@@ -168,6 +289,6 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
 
 export function useWorkspaceShell(): WorkspaceShellContextValue {
   const ctx = use(WorkspaceShellContext);
-  if (!ctx) throw new Error('useWorkspaceShell must be used inside <WorkspaceShellProvider>.');
+  if (!ctx) throw new Error('useWorkspaceShell must be used within WorkspaceShellProvider');
   return ctx;
 }

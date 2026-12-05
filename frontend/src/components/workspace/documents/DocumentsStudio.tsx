@@ -59,39 +59,47 @@ export function DocumentsStudio({
   const titleId = useId();
 
   return (
-    <div className="mx-auto max-w-[1120px] px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
       <PageHeader
+        eyebrow="Document Vault"
         title="Documents"
         subtitle="Bring documents into Refirm, make scans searchable, and keep them with your matters."
+        actions={
+          <Button variant="primary" size="md" onClick={() => setUploadOpen(true)}>
+            <Upload size={15} aria-hidden="true" />
+            <span>Upload PDF</span>
+          </Button>
+        }
       />
 
-      <div className="mb-8 flex flex-col gap-3">
+      <div className="mb-8">
         <button
           type="button"
-          className="card card-interactive flex items-start gap-4 text-left"
+          className="card card-interactive flex w-full items-start gap-4 text-left"
           onClick={() => setUploadOpen(true)}
         >
           <div
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-accent-50 text-accent-600"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#963417]/8 text-[#963417]"
             aria-hidden="true"
           >
             <Upload size={20} />
           </div>
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">Upload &amp; OCR a document</h2>
-            <p className="mt-1 text-base text-gray-500">
+            <h2 className="font-display text-lg font-semibold text-[#111110]">
+              Upload &amp; OCR a document
+            </h2>
+            <p className="mt-1 text-sm text-[#3A3A3A]/75">
               Turn scanned PDFs and court records into searchable working legal documents
             </p>
           </div>
         </button>
-
-        <p className="text-xs text-gray-400">
-          Coming soon: Legal document translation that preserves structure and legal terms.
-        </p>
       </div>
 
       <section aria-labelledby="your-docs-heading">
-        <h2 className="mb-4 text-lg font-semibold text-gray-900" id="your-docs-heading">
+        <h2
+          className="font-display mb-4 text-lg font-semibold text-[#111110]"
+          id="your-docs-heading"
+        >
           Your documents
         </h2>
 
@@ -103,6 +111,7 @@ export function DocumentsStudio({
           <Card>
             <StateView
               kind="empty"
+              accentIcon
               icon={<FileText size={24} aria-hidden="true" />}
               title="No documents yet"
               text={
@@ -113,27 +122,27 @@ export function DocumentsStudio({
             />
           </Card>
         ) : (
-          <Card className="p-0 overflow-hidden">
-            <ul className="flex list-none flex-col divide-y divide-gray-100">
+          <Card className="overflow-hidden p-0">
+            <ul className="flex list-none flex-col divide-y divide-[#E7E7E4]">
               {documents.map((doc) => {
                 const status = statusInfo(doc);
                 return (
                   <li
                     key={doc.documentId}
-                    className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-gray-50"
+                    className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-[#FAF9F6]"
                   >
                     <div className="flex min-w-0 items-center gap-3.5">
                       <div
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-gray-100 text-gray-600"
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F3F2EF] text-[#3A3A3A]"
                         aria-hidden="true"
                       >
                         <FileText size={20} />
                       </div>
                       <div className="min-w-0">
-                        <strong className="block truncate text-base font-semibold text-gray-900">
+                        <strong className="block truncate text-base font-semibold text-[#111110]">
                           {doc.fileName}
                         </strong>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#3A3A3A]/75">
                           <span>
                             {doc.totalPages} page{doc.totalPages !== 1 ? 's' : ''}
                           </span>

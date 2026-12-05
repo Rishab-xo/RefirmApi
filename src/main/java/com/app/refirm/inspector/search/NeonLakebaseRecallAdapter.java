@@ -1,5 +1,6 @@
 package com.app.refirm.inspector.search;
 
+import com.app.refirm.core.db.PostgresSafeQueryExecutor;
 import com.app.refirm.inspector.domain.PrecedentIndexRecord;
 import com.app.refirm.inspector.domain.PrecedentSearchCriteria;
 import com.app.refirm.inspector.repository.PrecedentIndexRepository;
@@ -215,33 +216,38 @@ public class NeonLakebaseRecallAdapter implements PrecedentRecallPort {
             LIMIT 40
         """;
 
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("rawQuery", canonicalRaw)
-                .addValue("courtFilter", criteria != null ? criteria.courtCode() : null)
-                .addValue("topicFilter", criteria != null ? criteria.topicSlug() : null)
-                .addValue("issueFilter", criteria != null ? criteria.issueTag() : null);
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("rawQuery", canonicalRaw)
+                .addVarchar("courtFilter", criteria != null ? criteria.courtCode() : null)
+                .addVarchar("topicFilter", criteria != null ? criteria.topicSlug() : null)
+                .addVarchar("issueFilter", criteria != null ? criteria.issueTag() : null);
 
-        List<String> fullQueryHits = Collections.emptyList();
-        try {
-            fullQueryHits = namedJdbcTemplate.query(fullQuerySql, params, (rs, rowNum) -> rs.getString("authority_id"));
-        } catch (Exception e) {
-            log.warn("Notice in Channel 1 (Trigram): {}", e.getMessage());
-        }
+        List<String> fullQueryHits = PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(fullQuerySql, params, (rs, rowNum) -> rs.getString("authority_id")),
+                e -> {
+                    log.warn("Notice in Channel 1 (Trigram): {}", e.getMessage());
+                    return Collections.emptyList();
+                }
+        );
 
         List<String> perTokenHits = Collections.emptyList();
         List<String> distinctiveTokens = PrecedentQuerySanitizer.extractDistinctiveTitleTokens(query);
         PrecedentRecallSqlSupport.SqlWithParams tokenQuery =
                 PrecedentRecallSqlSupport.buildPerTokenTrigramQuery(distinctiveTokens, criteria);
         if (tokenQuery != null) {
-            try {
-                perTokenHits = namedJdbcTemplate.query(
-                        tokenQuery.sql(),
-                        tokenQuery.params(),
-                        (rs, rowNum) -> rs.getString("authority_id")
-                );
-            } catch (Exception e) {
-                log.warn("Notice in Channel 1 (Per-Token word_similarity): {}", e.getMessage());
-            }
+            perTokenHits = PostgresSafeQueryExecutor.queryWithSavepoint(
+                    namedJdbcTemplate,
+                    () -> namedJdbcTemplate.query(
+                            tokenQuery.sql(),
+                            tokenQuery.params(),
+                            (rs, rowNum) -> rs.getString("authority_id")
+                    ),
+                    e -> {
+                        log.warn("Notice in Channel 1 (Per-Token word_similarity): {}", e.getMessage());
+                        return Collections.emptyList();
+                    }
+            );
         }
 
         return PrecedentRecallSqlSupport.mergeTrigramHits(fullQueryHits, perTokenHits);
@@ -278,17 +284,19 @@ public class NeonLakebaseRecallAdapter implements PrecedentRecallPort {
             LIMIT 10
         """;
 
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("likeCite", likeCite)
-                .addValue("normCite", cleanNorm)
-                .addValue("courtFilter", criteria != null ? criteria.courtCode() : null);
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("likeCite", likeCite)
+                .addVarchar("normCite", cleanNorm)
+                .addVarchar("courtFilter", criteria != null ? criteria.courtCode() : null);
 
-        try {
-            return namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("authority_id"));
-        } catch (Exception e) {
-            log.warn("Notice in Channel 1 exact citation lookup: {}", e.getMessage());
-            return Collections.emptyList();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("authority_id")),
+                e -> {
+                    log.warn("Notice in Channel 1 exact citation lookup: {}", e.getMessage());
+                    return Collections.emptyList();
+                }
+        );
     }
 
     private List<String> recallChannel2Tuples(SanitizedPrecedentQuery query, PrecedentSearchCriteria criteria) {
@@ -298,16 +306,18 @@ public class NeonLakebaseRecallAdapter implements PrecedentRecallPort {
             return Collections.emptyList();
         }
 
-        try {
-            return namedJdbcTemplate.query(
-                    tupleQuery.sql(),
-                    tupleQuery.params(),
-                    (rs, rowNum) -> rs.getString("authority_id")
-            );
-        } catch (Exception e) {
-            log.warn("Notice in Channel 2 (Tuple GIN): {}", e.getMessage());
-            return Collections.emptyList();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(
+                        tupleQuery.sql(),
+                        tupleQuery.params(),
+                        (rs, rowNum) -> rs.getString("authority_id")
+                ),
+                e -> {
+                    log.warn("Notice in Channel 2 (Tuple GIN): {}", e.getMessage());
+                    return Collections.emptyList();
+                }
+        );
     }
 
     private List<String> recallChannel3BM25(SanitizedPrecedentQuery query, PrecedentSearchCriteria criteria) {
@@ -322,38 +332,42 @@ public class NeonLakebaseRecallAdapter implements PrecedentRecallPort {
                 (criteria.issueTag() != null && !criteria.issueTag().isBlank())
         );
 
-        try {
-            if (hasFilter) {
-                jdbcTemplate.execute("SET LOCAL lakebase_bm25.prefilter = on;");
-            } else {
-                jdbcTemplate.execute("SET LOCAL lakebase_bm25.default_limit = 100;");
-            }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> {
+                    if (hasFilter) {
+                        jdbcTemplate.execute("SET LOCAL lakebase_bm25.prefilter = on;");
+                    } else {
+                        jdbcTemplate.execute("SET LOCAL lakebase_bm25.default_limit = 100;");
+                    }
 
-            String sql = """
-                WITH bm25_res AS (
-                    SELECT authority_id,
-                           (search_vector <@> to_bm25query(to_tsvector('english', :lexicalQuery), 'idx_lpi_search_bm25'::regclass)) AS bm25_score
-                    FROM legal_precedent_index
-                    WHERE (CAST(:courtFilter AS VARCHAR) IS NULL OR court_code = CAST(:courtFilter AS VARCHAR))
-                      AND (CAST(:topicFilter AS VARCHAR) IS NULL OR CAST(:topicFilter AS VARCHAR) = ANY(topic_slugs))
-                      AND (CAST(:issueFilter AS VARCHAR) IS NULL OR CAST(:issueFilter AS VARCHAR) = ANY(issue_tags))
-                    ORDER BY bm25_score ASC
-                    LIMIT 80
-                )
-                SELECT authority_id FROM bm25_res WHERE bm25_score < 0
-            """;
+                    String sql = """
+                        WITH bm25_res AS (
+                            SELECT authority_id,
+                                   (search_vector <@> to_bm25query(to_tsvector('english', :lexicalQuery), 'idx_lpi_search_bm25'::regclass)) AS bm25_score
+                            FROM legal_precedent_index
+                            WHERE (CAST(:courtFilter AS VARCHAR) IS NULL OR court_code = CAST(:courtFilter AS VARCHAR))
+                              AND (CAST(:topicFilter AS VARCHAR) IS NULL OR CAST(:topicFilter AS VARCHAR) = ANY(topic_slugs))
+                              AND (CAST(:issueFilter AS VARCHAR) IS NULL OR CAST(:issueFilter AS VARCHAR) = ANY(issue_tags))
+                            ORDER BY bm25_score ASC
+                            LIMIT 80
+                        )
+                        SELECT authority_id FROM bm25_res WHERE bm25_score < 0
+                    """;
 
-            MapSqlParameterSource params = new MapSqlParameterSource()
-                    .addValue("lexicalQuery", lexical)
-                    .addValue("courtFilter", criteria != null ? criteria.courtCode() : null)
-                    .addValue("topicFilter", criteria != null ? criteria.topicSlug() : null)
-                    .addValue("issueFilter", criteria != null ? criteria.issueTag() : null);
+                    MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                            .addVarchar("lexicalQuery", lexical)
+                            .addVarchar("courtFilter", criteria != null ? criteria.courtCode() : null)
+                            .addVarchar("topicFilter", criteria != null ? criteria.topicSlug() : null)
+                            .addVarchar("issueFilter", criteria != null ? criteria.issueTag() : null);
 
-            return namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("authority_id"));
-        } catch (Exception e) {
-            log.warn("Lakebase native BM25 notice (falling back to ts_rank_cd): {}", e.getMessage());
-            return fallbackTsRank(lexical, criteria);
-        }
+                    return namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("authority_id"));
+                },
+                e -> {
+                    log.warn("Lakebase native BM25 notice (falling back to ts_rank_cd): {}", e.getMessage());
+                    return fallbackTsRank(lexical, criteria);
+                }
+        );
     }
 
     private List<String> fallbackTsRank(String lexicalQuery, PrecedentSearchCriteria criteria) {
@@ -369,18 +383,20 @@ public class NeonLakebaseRecallAdapter implements PrecedentRecallPort {
             LIMIT 80
         """;
 
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("lexicalQuery", lexicalQuery)
-                .addValue("courtFilter", criteria != null ? criteria.courtCode() : null)
-                .addValue("topicFilter", criteria != null ? criteria.topicSlug() : null)
-                .addValue("issueFilter", criteria != null ? criteria.issueTag() : null);
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("lexicalQuery", lexicalQuery)
+                .addVarchar("courtFilter", criteria != null ? criteria.courtCode() : null)
+                .addVarchar("topicFilter", criteria != null ? criteria.topicSlug() : null)
+                .addVarchar("issueFilter", criteria != null ? criteria.issueTag() : null);
 
-        try {
-            return namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("authority_id"));
-        } catch (Exception e) {
-            log.warn("Notice in BM25 fallback: {}", e.getMessage());
-            return Collections.emptyList();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("authority_id")),
+                e -> {
+                    log.warn("Notice in BM25 fallback: {}", e.getMessage());
+                    return Collections.emptyList();
+                }
+        );
     }
 
     private List<String> recallChannel4Vector(
@@ -422,19 +438,21 @@ public class NeonLakebaseRecallAdapter implements PrecedentRecallPort {
             ORDER BY ann.cosine_dist ASC
         """;
 
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("queryVecLiteral", vectorLiteral)
-                .addValue("maxCosineDist", MAX_VECTOR_COSINE_DISTANCE)
-                .addValue("courtFilter", criteria != null ? criteria.courtCode() : null)
-                .addValue("topicFilter", criteria != null ? criteria.topicSlug() : null)
-                .addValue("issueFilter", criteria != null ? criteria.issueTag() : null);
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("queryVecLiteral", vectorLiteral)
+                .addDouble("maxCosineDist", MAX_VECTOR_COSINE_DISTANCE)
+                .addVarchar("courtFilter", criteria != null ? criteria.courtCode() : null)
+                .addVarchar("topicFilter", criteria != null ? criteria.topicSlug() : null)
+                .addVarchar("issueFilter", criteria != null ? criteria.issueTag() : null);
 
-        try {
-            return namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("authority_id"));
-        } catch (Exception e) {
-            log.warn("Notice in Channel 4 (Vector ANN): {}", e.getMessage());
-            return Collections.emptyList();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("authority_id")),
+                e -> {
+                    log.warn("Notice in Channel 4 (Vector ANN): {}", e.getMessage());
+                    return Collections.emptyList();
+                }
+        );
     }
 
     private Map<String, PrecedentIndexRecord> batchHydrateRecords(List<String> authorityIds) {
@@ -445,17 +463,21 @@ public class NeonLakebaseRecallAdapter implements PrecedentRecallPort {
         String sql = "SELECT * FROM legal_precedent_index WHERE authority_id = ANY(CAST(:ids AS TEXT[]))";
         MapSqlParameterSource params = new MapSqlParameterSource("ids", authorityIds.toArray(new String[0]));
 
-        try {
-            List<PrecedentIndexRecord> records = namedJdbcTemplate.query(sql, params, precedentRepository.getRowMapper());
-            Map<String, PrecedentIndexRecord> map = new HashMap<>();
-            for (PrecedentIndexRecord r : records) {
-                map.put(r.authorityId(), r);
-            }
-            return map;
-        } catch (Exception e) {
-            log.warn("Notice during batch hydration of {} records: {}", authorityIds.size(), e.getMessage());
-            return Collections.emptyMap();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> {
+                    List<PrecedentIndexRecord> records = namedJdbcTemplate.query(sql, params, precedentRepository.getRowMapper());
+                    Map<String, PrecedentIndexRecord> map = new HashMap<>();
+                    for (PrecedentIndexRecord r : records) {
+                        map.put(r.authorityId(), r);
+                    }
+                    return map;
+                },
+                e -> {
+                    log.warn("Notice during batch hydration of {} records: {}", authorityIds.size(), e.getMessage());
+                    return Collections.emptyMap();
+                }
+        );
     }
 
     private List<String> recallBrowseCandidates(PrecedentSearchCriteria criteria) {
@@ -464,15 +486,17 @@ public class NeonLakebaseRecallAdapter implements PrecedentRecallPort {
             return Collections.emptyList();
         }
 
-        try {
-            return namedJdbcTemplate.query(
-                    browseQuery.sql(),
-                    browseQuery.params(),
-                    (rs, rowNum) -> rs.getString("authority_id")
-            );
-        } catch (Exception e) {
-            log.warn("Notice in Browse Channel: {}", e.getMessage());
-            return Collections.emptyList();
-        }
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(
+                        browseQuery.sql(),
+                        browseQuery.params(),
+                        (rs, rowNum) -> rs.getString("authority_id")
+                ),
+                e -> {
+                    log.warn("Notice in Browse Channel: {}", e.getMessage());
+                    return Collections.emptyList();
+                }
+        );
     }
 }

@@ -187,7 +187,7 @@ export function JudgmentsLibrary() {
     filters.domain !== DEFAULT_DOMAIN || Boolean(filters.topic) || filters.issue !== ALL_ISSUES;
 
   return (
-    <div className="mx-auto max-w-[1120px] px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
       {/* ─── HEADER ─── */}
       <PageHeader
         eyebrow="Verified Precedent Library"
@@ -492,12 +492,12 @@ export function JudgmentsLibrary() {
         <section className="mt-6" aria-labelledby="results-heading" aria-busy={results.loading}>
           <div className="mb-4">
             <h2
-              className="text-xs font-semibold tracking-wider text-gray-500 uppercase"
+              className="text-xs font-semibold tracking-wider text-[#3A3A3A]/70 uppercase"
               id="results-heading"
             >
               {isSearching ? 'Search results' : 'Leading precedents & authorities'}
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-[#3A3A3A]/75">
               Ranked by citation network hierarchy, bench strength, and substantive legal ratio.
             </p>
           </div>
@@ -584,14 +584,14 @@ function JudgmentResultCard({ item, copied, onCopyCitation }: JudgmentResultCard
       </div>
 
       {item.summary && (
-        <p className="text-base leading-normal text-gray-700">
-          <strong className="font-semibold text-gray-900">Ratio:</strong> {item.summary}
+        <p className="text-base leading-normal text-[#3A3A3A]">
+          <strong className="font-semibold text-[#111110]">Ratio:</strong> {item.summary}
         </p>
       )}
 
       {item.keyPropositions.length > 0 && (
-        <div className="rounded-md bg-gray-50 p-3 text-sm text-gray-700">
-          <span className="mb-1 block text-xs font-semibold tracking-wider text-gray-500 uppercase">
+        <div className="rounded-xl border border-[#E7E7E4]/80 bg-[#FAF9F6] p-3.5 text-sm text-[#3A3A3A]">
+          <span className="mb-1 block text-xs font-semibold tracking-wider text-[#3A3A3A]/65 uppercase">
             Key Legal Propositions
           </span>
           <ul className="flex list-disc flex-col gap-1 pl-4">

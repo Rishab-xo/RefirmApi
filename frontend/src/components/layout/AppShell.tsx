@@ -3,10 +3,12 @@
 import { usePathname } from 'next/navigation';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { ToastProvider } from '@/components/ui/Toast';
+import { RioPopup } from '@/components/workspace/RioPopup';
 import { cn } from '@/lib/cn';
 import { AppSidebar } from './AppSidebar';
 import { AppTopbar } from './AppTopbar';
 import { Navbar } from './Navbar';
+import { WorkspaceAmbientBackground } from './WorkspaceAmbientBackground';
 import { WorkspaceShellProvider } from './WorkspaceShellContext';
 
 /** Functional routes render inside the unified App Shell (Shell B: Sidebar + Topbar). */
@@ -52,11 +54,13 @@ function AppShellInner({ children }: { children: ReactNode }) {
 
   return (
     <WorkspaceShellProvider>
-      <div className="flex h-dvh w-full max-w-[100vw] overflow-hidden bg-[#F3F2EF] text-[#111110]">
+      <div className="app-shell-root relative flex h-dvh w-full max-w-[100vw] overflow-hidden bg-transparent text-[#111110]">
+        <WorkspaceAmbientBackground />
+
         {mobileSidebarOpen && (
           <button
             type="button"
-            className="fixed inset-0 z-[90] cursor-pointer bg-[#111110]/45 sm:hidden"
+            className="fixed inset-0 z-[90] cursor-pointer bg-[#111110]/35 backdrop-blur-xs lg:hidden"
             aria-label="Close navigation menu"
             onClick={() => setMobileSidebarOpen(false)}
           />
@@ -69,7 +73,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
           onCloseMobile={() => setMobileSidebarOpen(false)}
         />
 
-        <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-[#F3F2EF]">
+        <div className="relative z-10 flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent">
           <AppTopbar
             mobileSidebarOpen={mobileSidebarOpen}
             onToggleMobileSidebar={() => setMobileSidebarOpen((v) => !v)}
@@ -78,12 +82,14 @@ function AppShellInner({ children }: { children: ReactNode }) {
           <main
             id="main-content"
             className={cn(
-              'min-h-0 flex-1 bg-[#F3F2EF]',
+              'min-h-0 flex-1 bg-transparent',
               fullHeightStudio ? 'flex flex-col overflow-hidden' : 'overflow-y-auto',
             )}
           >
             {children}
           </main>
+
+          <RioPopup />
         </div>
       </div>
     </WorkspaceShellProvider>
@@ -110,9 +116,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <AppShellInner>{children}</AppShellInner>
         </Suspense>
       ) : (
-        <div className="min-h-dvh bg-[#F3F2EF] text-[#111110]">
+        <div className="min-h-dvh overflow-x-clip bg-[#F3F2EF] text-[#111110]">
           <Navbar />
-          <main id="main-content">{children}</main>
+          <main id="main-content" className="overflow-x-clip">
+            {children}
+          </main>
         </div>
       )}
     </ToastProvider>

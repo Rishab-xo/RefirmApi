@@ -44,7 +44,7 @@ export function ActsBrowser() {
   const canToggle = !trimmedQuery && IPC_SECTIONS.length > PREVIEW_SECTION_COUNT;
 
   return (
-    <div className="mx-auto max-w-[1120px] px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
       <PageHeader
         eyebrow="Statutory Crosswalk"
         title="Indian Acts & Sections"
@@ -65,7 +65,7 @@ export function ActsBrowser() {
 
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className="mr-1 text-xs font-semibold tracking-wider text-gray-500 uppercase"
+            className="mr-1 text-xs font-semibold tracking-wider text-[#3A3A3A]/70 uppercase"
             id="jump-acts-label"
           >
             Jump to an act
@@ -82,7 +82,7 @@ export function ActsBrowser() {
 
       <section className="mb-10" aria-labelledby="new-codes-heading">
         <h2
-          className="mb-4 text-xs font-semibold tracking-wider text-gray-500 uppercase"
+          className="mb-4 text-xs font-semibold tracking-wider text-[#3A3A3A]/70 uppercase"
           id="new-codes-heading"
         >
           New criminal codes (from 1 July 2024)
@@ -94,11 +94,11 @@ export function ActsBrowser() {
               href="/workspaces?tab=drafting"
               className="card card-interactive flex flex-col gap-2"
             >
-              <div className="flex items-center justify-between gap-2 text-lg font-semibold text-gray-900">
+              <div className="flex items-center justify-between gap-2 text-lg font-semibold text-[#111110]">
                 <span>{code.title}</span>
-                <ArrowRight size={16} className="shrink-0 text-gray-400" aria-hidden="true" />
+                <ArrowRight size={16} className="shrink-0 text-[#3A3A3A]/45" aria-hidden="true" />
               </div>
-              <p className="text-base text-gray-500">{code.description}</p>
+              <p className="text-sm text-[#3A3A3A]/75">{code.description}</p>
             </Link>
           ))}
         </div>
@@ -107,7 +107,10 @@ export function ActsBrowser() {
       <section aria-labelledby="ipc-heading">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-xl font-bold tracking-tight text-gray-900" id="ipc-heading">
+            <h2
+              className="font-display text-xl font-semibold tracking-tight text-[#111110]"
+              id="ipc-heading"
+            >
               Indian Penal Code, 1860
             </h2>
             <Badge variant="neutral">IPC</Badge>
@@ -119,7 +122,7 @@ export function ActsBrowser() {
           </Link>
         </div>
 
-        <p className="mb-6 max-w-[72ch] text-base leading-normal text-gray-500">
+        <p className="mb-6 max-w-[72ch] text-base leading-normal text-[#3A3A3A]/80">
           The Indian Penal Code was the principal criminal code of India until the Bharatiya Nyaya
           Sanhita (BNS) replaced it on 1 July 2024. Judgments delivered before that date cite IPC
           section numbers, so IPC remains the way to research the precedent behind any BNS
@@ -205,11 +208,11 @@ export function ActsBrowser() {
               onClose={() => setSelected(null)}
             />
             <DialogBody>
-              <div className="rounded-md border border-gray-200 bg-gray-50 p-4">
-                <span className="mb-1.5 block text-xs font-semibold tracking-wider text-gray-500 uppercase">
+              <div className="rounded-xl border border-[#E7E7E4] bg-[#FAF9F6] p-4">
+                <span className="mb-1.5 block text-xs font-semibold tracking-wider text-[#3A3A3A]/70 uppercase">
                   Statutory Text &amp; Punishment
                 </span>
-                <p className="text-base leading-relaxed text-gray-700">{selected.desc}</p>
+                <p className="text-base leading-relaxed text-[#3A3A3A]">{selected.desc}</p>
               </div>
             </DialogBody>
             <DialogFooter>

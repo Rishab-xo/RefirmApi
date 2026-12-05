@@ -17,13 +17,13 @@ export function HeroCopyLayer() {
         {/* Main Heading — Centered below navbar; scales with viewport height and width on md+ */}
         <div className="hero-h1-wrap mx-auto max-w-[960px] pt-[calc(1.5rem_+_2svh)] text-center sm:pt-[calc(1.75rem_+_2svh)] md:pt-0">
           <h1 className="hero-h1 font-display text-[26px] leading-[1.12] font-semibold tracking-[-0.02em] text-[#111110] sm:text-[32px]">
-            A Smarter Way to Get Legal Work Done.
+            Everything Legal. One Intelligent Workspace.
           </h1>
         </div>
 
         {/* Subheading — Below heading on mobile; bottom-left on tablet/desktop */}
         <p className="hero-sub-desktop pointer-events-auto mx-auto mt-2.5 max-w-[38ch] text-center font-sans text-[13.5px] leading-[1.4] font-medium tracking-[-0.02em] text-[#3A3A3A] sm:text-[15px] md:absolute md:mx-0 md:mt-0 md:text-left md:leading-[1.45] md:text-[#111110]">
-          From case research and legal drafting to document management and courtroom preparation.
+          Research, draft, manage and prepare your legal work in one connected workspace.
         </p>
 
         {/* Dual CTAs — Tightly spaced below subheading on mobile; flanking hand Left & Right on md+ */}
