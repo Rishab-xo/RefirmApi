@@ -84,7 +84,7 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
       case 'review':
         return { section: 'Workspace', page: 'Document Review', context: activeMatterTitle };
       case 'drafting':
-        return { section: 'Workspace', page: 'Templates & Drafting', context: activeMatterTitle };
+        return { section: 'Workspace', page: 'Draft', context: activeMatterTitle };
       case 'free-arguments':
         return {
           section: 'Studio',
@@ -260,13 +260,19 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
               setAssistantOpen((open) => !open);
             }}
             className={cn(
-              'relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border backdrop-blur-md transition-all',
-              assistantOpen
-                ? 'border-[#C84B1E]/35 bg-[#FDE6D8]/85 shadow-[0_6px_18px_rgba(190,90,45,0.12)]'
-                : 'border-white/55 bg-[#FFF6F0]/35 shadow-[0_6px_20px_rgba(190,90,45,0.08),inset_0_1.5px_2px_rgba(255,255,255,0.95),inset_0_0_10px_rgba(255,255,255,0.65)] hover:bg-[#FFF6F0]/55',
+              'relative inline-flex h-9 w-9 shrink-0 items-center justify-center transition-transform duration-150 hover:scale-105 focus-visible:outline-none',
+              assistantOpen && 'scale-105',
             )}
           >
-            <RioMascotAvatar decorative blink className="h-6 w-6" />
+            <RioMascotAvatar
+              decorative
+              blink
+              happyOnHover
+              className={cn(
+                'h-9 w-9 drop-shadow-[0_4px_10px_rgba(180,80,35,0.22)]',
+                assistantOpen && 'drop-shadow-[0_6px_14px_rgba(200,75,30,0.35)]',
+              )}
+            />
           </button>
         </div>
       </header>

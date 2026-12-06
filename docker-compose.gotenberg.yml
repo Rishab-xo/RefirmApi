@@ -1,0 +1,21 @@
+services:
+  gotenberg:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: refirm-gotenberg
+    ports:
+      - '3005:3000'
+    command:
+      - 'gotenberg'
+      - '--chromium-allow-list=^file:///tmp/.*'
+      - '--chromium-ignore-certificate-errors=false'
+      - '--api-timeout=30s'
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -sf http://localhost:3000/health || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    mem_limit: 1g
+    restart: unless-stopped

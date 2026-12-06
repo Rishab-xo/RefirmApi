@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Briefcase, Calendar, FileText, Plus, RotateCcw, Scale } from 'lucide-react';
+import { ArrowRight, Briefcase, Calendar, FileText, Plus, RotateCcw } from 'lucide-react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   useCallback,
@@ -462,40 +462,42 @@ export function WorkspaceApp() {
         );
       }
       case 'drafting': {
-        if (!workspaceId) {
-          if (workspacesError && workspaces.length === 0) {
-            return (
-              <WorkspaceErrorState
-                title="Matters could not be loaded"
-                text={workspacesError}
-                onRetry={reloadWorkspaces}
-              />
-            );
-          }
-          return (
-            <WorkspaceEmptyState
-              icon={<Scale size={24} aria-hidden="true" />}
-              title="Choose a matter to draft in"
-              text="Drafts use the facts of a matter. Select one or create a new matter to start drafting."
-              actionLabel="Create new matter"
-              onAction={() => openNewMatterDialog(null)}
-              matters={workspaces.map((ws) => ({
-                id: ws.workspaceId,
-                title: ws.title || 'Untitled Matter',
-                onOpen: () => go('drafting', ws.workspaceId),
-              }))}
-            />
-          );
-        }
         const draftParam = searchParams.get('draftId');
+        const blankParam = searchParams.get('blankId');
         const templateParam = searchParams.get('templateId');
         return (
-          <div className="h-full flex-1 overflow-y-auto">
+          <div className="h-full flex-1 overflow-hidden">
             <DraftingStudio
-              key={workspaceId}
+              key={workspaceId ?? 'standalone'}
               workspaceId={workspaceId}
-              selectedDraftId={draftParam && UUID_RE.test(draftParam) ? draftParam : null}
-              onSelectDraft={(draftId) => go('drafting', workspaceId, { draftId })}
+              matterContext={
+                detail.data
+                  ? {
+                      workspaceId: detail.data.workspace.workspaceId,
+                      title: detail.data.workspace.title,
+                      clientName: detail.data.workspace.clientName,
+                      domain: detail.data.workspace.primaryDomain,
+                      extractedFacts: detail.data.workspace.factLedger?.extractedFacts,
+                      documents: detail.data.documents,
+                    }
+                  : undefined
+              }
+              matters={workspaces.map((ws) => ({
+                workspaceId: ws.workspaceId,
+                title: ws.title || 'Untitled Matter',
+              }))}
+              onCreateMatter={() => openNewMatterDialog(null)}
+              selectedDraftId={
+                workspaceId && draftParam && UUID_RE.test(draftParam) ? draftParam : null
+              }
+              selectedBlankId={
+                blankParam && /^blank-[\w-]{1,80}$/.test(blankParam) ? blankParam : null
+              }
+              onSelectDraft={(draftId, targetWorkspaceId) =>
+                go('drafting', targetWorkspaceId ?? workspaceId, { draftId })
+              }
+              onSelectBlank={(blankId) => go('drafting', workspaceId, { blankId })}
+              onBackToHub={() => go('drafting', workspaceId)}
               suggestedTemplateId={
                 templateParam && /^[\w.-]{1,120}$/.test(templateParam) ? templateParam : null
               }

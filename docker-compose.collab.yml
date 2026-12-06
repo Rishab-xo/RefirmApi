@@ -1,0 +1,18 @@
+# Optional self-hosted real-time collaboration server (MIT Hocuspocus v3).
+# Single-user editing works out of the box without running this file.
+# Start with: docker compose -f docker-compose.collab.yml up -d
+# Then set NEXT_PUBLIC_COLLAB_WS_URL=ws://localhost:1234 in frontend/.env.local
+services:
+  hocuspocus:
+    image: node:22-alpine
+    container_name: refirm-hocuspocus
+    working_dir: /app
+    command: npx -y @hocuspocus/cli@3 --port 1234 --sqlite
+    ports:
+      - '1234:1234'
+    volumes:
+      - hocuspocus_data:/app
+    restart: unless-stopped
+
+volumes:
+  hocuspocus_data:

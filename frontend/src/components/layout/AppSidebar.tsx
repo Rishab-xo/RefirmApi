@@ -35,7 +35,7 @@ type SidebarKey =
   | 'matters'
   | 'case-tracking'
   | 'documents'
-  | 'templates'
+  | 'draft'
   | 'intake'
   | 'arguments'
   | 'judgments'
@@ -132,7 +132,7 @@ export function AppSidebar({
       case 'review':
         return 'documents';
       case 'drafting':
-        return 'templates';
+        return 'draft';
       case 'free-arguments':
         return 'arguments';
       default:
@@ -171,8 +171,8 @@ export function AppSidebar({
         railIcon: <Folder size={18} aria-hidden="true" />,
       },
       {
-        key: 'templates',
-        label: 'Templates',
+        key: 'draft',
+        label: 'Draft',
         href: workspaceHref(activeWorkspaceId, 'drafting'),
         icon: <FileText size={16} aria-hidden="true" />,
         railIcon: <FileText size={18} aria-hidden="true" />,

@@ -1,0 +1,16 @@
+FROM gotenberg/gotenberg:9
+
+USER root
+
+# Metric-compatible MS Office substitutes + Indian-script typography for Chromium PDF rendering
+RUN apt-get update && apt-get install -y --no-install-recommends \
+  fonts-liberation \
+  fonts-crosextra-carlito \
+  fonts-noto-core \
+  fonts-noto-ui-core \
+  fonts-lohit-deva \
+  fonts-dejavu-core \
+  && fc-cache -fv \
+  && rm -rf /var/lib/apt/lists/*
+
+USER gotenberg

@@ -1,20 +1,10 @@
 'use client';
 
-import { ChevronDown, Copy, Download, Lock, Scale, Send, Sparkles, Unlock } from 'lucide-react';
-import {
-  Children,
-  isValidElement,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from 'react';
+import { Copy, Lock, Scale, Send, Sparkles, Unlock } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AiProgress } from '@/components/ui/AiProgress';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { Input, Select } from '@/components/ui/Field';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
 import { StateView } from '@/components/ui/StateView';
@@ -34,12 +24,22 @@ import {
   updateAiBlock,
   updateDraftParticulars,
 } from '@/lib/drafting/api';
+import { loadTemplateDraftOverride, saveTemplateDraftOverride } from '@/lib/drafting/blankDrafts';
+import { editorHtmlToMarkdown, markdownToEditorHtml } from '@/lib/drafting/markdownBridge';
 import type { WorkspaceDraft } from '@/lib/drafting/types';
-import { exportBriefPdf } from '@/lib/intake/api';
 import { newMessageId, type ChatMessage } from '@/lib/workspaces/chat';
 import { InspectorPane } from '../inspector/InspectorPane';
 import { MAX_PROMPT_LENGTH } from '../PromptState';
 import { InstructionDialog } from './DraftDialogs';
+import { LegalDraftEditor } from '@/features/draft-editor/components/LegalDraftEditor';
+import {
+  appendVersionSnapshot,
+  countWordsFromText,
+  extractPlainTextFromJson,
+} from '@/features/draft-editor/lib/draftStorage';
+import type { LegalPageConfig } from '@/features/draft-editor/extensions';
+import type { LegalEditorSnapshot } from '@/features/draft-editor/hooks/useLegalEditor';
+import type { MatterContextInfo } from '@/features/draft-editor/types/persistence';
 
 type SidebarTab = 'PARTICULARS' | 'AUTHORITIES' | 'AI_BLOCKS';
 
@@ -53,27 +53,22 @@ const AI_ACTIONS = [
 
 type AiActionId = (typeof AI_ACTIONS)[number]['id'];
 
-/** Plain text of rendered Markdown children (for detecting placeholder markers). */
-function textOf(node: ReactNode): string {
-  return Children.toArray(node)
-    .map((child) =>
-      typeof child === 'string' || typeof child === 'number'
-        ? String(child)
-        : isValidElement<{ children?: ReactNode }>(child)
-          ? textOf(child.props.children)
-          : '',
-    )
-    .join('');
-}
-
 interface DraftEditorProps {
   workspaceId: string;
   draft: WorkspaceDraft;
+  matterContext?: MatterContextInfo;
   onDraftChanged: (draft: WorkspaceDraft) => void;
+  onBackToHub?: () => void;
 }
 
-/** Three-pane editor: assistant chat, the rendered draft, and particulars/authorities/AI blocks. */
-export function DraftEditor({ workspaceId, draft, onDraftChanged }: DraftEditorProps) {
+/** Three-pane editor: assistant chat, Tiptap A4 draft editor, and particulars/authorities/AI blocks. */
+export function DraftEditor({
+  workspaceId,
+  draft,
+  matterContext,
+  onDraftChanged,
+  onBackToHub,
+}: DraftEditorProps) {
   const client = useApiClient();
   const showToast = useToast();
   const { copy } = useCopyToClipboard();
@@ -108,7 +103,24 @@ export function DraftEditor({ workspaceId, draft, onDraftChanged }: DraftEditorP
     input?.focus();
   }, [focusParticular, sidebarTab]);
 
+  const preserveManualEditsBeforeVersionBump = (updated: WorkspaceDraft) => {
+    if (updated.version === draft.version) return;
+    const override = loadTemplateDraftOverride(draft.draftId, draft.version);
+    const snapshotJson = override?.contentJson;
+    if (snapshotJson) {
+      const plainText = extractPlainTextFromJson(snapshotJson);
+      appendVersionSnapshot(draft.draftId, {
+        label: `Canvas edits before v${updated.version}`,
+        trigger: 'manual',
+        contentJson: snapshotJson,
+        plainText,
+        wordCount: override.wordCount ?? countWordsFromText(plainText),
+      });
+    }
+  };
+
   const applyDraft = (updated: WorkspaceDraft, message: string) => {
+    preserveManualEditsBeforeVersionBump(updated);
     onDraftChanged(updated);
     showToast(message);
   };
@@ -191,6 +203,7 @@ export function DraftEditor({ workspaceId, draft, onDraftChanged }: DraftEditorP
     setBusy('chat');
     refineBlock(activeBlockKey, instruction, false)
       .then((updated) => {
+        preserveManualEditsBeforeVersionBump(updated);
         onDraftChanged(updated);
         setMessages((prev) => [
           ...prev,
@@ -219,16 +232,43 @@ export function DraftEditor({ workspaceId, draft, onDraftChanged }: DraftEditorP
       .finally(() => setBusy(null));
   };
 
-  // ─── Export ─────────────────────────────────────────────────────────────
-  const downloadPdf = () =>
-    void run('export', async () => {
-      const pdf = await exportBriefPdf(client, draft.renderedMarkdown);
-      downloadBlob(pdf, safeFileName(draft.title, draft.version, 'pdf'));
-    });
+  // ─── Tiptap A4 Document Sync (backend Markdown ↔ editable rich text + refresh persistence) ────
+  const savedOverride = useMemo(
+    () => loadTemplateDraftOverride(draft.draftId, draft.version),
+    [draft.draftId, draft.version],
+  );
+  const initialEditorHtml = useMemo(
+    () => savedOverride?.html ?? markdownToEditorHtml(draft.renderedMarkdown),
+    [savedOverride, draft.renderedMarkdown],
+  );
+  const currentSyncKey = `${draft.draftId}:v${draft.version}`;
+  const [localEdit, setLocalEdit] = useState<{
+    syncKey: string;
+    html: string;
+    wordCount: number;
+  } | null>(null);
+  const activeEdit =
+    localEdit && localEdit.syncKey === currentSyncKey
+      ? localEdit
+      : savedOverride?.html
+        ? {
+            syncKey: currentSyncKey,
+            html: savedOverride.html,
+            wordCount: savedOverride.wordCount ?? draft.wordCount,
+          }
+        : null;
 
+  const currentMarkdown = () =>
+    activeEdit ? editorHtmlToMarkdown(activeEdit.html) : draft.renderedMarkdown;
+
+  const unpopulatedBlocksCount = aiBlocks.filter(
+    (block) => !draft.generatedAiBlocks[block.blockKey],
+  ).length;
+
+  // ─── Export ─────────────────────────────────────────────────────────────
   const downloadMarkdown = () =>
     downloadBlob(
-      new Blob([draft.renderedMarkdown], { type: 'text/markdown;charset=utf-8' }),
+      new Blob([currentMarkdown()], { type: 'text/markdown;charset=utf-8' }),
       safeFileName(draft.title, draft.version, 'md'),
     );
 
@@ -373,151 +413,174 @@ export function DraftEditor({ workspaceId, draft, onDraftChanged }: DraftEditorP
           )}
           aria-label="Draft document"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 py-2.5">
-            <h2 className="truncate text-base font-semibold text-gray-900">
-              {draft.title} — v{draft.version}
-            </h2>
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant={sidebarTab === 'AUTHORITIES' ? 'primary' : 'secondary'}
-                size="sm"
-                aria-pressed={sidebarTab === 'AUTHORITIES'}
-                onClick={() => {
-                  setSidebarTab(sidebarTab === 'AUTHORITIES' ? 'PARTICULARS' : 'AUTHORITIES');
-                  setMobilePane('DETAILS');
-                }}
-              >
-                <Scale size={14} aria-hidden="true" />
-                <span>Authorities</span>
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                iconOnly
-                onClick={() => void copy(draft.renderedMarkdown, 'Draft copied to the clipboard')}
-                aria-label="Copy draft"
-                title="Copy draft"
-              >
-                <Copy size={15} aria-hidden="true" />
-              </Button>
-              <DropdownMenu
-                wrapperClassName="relative"
-                trigger={
-                  <>
-                    <Download size={14} aria-hidden="true" />
-                    <span>{busy === 'export' ? 'Preparing…' : 'Download'}</span>
-                    <ChevronDown size={13} aria-hidden="true" />
-                  </>
-                }
-                triggerClassName="btn btn-secondary btn-sm"
-                menuClassName="absolute top-[calc(100%+6px)] right-0 z-50 min-w-[180px] rounded-lg border border-gray-200 bg-white p-1.5 shadow-lg"
-                itemClassName="rounded-md px-3 py-2 text-sm text-gray-800 hover:bg-gray-100"
-                items={[
-                  { key: 'pdf', label: 'PDF document', onSelect: downloadPdf },
-                  { key: 'md', label: 'Markdown (.md)', onSelect: downloadMarkdown },
-                ]}
-              />
-            </div>
-          </div>
-
-          {activeBlockKey && (
-            <div className="border-b border-gray-200 bg-white px-4 py-2.5">
-              <div
-                className="mb-2 flex flex-wrap items-center gap-1.5"
-                role="group"
-                aria-label="AI edit type"
-              >
-                {AI_ACTIONS.map((action) => {
-                  const selected = aiAction === action.id;
-                  return (
-                    <button
-                      key={action.id}
-                      type="button"
-                      aria-pressed={selected}
-                      className={cn(
-                        'rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
-                        selected
-                          ? 'border-accent-600 bg-accent-50 font-semibold text-accent-700'
-                          : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50',
-                      )}
-                      onClick={() => setAiAction(action.id)}
-                    >
-                      {action.label}
-                    </button>
-                  );
-                })}
-                {blockSelector}
-              </div>
-              <form
-                className="flex items-center gap-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  applyInline();
-                }}
-              >
-                <Input
-                  type="text"
-                  className="h-9 flex-1"
-                  placeholder="Enter instructions (e.g. 'Add that he joined on 2 September')..."
-                  aria-label="Edit instructions"
-                  maxLength={MAX_PROMPT_LENGTH}
-                  value={inlineInstruction}
-                  onChange={(event) => setInlineInstruction(event.target.value)}
-                />
+          <LegalDraftEditor
+            draftId={draft.draftId}
+            title={draft.title}
+            statusLabel={`v${draft.version}`}
+            initialStatus={savedOverride?.status ?? 'Draft'}
+            initialContent={savedOverride?.contentJson ?? initialEditorHtml}
+            initialPageConfig={savedOverride?.pageConfig}
+            smartVariableValues={savedOverride?.variableValues ?? particulars}
+            onSmartVariablesChange={(nextVars) => {
+              setParticulars((prev) => ({ ...prev, ...nextVars }));
+            }}
+            matterContext={matterContext}
+            baselineUpdatedAt={savedOverride?.updatedAt ?? draft.updatedAt}
+            syncKey={currentSyncKey}
+            onBack={onBackToHub}
+            onChange={(snapshot: LegalEditorSnapshot) => {
+              setLocalEdit({
+                syncKey: currentSyncKey,
+                html: snapshot.html,
+                wordCount: snapshot.wordCount,
+              });
+              saveTemplateDraftOverride(draft.draftId, draft.version, {
+                html: snapshot.html,
+                contentJson: snapshot.json,
+                wordCount: snapshot.wordCount,
+              });
+            }}
+            onPageConfigChange={(config: LegalPageConfig) => {
+              saveTemplateDraftOverride(draft.draftId, draft.version, { pageConfig: config });
+            }}
+            onPersist={(payload) => {
+              setLocalEdit({
+                syncKey: currentSyncKey,
+                html: payload.html,
+                wordCount: payload.wordCount,
+              });
+              saveTemplateDraftOverride(draft.draftId, draft.version, {
+                status: payload.status,
+                html: payload.html,
+                contentJson: payload.contentJson,
+                wordCount: payload.wordCount,
+                pageConfig: payload.pageSetup,
+                variableValues: payload.variableValues,
+              });
+            }}
+            onSave={(snapshot: LegalEditorSnapshot) => {
+              setLocalEdit({
+                syncKey: currentSyncKey,
+                html: snapshot.html,
+                wordCount: snapshot.wordCount,
+              });
+              saveTemplateDraftOverride(draft.draftId, draft.version, {
+                html: snapshot.html,
+                contentJson: snapshot.json,
+                wordCount: snapshot.wordCount,
+              });
+              showToast('Draft edits saved locally');
+            }}
+            extraExportItems={[
+              { key: 'md', label: 'Export as Markdown (.md)', onSelect: downloadMarkdown },
+            ]}
+            extraRightControls={
+              <>
                 <Button
-                  type="submit"
-                  variant="primary"
+                  variant={sidebarTab === 'AUTHORITIES' ? 'primary' : 'secondary'}
                   size="sm"
-                  disabled={busy !== null || !inlineInstruction.trim()}
+                  aria-pressed={sidebarTab === 'AUTHORITIES'}
+                  onClick={() => {
+                    setSidebarTab(sidebarTab === 'AUTHORITIES' ? 'PARTICULARS' : 'AUTHORITIES');
+                    setMobilePane('DETAILS');
+                  }}
                 >
-                  {busy === 'inline' ? 'Applying…' : 'Apply'}
+                  <Scale size={14} aria-hidden="true" />
+                  <span>Authorities</span>
                 </Button>
-              </form>
-            </div>
-          )}
-
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-            <article className="paper prose mx-auto max-w-[760px] text-base leading-relaxed text-gray-800 [&_h1]:mt-5 [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-bold [&_h1]:text-gray-900 [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-gray-900 [&_li]:mb-1.5 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-3 [&_strong]:font-semibold [&_strong]:text-gray-900 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5">
-              <SafeMarkdown
-                components={{
-                  p: ({ children }) => {
-                    const text = textOf(children);
-                    if (text.includes('[AI DRAFT BLOCK:')) {
-                      return (
-                        <div className="my-4 rounded-lg border border-accent-100 bg-accent-50 p-4">
-                          <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-accent-700 uppercase">
-                            <Sparkles size={14} aria-hidden="true" />
-                            <span>AI Narrative Block</span>
-                          </div>
-                          <p className="mb-3 text-sm text-gray-700">{children}</p>
-                          <Button variant="primary" size="sm" onClick={() => setPopulateOpen(true)}>
-                            Draft this block now
-                          </Button>
-                        </div>
-                      );
-                    }
-                    return (
-                      <p
-                        className={cn(
-                          'mb-3 leading-relaxed',
-                          text.includes('[FILL:') &&
-                            'rounded-sm border-l-2 border-warning-700 bg-warning-50/50 pl-3',
-                        )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  iconOnly
+                  onClick={() => void copy(currentMarkdown(), 'Draft copied to the clipboard')}
+                  aria-label="Copy draft"
+                  title="Copy draft"
+                >
+                  <Copy size={15} aria-hidden="true" />
+                </Button>
+              </>
+            }
+            bannerSlot={
+              <>
+                {activeBlockKey && (
+                  <div className="border-b border-gray-200 bg-white px-4 py-2.5">
+                    <div
+                      className="mb-2 flex flex-wrap items-center gap-1.5"
+                      role="group"
+                      aria-label="AI edit type"
+                    >
+                      {AI_ACTIONS.map((action) => {
+                        const selected = aiAction === action.id;
+                        return (
+                          <button
+                            key={action.id}
+                            type="button"
+                            aria-pressed={selected}
+                            className={cn(
+                              'rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                              selected
+                                ? 'border-accent-600 bg-accent-50 font-semibold text-accent-700'
+                                : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50',
+                            )}
+                            onClick={() => setAiAction(action.id)}
+                          >
+                            {action.label}
+                          </button>
+                        );
+                      })}
+                      {blockSelector}
+                    </div>
+                    <form
+                      className="flex items-center gap-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        applyInline();
+                      }}
+                    >
+                      <Input
+                        type="text"
+                        className="h-9 flex-1"
+                        placeholder="Enter instructions (e.g. 'Add that he joined on 2 September')..."
+                        aria-label="Edit instructions"
+                        maxLength={MAX_PROMPT_LENGTH}
+                        value={inlineInstruction}
+                        onChange={(event) => setInlineInstruction(event.target.value)}
+                      />
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="sm"
+                        disabled={busy !== null || !inlineInstruction.trim()}
                       >
-                        {children}
-                      </p>
-                    );
-                  },
-                }}
-              >
-                {draft.renderedMarkdown}
-              </SafeMarkdown>
-            </article>
-            <div className="mt-4 text-center text-xs text-gray-400">
-              {draft.title} · v{draft.version} · {draft.wordCount.toLocaleString('en-IN')} words ·
-              Saved
-            </div>
-          </div>
+                        {busy === 'inline' ? 'Applying…' : 'Apply'}
+                      </Button>
+                    </form>
+                  </div>
+                )}
+
+                {unpopulatedBlocksCount > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F2D3C2] bg-[#FFF5EF] px-4 py-2 text-xs text-[#6B2D17]">
+                    <span className="flex items-center gap-1.5 font-medium">
+                      <Sparkles size={13} className="text-[#963417]" aria-hidden="true" />
+                      <span>
+                        {unpopulatedBlocksCount} AI narrative{' '}
+                        {unpopulatedBlocksCount === 1 ? 'section' : 'sections'} ready to populate
+                        from matter facts.
+                      </span>
+                    </span>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={busy !== null}
+                      onClick={() => setPopulateOpen(true)}
+                    >
+                      Draft AI blocks
+                    </Button>
+                  </div>
+                )}
+              </>
+            }
+          />
         </section>
 
         {/* ─── RIGHT: SIDEBAR ─── */}
