@@ -8,19 +8,18 @@ import {
   ChevronRight,
   ClipboardList,
   FileText,
-  Gavel,
   Loader2,
   MessageSquare,
   MoreHorizontal,
   Paperclip,
   PenLine,
   Plus,
-  Scale,
   SlidersHorizontal,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useWorkspaceShell } from '@/components/layout/WorkspaceShellContext';
+import { AdvocacyIcon, MatterDossierIcon, PrecedentScaleIcon } from '@/components/ui/RefirmIcons';
 import { cn } from '@/lib/cn';
 import {
   formatDateShort,
@@ -196,7 +195,7 @@ export function WorkspaceHome({ prompt, onTask: _onTask, onNavigateView }: Works
 
             <Link href="/judgments" className="group flex w-14 flex-col items-center text-center">
               <span className={CIRCLE_BTN_CLS}>
-                <Scale size={19} strokeWidth={1.65} aria-hidden="true" />
+                <PrecedentScaleIcon size={19} strokeWidth={1.65} aria-hidden="true" />
               </span>
               <span className={CIRCLE_LABEL_CLS}>Judgments</span>
             </Link>
@@ -236,7 +235,7 @@ export function WorkspaceHome({ prompt, onTask: _onTask, onNavigateView }: Works
                     }}
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#111110] transition-colors hover:bg-[#FAF6F2]"
                   >
-                    <Gavel size={14} className="text-[#A83814]" aria-hidden="true" />
+                    <AdvocacyIcon size={14} className="text-[#A83814]" aria-hidden="true" />
                     <span>Arguments Studio</span>
                   </button>
                   <button
@@ -258,7 +257,7 @@ export function WorkspaceHome({ prompt, onTask: _onTask, onNavigateView }: Works
                     }}
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#111110] transition-colors hover:bg-[#FAF6F2]"
                   >
-                    <Scale size={14} className="text-[#A83814]" aria-hidden="true" />
+                    <MatterDossierIcon size={14} className="text-[#A83814]" aria-hidden="true" />
                     <span>Matters Hub</span>
                   </button>
                   <button

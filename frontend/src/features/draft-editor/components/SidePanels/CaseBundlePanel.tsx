@@ -1,20 +1,11 @@
 'use client';
 
 import type { Editor } from '@tiptap/core';
-import {
-  Briefcase,
-  FilePlus2,
-  FileText,
-  Landmark,
-  Loader2,
-  Plus,
-  Trash2,
-  Upload,
-  X,
-} from 'lucide-react';
+import { FilePlus2, FileText, Loader2, Plus, Trash2, Upload, X } from 'lucide-react';
 import { useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
+import { MatterDossierIcon, StatutePillarIcon } from '@/components/ui/RefirmIcons';
 import { useToast } from '@/components/ui/Toast';
 import { LEGAL_SMART_VARIABLES, type SmartVariableSpec } from '../../extensions/SmartVariableNode';
 import { importDocxFile } from '../../lib/docxImport';
@@ -164,7 +155,7 @@ export function CaseBundlePanel({
       <div className="flex items-center justify-between border-b border-[#E7E7E4]/85 px-4 py-3">
         <div className="flex items-center gap-2 min-w-0">
           <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#FFF5EF] text-[#963417]">
-            <Briefcase size={14} aria-hidden="true" />
+            <MatterDossierIcon size={14} aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <h3 className="truncate text-[13px] font-semibold text-[#111110]">Case Bundle</h3>
@@ -194,7 +185,7 @@ export function CaseBundlePanel({
               onClick={onSyncToCauseTitle}
               title="Sync court, case number, and party names into Cause Title"
             >
-              <Landmark size={12} aria-hidden="true" />
+              <StatutePillarIcon size={12} aria-hidden="true" />
               <span>Sync Cause Title</span>
             </Button>
           </div>

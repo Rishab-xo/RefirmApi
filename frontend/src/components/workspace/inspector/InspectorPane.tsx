@@ -12,7 +12,6 @@ import {
   MoreVertical,
   Plus,
   RefreshCw,
-  Scale,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -23,6 +22,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Dialog, DialogBody, DialogCard, DialogHeader } from '@/components/ui/Dialog';
 import { Drawer, DrawerBody, DrawerHeader } from '@/components/ui/Drawer';
+import { PrecedentScaleIcon } from '@/components/ui/RefirmIcons';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { StateView } from '@/components/ui/StateView';
 import { Tab, TabList } from '@/components/ui/Tabs';
@@ -164,7 +164,7 @@ export function InspectorPane({
     {
       id: 'CITED',
       label: 'Cited',
-      icon: <Scale size={13} aria-hidden="true" />,
+      icon: <PrecedentScaleIcon size={13} aria-hidden="true" />,
       count: counts?.citedAuthoritiesCount,
     },
     {

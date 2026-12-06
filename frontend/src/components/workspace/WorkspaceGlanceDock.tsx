@@ -1,8 +1,9 @@
 'use client';
 
-import { ArrowRight, BarChart2, FileText, Folder, Scale } from 'lucide-react';
+import { ArrowRight, BarChart2, FileText, Folder } from 'lucide-react';
 import Link from 'next/link';
 import { useWorkspaceShell } from '@/components/layout/WorkspaceShellContext';
+import { PrecedentScaleIcon } from '@/components/ui/RefirmIcons';
 import { UnlockProCard } from '@/components/ui/UnlockProCard';
 import { cn } from '@/lib/cn';
 import { formatDateShort, workspaceHref } from '@/lib/workspaces/view';
@@ -98,7 +99,7 @@ export function WorkspaceGlanceDock({ className }: { className?: string }) {
           className="group flex items-center gap-3.5 rounded-2xl border border-white/70 bg-white/48 px-4 py-4 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-[#A83814]/25 hover:bg-white/75"
         >
           <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FBE4D6]/85 text-[#A83814]">
-            <Scale size={20} strokeWidth={1.75} aria-hidden="true" />
+            <PrecedentScaleIcon size={20} strokeWidth={1.75} aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <div className="font-display text-2xl leading-none font-semibold text-[#111110]">

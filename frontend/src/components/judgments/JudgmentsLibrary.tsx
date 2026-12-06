@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpen, Check, ChevronRight, Copy, RefreshCw, Scale } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, Copy, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -9,6 +9,7 @@ import { Button, buttonClassName } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SearchInput } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { PrecedentScaleIcon } from '@/components/ui/RefirmIcons';
 import { StateView } from '@/components/ui/StateView';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
@@ -472,7 +473,7 @@ export function JudgmentsLibrary() {
           <StateView
             kind="empty"
             accentIcon
-            icon={<Scale size={24} aria-hidden="true" />}
+            icon={<PrecedentScaleIcon size={24} aria-hidden="true" />}
             title={`${court.name} judgments are coming soon`}
             text={`We are adding ${court.name} judgments to Refirm. In the meantime you can research the full Supreme Court library.`}
             action={
@@ -524,7 +525,7 @@ export function JudgmentsLibrary() {
             <Card>
               <StateView
                 kind="empty"
-                icon={<Scale size={24} aria-hidden="true" />}
+                icon={<PrecedentScaleIcon size={24} aria-hidden="true" />}
                 title="No judgments match your search."
                 text="Try a different search or clear the filters to see all judgments."
                 action={

@@ -1,16 +1,9 @@
 import { Show } from '@clerk/nextjs';
-import {
-  ArrowRight,
-  BookOpen,
-  Briefcase,
-  Gavel,
-  PenLine,
-  Scale,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react';
+import { ArrowRight, BookOpen, PenLine, ShieldCheck, Sparkles } from 'lucide-react';
 import Link from 'next/link';
+import type { ComponentType } from 'react';
 import { SubtleReveal } from '@/components/home/hero/SubtleReveal';
+import { AdvocacyIcon, MatterDossierIcon, PrecedentScaleIcon } from '@/components/ui/RefirmIcons';
 import { RefirmLogo } from '@/components/ui/RefirmLogo';
 import { LandingWorkspacePreview } from './LandingWorkspacePreview';
 
@@ -18,7 +11,12 @@ interface PillarItem {
   href: string;
   title: string;
   description: string;
-  icon: typeof Briefcase;
+  icon: ComponentType<{
+    size?: number;
+    strokeWidth?: number;
+    className?: string;
+    'aria-hidden'?: boolean | 'true' | 'false';
+  }>;
 }
 
 const CORE_PILLARS: readonly PillarItem[] = [
@@ -26,13 +24,13 @@ const CORE_PILLARS: readonly PillarItem[] = [
     href: '/workspaces?tab=hub',
     title: 'Matter Workspaces',
     description: 'Keep client facts, hearings, uploaded PDFs, and AI threads anchored per case.',
-    icon: Briefcase,
+    icon: MatterDossierIcon,
   },
   {
     href: '/judgments',
     title: 'Supreme Court Precedents',
     description: 'Search 35,000+ verified authorities with key legal propositions and ratio.',
-    icon: Scale,
+    icon: PrecedentScaleIcon,
   },
   {
     href: '/acts',
@@ -56,7 +54,7 @@ const CORE_PILLARS: readonly PillarItem[] = [
     href: '/workspaces?tab=free-arguments',
     title: 'Arguments Studio',
     description: 'Stress-test submissions and anticipate counter-arguments ahead of hearings.',
-    icon: Gavel,
+    icon: AdvocacyIcon,
   },
 ];
 

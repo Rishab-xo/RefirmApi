@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Calendar,
   ChevronLeft,
-  Gavel,
   History,
   LifeBuoy,
   Loader2,
@@ -19,6 +18,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useWorkspaceShell } from '@/components/layout/WorkspaceShellContext';
+import { AdvocacyIcon } from '@/components/ui/RefirmIcons';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
 import { useToast } from '@/components/ui/Toast';
 import { getErrorMessage, isAbortError, useApiClient } from '@/lib/api';
@@ -45,7 +45,7 @@ function HelpTopicIcon({ id }: { id: string }) {
     case 'track-cnr':
       return <Calendar size={14} strokeWidth={1.7} className="shrink-0 text-[#A83814]" />;
     case 'arguments-studio':
-      return <Gavel size={14} strokeWidth={1.7} className="shrink-0 text-[#A83814]" />;
+      return <AdvocacyIcon size={14} strokeWidth={1.7} className="shrink-0 text-[#A83814]" />;
     case 'credits-pro':
       return <Sparkles size={14} strokeWidth={1.7} className="shrink-0 text-[#A83814]" />;
     default:

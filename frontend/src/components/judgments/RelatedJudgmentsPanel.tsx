@@ -1,10 +1,11 @@
 'use client';
 
-import { ArrowRight, Bookmark, Plus, RefreshCw, Scale } from 'lucide-react';
+import { ArrowRight, Bookmark, Plus, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { PrecedentScaleIcon } from '@/components/ui/RefirmIcons';
 import { StateView } from '@/components/ui/StateView';
 import { Tab, TabList } from '@/components/ui/Tabs';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -361,7 +362,7 @@ function RelatedJudgmentsPanelInner({
         <StateView
           kind="empty"
           compact
-          icon={<Scale size={24} aria-hidden="true" />}
+          icon={<PrecedentScaleIcon size={24} aria-hidden="true" />}
           title="No matching citations"
           text={emptyMessage}
         />

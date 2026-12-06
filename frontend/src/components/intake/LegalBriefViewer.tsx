@@ -1,11 +1,12 @@
 'use client';
 
 import { useAuth, useClerk } from '@clerk/nextjs';
-import { AlertTriangle, Briefcase, Check, Copy, FileDown, Loader2, RotateCcw } from 'lucide-react';
+import { AlertTriangle, Check, Copy, FileDown, Loader2, RotateCcw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { MatterDossierIcon } from '@/components/ui/RefirmIcons';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
 import { useToast } from '@/components/ui/Toast';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
@@ -87,7 +88,7 @@ export function LegalBriefViewer({ brief, narrative, onRestart }: LegalBriefView
             {isOpeningWorkspace ? (
               <Loader2 size={14} className="spin" aria-hidden="true" />
             ) : (
-              <Briefcase size={14} aria-hidden="true" />
+              <MatterDossierIcon size={14} aria-hidden="true" />
             )}
             <span>{isOpeningWorkspace ? 'Continuing…' : 'Continue in workspace'}</span>
           </Button>

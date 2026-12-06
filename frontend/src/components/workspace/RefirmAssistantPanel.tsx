@@ -7,7 +7,6 @@ import {
   Maximize2,
   MessageSquare,
   Plus,
-  Scale,
   ScrollText,
   Trash2,
   X,
@@ -15,6 +14,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { useWorkspaceShell } from '@/components/layout/WorkspaceShellContext';
+import { PrecedentScaleIcon } from '@/components/ui/RefirmIcons';
 import { useToast } from '@/components/ui/Toast';
 import { useApiClient } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -33,7 +33,7 @@ const ASSISTANT_PROMPTS = [
     id: 'cases',
     label: 'Find relevant cases',
     prefill: 'Find relevant Supreme Court and High Court judgments on: ',
-    icon: Scale,
+    icon: PrecedentScaleIcon,
   },
   {
     id: 'petition',

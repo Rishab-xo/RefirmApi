@@ -1,12 +1,13 @@
 'use client';
 
-import { ArrowRight, RotateCcw, Scale, Send } from 'lucide-react';
+import { ArrowRight, RotateCcw, Send } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Field, Textarea } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { PrecedentScaleIcon } from '@/components/ui/RefirmIcons';
 import { StateView } from '@/components/ui/StateView';
 import { getErrorMessage, isAbortError, useApiClient } from '@/lib/api';
 import { submitPipelineBrief } from '@/lib/intake/api';
@@ -123,7 +124,7 @@ export function IntakeOrchestrator() {
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#963417]/10 text-[#963417]"
               aria-hidden="true"
             >
-              <Scale size={22} />
+              <PrecedentScaleIcon size={22} />
             </div>
             <div className="min-w-0">
               <Badge variant="accent" className="mb-1.5">

@@ -6,10 +6,8 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
-  Gavel,
   Plus,
   RefreshCw,
-  Scale,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
@@ -19,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { Field, Select, Textarea } from '@/components/ui/Field';
+import { AdvocacyIcon } from '@/components/ui/RefirmIcons';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
 import { StateView } from '@/components/ui/StateView';
 import { useToast } from '@/components/ui/Toast';
@@ -244,7 +243,7 @@ export function ArgumentsStudio({
                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#111110] text-white"
                 aria-hidden="true"
               >
-                <Gavel size={15} />
+                <AdvocacyIcon size={15} />
               </div>
               <div className="min-w-0">
                 <h1 className="font-display truncate text-md font-semibold text-[#111110]">
@@ -323,7 +322,7 @@ export function ArgumentsStudio({
                 {isGenerating ? (
                   <RefreshCw size={14} className="spin" aria-hidden="true" />
                 ) : (
-                  <Scale size={14} aria-hidden="true" />
+                  <AdvocacyIcon size={14} aria-hidden="true" />
                 )}
                 <span>{isGenerating ? 'Preparing…' : 'Argument Sheet'}</span>
               </Button>
@@ -351,7 +350,7 @@ export function ArgumentsStudio({
                 disabled={isGenerating}
                 onClick={() => void generateSheet()}
               >
-                <Scale size={14} aria-hidden="true" />
+                <AdvocacyIcon size={14} aria-hidden="true" />
                 <span>{isGenerating ? 'Preparing…' : 'Prepare sheet'}</span>
               </Button>
             </div>
@@ -368,7 +367,7 @@ export function ArgumentsStudio({
                   className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#963417]/10 text-[#963417]"
                   aria-hidden="true"
                 >
-                  <Scale size={24} />
+                  <AdvocacyIcon size={24} />
                 </div>
                 <h2 className="font-display text-2xl font-semibold tracking-tight text-[#111110]">
                   Courtroom Arguments Studio
@@ -501,7 +500,7 @@ function AssistantCard({
             {message.isError ? (
               <AlertTriangle size={14} className="text-danger-600" aria-hidden="true" />
             ) : (
-              <Gavel size={14} className="text-accent-600" aria-hidden="true" />
+              <AdvocacyIcon size={14} className="text-accent-600" aria-hidden="true" />
             )}
             <span>{message.title || 'Legal Analysis'}</span>
           </span>
@@ -597,7 +596,7 @@ function SheetPane({
     >
       <div className="flex items-center justify-between gap-2 border-b border-[#E7E7E4] bg-white px-4 py-3">
         <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-900">
-          <Scale size={15} className="shrink-0 text-accent-600" aria-hidden="true" />
+          <AdvocacyIcon size={15} className="shrink-0 text-accent-600" aria-hidden="true" />
           <span className="truncate">
             Courtroom Argument Sheet{sheet ? ` · v${sheet.version}` : ''}
             {sheet?.updatedAt ? ` · ${formatDateShort(sheet.updatedAt)}` : ''}
