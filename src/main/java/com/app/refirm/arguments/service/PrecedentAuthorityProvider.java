@@ -1,6 +1,7 @@
 package com.app.refirm.arguments.service;
 
 import com.app.refirm.arguments.domain.DraftingFilingPosture;
+import com.app.refirm.arguments.domain.DraftingPrecedentResolution;
 import com.app.refirm.arguments.domain.VerifiedPrecedentAuthority;
 import com.app.refirm.triage.domain.LegalDomain;
 import com.app.refirm.workspace.entity.LegalWorkspace;
@@ -37,5 +38,23 @@ public interface PrecedentAuthorityProvider {
             DraftingFilingPosture filingPosture
     ) {
         return resolveVerifiedPrecedents(workspace, queryText, postFilterStatutes, false);
+    }
+
+    /**
+     * Drafting resolution with exclusion alerts for withheld counsel-pinned authorities.
+     * Default keeps existing providers working (no alerts); implementations that withhold pinned authorities
+     * should override this so the advocate is told why a pinned case is absent.
+     */
+    default DraftingPrecedentResolution resolveDraftingPrecedents(
+            LegalWorkspace workspace,
+            LegalDomain effectiveDomain,
+            List<String> postFilterStatutes,
+            String queryText,
+            DraftingFilingPosture filingPosture
+    ) {
+        return new DraftingPrecedentResolution(
+                resolveVerifiedPrecedentsForDrafting(workspace, effectiveDomain, postFilterStatutes, queryText, filingPosture),
+                List.of()
+        );
     }
 }

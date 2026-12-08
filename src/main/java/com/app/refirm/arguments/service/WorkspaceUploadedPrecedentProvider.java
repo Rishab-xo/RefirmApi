@@ -1,6 +1,7 @@
 package com.app.refirm.arguments.service;
 
 import com.app.refirm.arguments.domain.DraftingFilingPosture;
+import com.app.refirm.arguments.domain.DraftingPrecedentResolution;
 import com.app.refirm.arguments.domain.VerifiedPrecedentAuthority;
 import com.app.refirm.dashboard.service.MatterDashboardService;
 import com.app.refirm.inspector.domain.CorpusPrecedentEntry;
@@ -170,7 +171,7 @@ public class WorkspaceUploadedPrecedentProvider implements PrecedentAuthorityPro
         }
 
         boolean dbSearched = resolveIndexMatchesPriority2(
-                workspace, activeQueryText, preferredDomain, collectedTuples, expandedQuery, null, verifiedList, seenIds
+                workspace, activeQueryText, preferredDomain, collectedTuples, expandedQuery, false, verifiedList, seenIds
         );
 
         // -----------------------------------------------------------------------------------------
@@ -224,13 +225,31 @@ public class WorkspaceUploadedPrecedentProvider implements PrecedentAuthorityPro
             String queryText,
             DraftingFilingPosture filingPosture
     ) {
+        return resolveDraftingPrecedents(workspace, effectiveDomain, postFilterStatutes, queryText, filingPosture).authorities();
+    }
+
+    /**
+     * Drafting resolution. {@code filingPosture} is accepted for interface compatibility but is NOT used to drop
+     * Priority 2 matches: live {@code supporting_posture} tags are relative to each judgment's nominal appellant
+     * (e.g. State appeals tagged CLAIMANT_PETITIONER), so hard-dropping on them would discard binding authority
+     * or keep adverse ones. Priority 2 is instead labelled optional in the drafting prompt.
+     */
+    @Override
+    public DraftingPrecedentResolution resolveDraftingPrecedents(
+            LegalWorkspace workspace,
+            LegalDomain effectiveDomain,
+            List<String> postFilterStatutes,
+            String queryText,
+            DraftingFilingPosture filingPosture
+    ) {
         List<VerifiedPrecedentAuthority> verifiedList = new ArrayList<>();
+        List<String> exclusionAlerts = new ArrayList<>();
         Set<String> seenIds = new HashSet<>();
 
         // PRIORITY 0: Saved / Pinned Authorities (never dropped by posture filter)
         if (workspace != null && workspace.getWorkspaceId() != null
                 && workspace.getClerkUserId() != null && savedAuthorityRepository != null) {
-            resolveSavedAuthoritiesPriority0(workspace, verifiedList, seenIds);
+            resolveSavedAuthoritiesPriority0(workspace, verifiedList, seenIds, exclusionAlerts);
         }
 
         // PRIORITY 1: Uploaded JUDGMENT_PRECEDENT docs (never dropped by posture filter)
@@ -276,11 +295,11 @@ public class WorkspaceUploadedPrecedentProvider implements PrecedentAuthorityPro
                 : null;
 
         resolveIndexMatchesPriority2(
-                workspace, queryText, preferredDomain, collectedTuples, expandedQuery, filingPosture, verifiedList, seenIds
+                workspace, queryText, preferredDomain, collectedTuples, expandedQuery, true, verifiedList, seenIds
         );
 
         // Priority 3 (CorpusPrecedentRegistryService fallback) is intentionally skipped in drafting.
-        return List.copyOf(verifiedList);
+        return new DraftingPrecedentResolution(verifiedList, exclusionAlerts);
     }
 
     private void resolveUploadedJudgmentsPriority1(
@@ -352,7 +371,7 @@ public class WorkspaceUploadedPrecedentProvider implements PrecedentAuthorityPro
             String preferredDomain,
             Set<String> collectedTuples,
             PariMateriaCrosswalkService.ExpandedTupleQuery expandedQuery,
-            DraftingFilingPosture filingPosture,
+            boolean draftingMode,
             List<VerifiedPrecedentAuthority> verifiedList,
             Set<String> seenIds
     ) {
@@ -388,9 +407,6 @@ public class WorkspaceUploadedPrecedentProvider implements PrecedentAuthorityPro
                 if ("OVERRULED".equals(rawStatus) || "PER_INCURIAM".equals(rawStatus)) {
                     continue;
                 }
-                if (filingPosture != null && !matchesFilingPosture(filingPosture, rec.supportingPosture())) {
-                    continue;
-                }
                 if (seenIds.add(rec.authorityId())) {
                     if ("CATALOG_STUB".equalsIgnoreCase(rec.enrichmentStatus()) && asyncEnrichmentService != null) {
                         asyncEnrichmentService.triggerAsyncEnrichment(rec, null);
@@ -403,7 +419,9 @@ public class WorkspaceUploadedPrecedentProvider implements PrecedentAuthorityPro
                             ? rec.supportingPosture()
                             : "BOTH_SIDES";
 
-                    String formattedRatio = "[Supports: " + supportingPosture + "] "
+                    // Drafting omits the [Supports: ...] tag: it reflects the judgment's nominal appellant, not this
+                    // filing's side, and would mislead the drafting model. The arguments engine keeps it unchanged.
+                    String formattedRatio = (draftingMode ? "" : "[Supports: " + supportingPosture + "] ")
                             + (badge.map(b -> b + " ").orElse(""))
                             + rec.twoLineRatio();
 
@@ -432,35 +450,24 @@ public class WorkspaceUploadedPrecedentProvider implements PrecedentAuthorityPro
         }
     }
 
-    private boolean matchesFilingPosture(DraftingFilingPosture filingPosture, String supportingPosture) {
-        if (filingPosture == null
-                || filingPosture == DraftingFilingPosture.NEUTRAL
-                || filingPosture == DraftingFilingPosture.TRANSACTIONAL) {
-            return true;
-        }
-        if (supportingPosture == null || supportingPosture.isBlank()) {
-            return true;
-        }
-        String norm = supportingPosture.trim().toUpperCase(Locale.ROOT);
-        if ("BOTH_SIDES".equals(norm) || "BOTH".equals(norm) || "NEUTRAL".equals(norm)) {
-            return true;
-        }
-        if (filingPosture == DraftingFilingPosture.MOVING) {
-            return !"OPPOSITE_PARTY_RESPONDENT".equals(norm)
-                    && !"RESPONDENT".equals(norm)
-                    && !"PROSECUTION".equals(norm)
-                    && !"DEFENSE".equals(norm);
-        }
-        return !"CLAIMANT_PETITIONER".equals(norm)
-                && !"PETITIONER".equals(norm)
-                && !"CLAIMANT".equals(norm)
-                && !"APPLICANT".equals(norm);
-    }
-
     private void resolveSavedAuthoritiesPriority0(
             LegalWorkspace workspace,
             List<VerifiedPrecedentAuthority> verifiedList,
             Set<String> seenIds
+    ) {
+        resolveSavedAuthoritiesPriority0(workspace, verifiedList, seenIds, null);
+    }
+
+    /**
+     * @param exclusionAlerts non-null only on the drafting path: receives an advocate-facing alert for every pinned
+     *                        authority withheld as OVERRULED / PER_INCURIAM, and switches off the GOOD_LAW prompt tag.
+     *                        The arguments path passes null and keeps its existing behaviour.
+     */
+    private void resolveSavedAuthoritiesPriority0(
+            LegalWorkspace workspace,
+            List<VerifiedPrecedentAuthority> verifiedList,
+            Set<String> seenIds,
+            List<String> exclusionAlerts
     ) {
         List<WorkspaceSavedAuthority> saved = savedAuthorityRepository
                 .findByWorkspaceIdAndClerkUserIdOrderByCreatedAtDesc(workspace.getWorkspaceId(), workspace.getClerkUserId());
@@ -498,6 +505,12 @@ public class WorkspaceUploadedPrecedentProvider implements PrecedentAuthorityPro
             if (rec != null) {
                 String safeStatus = MatterDashboardService.sanitizeTreatmentStatusForUi(rec.goodLawStatus());
                 if ("OVERRULED".equalsIgnoreCase(safeStatus) || "PER_INCURIAM".equalsIgnoreCase(safeStatus)) {
+                    if (exclusionAlerts != null) {
+                        String title = (rec.caseTitle() != null && !rec.caseTitle().isBlank())
+                                ? rec.caseTitle()
+                                : (sa.getCaseTitle() != null ? sa.getCaseTitle() : authId);
+                        exclusionAlerts.add("Excluded " + safeStatus + " pinned authority: " + title);
+                    }
                     continue;
                 }
                 seenIds.add(authId);
@@ -510,7 +523,11 @@ public class WorkspaceUploadedPrecedentProvider implements PrecedentAuthorityPro
                 if (primaryCit != null && !primaryCit.isBlank()) {
                     citationText += " (" + primaryCit + ")";
                 }
-                String ratio = "[Saved Authority] [" + safeStatus + "] " + (rec.twoLineRatio() != null ? rec.twoLineRatio() : "");
+                // Drafting never prints GOOD_LAW: a null / unknown stored status is also sanitized to GOOD_LAW, so the
+                // tag cannot distinguish verified good law from "not yet checked". The arguments path is unchanged.
+                boolean draftingMode = exclusionAlerts != null;
+                String treatmentTag = (draftingMode && "GOOD_LAW".equalsIgnoreCase(safeStatus)) ? "" : "[" + safeStatus + "] ";
+                String ratio = "[Saved Authority] " + treatmentTag + (rec.twoLineRatio() != null ? rec.twoLineRatio() : "");
                 verifiedList.add(new VerifiedPrecedentAuthority(
                         authId,
                         citationText,

@@ -416,7 +416,8 @@ public class DraftBlockCommandService {
                     allFlagged,
                     List.copyOf(prevAuthIds),
                     prev != null ? prev.negativeTreatmentAlerts() : List.of(),
-                    Instant.now()
+                    Instant.now(),
+                    carryOverIncompleteSections(prev, existing.aiBlockKey())
             ));
         }
 
@@ -804,4 +805,16 @@ public class DraftBlockCommandService {
             String summary,
             List<String> keyPropositions
     ) {}
+
+    /** Keeps the population run's incomplete-section notes, minus the section the advocate has just worked on. */
+    private static List<String> carryOverIncompleteSections(DraftVerificationReport prev, String editedAiBlockKey) {
+        if (prev == null || prev.incompleteSections() == null || prev.incompleteSections().isEmpty()) {
+            return List.of();
+        }
+        if (editedAiBlockKey == null || editedAiBlockKey.isBlank()) {
+            return prev.incompleteSections();
+        }
+        String marker = "[" + editedAiBlockKey + "]";
+        return prev.incompleteSections().stream().filter(s -> !s.contains(marker)).toList();
+    }
 }

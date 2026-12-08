@@ -1,6 +1,7 @@
 package com.app.refirm.templates;
 
 import com.app.refirm.arguments.domain.DraftingFilingPosture;
+import com.app.refirm.arguments.domain.DraftingPrecedentResolution;
 import com.app.refirm.arguments.domain.VerifiedPrecedentAuthority;
 import com.app.refirm.arguments.service.ArgumentSheetPublicSanitizer;
 import com.app.refirm.arguments.service.AuthorityFirewallSanitizer;
@@ -156,12 +157,12 @@ class SinglePassTerraDraftingTest {
                         List.of()
                 ));
 
-        when(precedentAuthorityProvider.resolveVerifiedPrecedentsForDrafting(
+        when(precedentAuthorityProvider.resolveDraftingPrecedents(
                 eq(workspace), eq(LegalDomain.CRIMINAL), anyList(), anyString(), eq(DraftingFilingPosture.MOVING)
-        )).thenReturn(List.of(
+        )).thenReturn(new DraftingPrecedentResolution(List.of(
                 new VerifiedPrecedentAuthority("auth_p0", "Pinned Caution Case (2019) 1 SCC 1", List.of(), "Ratio P0", "SAVED_AUTHORITY", "POTENTIALLY_OVERRULED", 0),
                 new VerifiedPrecedentAuthority("auth_p2", "Sanjay Chandra v. CBI (2012) 1 SCC 40", List.of(), "Ratio P2", "VERIFIED_CORPUS", "GOOD_LAW", 2)
-        ));
+        ), List.of("Excluded OVERRULED pinned authority: Old Overruled Case")));
 
         HybridTemplateDraftService service = createService(true);
         WorkspaceDraft draft = service.initializeDraft(workspaceId, clerkUserId, "bnss_sec483_regular_bail", Map.of());
@@ -194,7 +195,7 @@ class SinglePassTerraDraftingTest {
         verifyNoInteractions(conversationClient);
 
         ArgumentCaptor<List<String>> statuteCaptor = ArgumentCaptor.forClass(List.class);
-        verify(precedentAuthorityProvider).resolveVerifiedPrecedentsForDrafting(
+        verify(precedentAuthorityProvider).resolveDraftingPrecedents(
                 eq(workspace), eq(LegalDomain.CRIMINAL), statuteCaptor.capture(), anyString(), eq(DraftingFilingPosture.MOVING)
         );
         List<String> postFilterPassed = statuteCaptor.getValue();
@@ -212,6 +213,28 @@ class SinglePassTerraDraftingTest {
         assertTrue(userPrompt.contains("COMPLETE INSTRUMENT SHELL"), "Block 2 must include full template skeletonMarkdown");
         assertTrue(done.getVerificationReport().negativeTreatmentAlerts().stream()
                 .anyMatch(a -> a.contains("POTENTIALLY_OVERRULED") && a.contains("Pinned Caution Case")));
+
+        // M5: withheld pinned authorities reach the advocate-facing alerts
+        assertTrue(done.getVerificationReport().negativeTreatmentAlerts()
+                .contains("Excluded OVERRULED pinned authority: Old Overruled Case"));
+
+        // M1: counsel-selected vs optional auto-retrieved groups, each authority in the right group
+        int idxCounsel = userPrompt.indexOf("### COUNSEL-SELECTED AUTHORITIES");
+        int idxOptional = userPrompt.indexOf("### OPTIONAL AUTO-RETRIEVED AUTHORITIES");
+        assertTrue(idxCounsel >= 0 && idxOptional > idxCounsel, "Block 1 must split counsel-selected and optional authorities");
+        int idxP0 = userPrompt.indexOf("Pinned Caution Case");
+        int idxP2 = userPrompt.indexOf("Sanjay Chandra v. CBI");
+        assertTrue(idxP0 > idxCounsel && idxP0 < idxOptional, "Priority 0 authority belongs to the counsel-selected group");
+        assertTrue(idxP2 > idxOptional && idxP2 < idxBlock2, "Priority 2 authority belongs to the optional group");
+
+        // L3: most-stable first — statutes and authorities before the fact ledger, particulars last in Block 1
+        int idxStatutes = userPrompt.indexOf("### GOVERNING STATUTE PACK");
+        int idxFacts = userPrompt.indexOf("### EXTRACTED FACT GRAPH");
+        int idxParticulars = userPrompt.indexOf("### RESOLVED CASE PARTICULARS");
+        assertTrue(idxStatutes > idxBlock1 && idxStatutes < idxCounsel);
+        assertTrue(idxOptional < idxFacts && idxFacts < idxParticulars && idxParticulars < idxBlock2,
+                "Block 1 order must be statutes -> authorities -> annexures -> facts -> particulars");
+        assertTrue(done.getVerificationReport().incompleteSections().isEmpty());
     }
 
     @Test
@@ -350,12 +373,12 @@ class SinglePassTerraDraftingTest {
         when(documentRepository.findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(workspaceId, clerkUserId))
                 .thenReturn(List.of(doc1, doc2));
 
-        when(precedentAuthorityProvider.resolveVerifiedPrecedentsForDrafting(
+        when(precedentAuthorityProvider.resolveDraftingPrecedents(
                 eq(workspace), any(), anyList(), anyString(), any()
-        )).thenReturn(List.of(
+        )).thenReturn(new DraftingPrecedentResolution(List.of(
                 new VerifiedPrecedentAuthority("auth_used", "Arnesh Kumar v. State of Bihar (2014) 8 SCC 273", List.of(), "7-year arrest check", "SAVED_AUTHORITY", "GOOD_LAW", 0),
                 new VerifiedPrecedentAuthority("auth_unused", "Satender Kumar Antil v. CBI (2022) 10 SCC 51", List.of(), "Bail categories", "VERIFIED_CORPUS", "GOOD_LAW", 2)
-        ));
+        ), List.of()));
 
         HybridTemplateDraftService service = createService(true);
         WorkspaceDraft draft = service.initializeDraft(workspaceId, clerkUserId, "bnss_sec483_regular_bail", Map.of());
@@ -415,6 +438,9 @@ class SinglePassTerraDraftingTest {
 
         // 3. Mid-flight manual edit on block 3 was preserved!
         assertEquals("ADVOCATE MID-FLIGHT EDIT", done.getGeneratedAiBlocks().get("undertakings_and_prayer_sec483"));
+        // M3: the skipped section is reported instead of hiding behind COMPLETED
+        assertTrue(done.getVerificationReport().incompleteSections().stream()
+                .anyMatch(s -> s.contains("[undertakings_and_prayer_sec483]") && s.contains("edited during generation")));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.app.refirm.templates.service;
 
 import com.app.refirm.arguments.domain.DraftingFilingPosture;
+import com.app.refirm.arguments.domain.DraftingPrecedentResolution;
 import com.app.refirm.arguments.domain.VerifiedPrecedentAuthority;
 import com.app.refirm.arguments.entity.WorkspaceArgumentSheet;
 import com.app.refirm.arguments.repository.WorkspaceArgumentSheetRepository;
@@ -64,8 +65,10 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -84,33 +87,52 @@ public class HybridTemplateDraftService {
     private static final int MAX_ARGUMENT_SHEET_CHARS = 6000;
     private static final int MAX_PAGE_EVIDENCE_PER_BLOCK_CHARS = 1500;
     private static final int MAX_PAGE_EVIDENCE_TOTAL_CHARS = 6000;
+    /**
+     * A block body ends at its own END_BLOCK marker, at the next BLOCK marker (END_BLOCK omitted),
+     * or at end of text (final END_BLOCK omitted). The lookahead never consumes the next block's marker.
+     */
     private static final Pattern BLOCK_DELIMITER_PATTERN = Pattern.compile(
-            "<<<BLOCK:([A-Za-z0-9_\\-]+)>>>\\s*(.*?)\\s*<<<END_BLOCK>>>",
+            "<<<BLOCK:([A-Za-z0-9_\\-]+)>>>(.*?)(?=<<<END_BLOCK>>>|<<<BLOCK:|\\z)",
             Pattern.DOTALL
     );
+    /** Any leftover protocol marker (stray END_BLOCK, echoed LOCKED / END_LOCKED tags) must never reach a filing. */
+    private static final Pattern STRAY_PROTOCOL_MARKER_PATTERN = Pattern.compile(
+            "<<<\\s*(?:BLOCK|END_BLOCK|LOCKED|END_LOCKED)\\b[^>\\n]{0,80}>>>"
+    );
+    private static final String RETRY_DELIMITER_REMINDER =
+            "\nSTRICT FORMAT REMINDER: the previous answer could not be parsed. Wrap EVERY requested section in its own "
+                    + "<<<BLOCK:block_key>>> ... <<<END_BLOCK>>> pair, with no text outside the markers.\n";
 
     public static final String STATIC_DRAFTING_SYSTEM_PROMPT = """
             You are a Senior Advocate in India drafting substantive court pleadings, petitions, replies, notices, or legal instruments.
 
-            1. COHESION & ORDER VI RULE 2 PLEADING DISCIPLINE:
-               - Draft all unlocked narrative sections as one continuous, cohesive legal arc with continuous sequential paragraph numbering where appropriate and zero repetition across sections.
-               - Plead concise, material facts and pointed legal grounds in formal Indian court style without verbose padding or academic lecturing.
-               - State each substantive submission once (cross-referencing prior paragraphs where helpful) and tailor every ground and relief strictly to the verified record and template posture.
+            1. PLEADING DISCIPLINE & COHESION:
+               - Draft all unlocked narrative sections as one continuous, cohesive legal arc with zero repetition across sections, in formal Indian court style without verbose padding or academic lecturing.
+               - Plead material facts concisely and chronologically; keep evidence and legal argument out of the fact paragraphs. For plaints, written statements and other CPC pleadings, follow Order VI Rule 2 CPC: one allegation per paragraph, paragraphs numbered consecutively, and dates, sums and numbers in figures and in words. Do not cite Order VI CPC in criminal, writ, consumer, arbitration or other non-CPC filings; apply the same discipline without naming it.
+               - Number paragraphs consecutively across every section you draft, continuing after the last number in any locked section, unless the shell uses its own scheme (for example grounds lettered A, B, C).
+               - State each submission once, cross-referencing earlier paragraphs instead of repeating them, and tailor every ground and relief strictly to the verified record and template posture.
+               - For agreements, deeds and other transactional instruments, draft numbered clauses only: no averments, grounds or prayers.
 
-            2. STATUTORY PARITY & CITATION ACCURACY:
+            2. CRIMINAL LAW TRANSITION (1 July 2024):
+               - Offence: an offence alleged to have been committed before 1 July 2024 is pleaded under the IPC; one committed on or after that date, under the BNS (BNS s.358, read with s.6 General Clauses Act). Take the offence date from Block 1. If it is absent, write [FILL: date of alleged offence] and do not choose a code.
+               - Procedure: an application, petition or proceeding instituted on or after 1 July 2024 is made under the BNSS, even if the FIR or offence predates it. Cite the CrPC only for an appeal, application, trial, inquiry or investigation that was already pending on 1 July 2024 (BNSS s.531(2)(a)).
+               - Evidence: the BSA governs proceedings instituted on or after 1 July 2024; the Indian Evidence Act, 1872 governs proceedings pending on that date (BSA s.170(2)).
+               - Corresponding provisions: give the equivalent section of the other code only if it appears in the Statute Pack in Block 1. Never supply one from memory. Where it is needed and absent, write [FILL: corresponding IPC/BNS section].
+
+            3. STATUTE & AUTHORITY CITATION DISCIPLINE:
                - Always state the governing Act name alongside section numbers whenever multiple statutes apply.
-               - Whenever an IPC, CrPC, or Indian Evidence Act provision is invoked (or vice versa), state its corresponding BNS, BNSS, or BSA provision alongside it where transitionally applicable (including Section 531 BNSS parity).
-               - Prioritize verified workspace authorities from Block 1; NEVER fabricate citations, case names, reporter volumes, dates, or uploaded document filenames. Observe any [Caution: POTENTIALLY_OVERRULED] flags without overclaiming weakened dicta.
+               - Authorities listed under COUNSEL-SELECTED in Block 1 were pinned or uploaded by counsel: prefer them. Authorities listed under OPTIONAL AUTO-RETRIEVED were found by search: cite one only if its ratio is directly on point for this filing, otherwise leave it out.
+               - NEVER fabricate citations, case names, reporter volumes, dates, or uploaded document filenames. Observe any [Caution: POTENTIALLY_OVERRULED] flags without overclaiming weakened dicta.
 
-            3. STRICT FACT & DOCUMENT GROUNDING:
+            4. STRICT FACT & DOCUMENT GROUNDING:
                - Use ONLY facts, dates, amounts, parties, and verified document filenames / Annexure numbers provided in Block 1 and Block 2.
                - When a required scalar detail, date, or exhibit reference is genuinely absent from the record, emit [FILL: clear description of missing fact] instead of guessing.
 
-            4. SHELL BOUNDARIES & COURT-SAFE PROSE:
+            5. SHELL BOUNDARIES & COURT-SAFE PROSE:
                - Never generate document captions, court titles, cause titles, verification clauses, affidavits, or advocate signatures — the deterministic outer shell handles them.
                - NEVER include internal counsel notes, bench-grill questions, clarifying questions for counsel, proof-gap checklists, or admissions of weakness inside court filings.
 
-            5. EXACT DELIMITER OUTPUT CONTRACT:
+            6. EXACT DELIMITER OUTPUT CONTRACT:
                - Output ONLY the requested unlocked section blocks wrapped verbatim in exact markers:
                  <<<BLOCK:block_key>>>
                  ...markdown prose for that section...
@@ -143,6 +165,18 @@ public class HybridTemplateDraftService {
     private final ExecutorService draftingExecutor;
     private final boolean ownsExecutor;
     private final PrecedentAuthorityProvider precedentAuthorityProvider;
+    /** draftId -> token of the population run that currently owns the draft in this JVM. */
+    private final Map<UUID, UUID> activeRunTokens = new ConcurrentHashMap<>();
+    /**
+     * Stale POPULATING watchdog window. Must exceed the worst-case run (single pass + retry + targeted recoveries,
+     * each bounded by the reasoning client's read timeout).
+     */
+    private long stalePopulatingMinutes = 20;
+
+    @Value("${refirm.drafting.stale-populating-minutes:20}")
+    void setStalePopulatingMinutes(long minutes) {
+        this.stalePopulatingMinutes = minutes > 0 ? minutes : 20;
+    }
 
     @Autowired
     public HybridTemplateDraftService(
@@ -626,7 +660,7 @@ public class HybridTemplateDraftService {
             throw new IllegalStateException("ChatClient is not configured for AI block synthesis");
         }
 
-        PopulationRunSnapshot snapshot = executeInTransaction(() -> preparePopulationStart(workspaceId, draftId, clerkUserId));
+        PopulationRunSnapshot snapshot = startPopulationRun(workspaceId, draftId, clerkUserId);
         return executePopulationLoop(snapshot, customLawyerInstruction, activeClient);
     }
 
@@ -648,16 +682,34 @@ public class HybridTemplateDraftService {
             throw new IllegalStateException("Async drafting executor is not configured");
         }
 
-        PopulationRunSnapshot snapshot = executeInTransaction(() -> preparePopulationStart(workspaceId, draftId, clerkUserId));
-        draftingExecutor.submit(() -> {
-            try {
-                executePopulationLoop(snapshot, customLawyerInstruction, activeClient);
-            } catch (Exception ex) {
-                log.error("Async population failed for draft {}: {}", draftId, ex.getMessage(), ex);
-            }
-        });
+        PopulationRunSnapshot snapshot = startPopulationRun(workspaceId, draftId, clerkUserId);
+        try {
+            draftingExecutor.submit(() -> {
+                try {
+                    executePopulationLoop(snapshot, customLawyerInstruction, activeClient);
+                } catch (Exception ex) {
+                    log.error("Async population failed for draft {}: {}", draftId, ex.getMessage(), ex);
+                }
+            });
+        } catch (RejectedExecutionException rejected) {
+            // Tx1 already committed POPULATING: release it immediately instead of waiting for the stale watchdog.
+            log.warn("Drafting executor rejected population for draft {}: {}", draftId, rejected.getMessage());
+            markRunFailed(snapshot, "Drafting queue is busy; retryable.");
+            activeRunTokens.remove(snapshot.draftId(), snapshot.runToken());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Drafting queue is busy; please retry shortly.");
+        }
 
         return snapshot.initialDraft();
+    }
+
+    /**
+     * Tx1 + run registration. The run token lets Tx2 (and the failure path) prove that this run is still the
+     * draft's current population, so a run superseded by the stale watchdog or a newer run never commits.
+     */
+    private PopulationRunSnapshot startPopulationRun(UUID workspaceId, UUID draftId, String clerkUserId) {
+        PopulationRunSnapshot snapshot = executeInTransaction(() -> preparePopulationStart(workspaceId, draftId, clerkUserId));
+        activeRunTokens.put(snapshot.draftId(), snapshot.runToken());
+        return snapshot;
     }
 
     /**
@@ -687,6 +739,10 @@ public class HybridTemplateDraftService {
                         "Use block /commands on blank or imported drafts"
                 );
             }
+            if (draft.getPopulationStatus() == DraftPopulationStatus.POPULATING) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "AI narrative population is in progress for this draft; refine this section after it completes.");
+            }
             TemplateManifest manifest = registryService.getTemplateOrThrow(draft.getTemplateId());
             TemplateAiBlockSpec targetSpec = manifest.aiBlocks().stream()
                     .filter(s -> s.blockKey().equals(blockKey))
@@ -702,7 +758,8 @@ public class HybridTemplateDraftService {
                     ? List.copyOf(draft.getDocumentBlocks()) : List.of();
             String currentText = generatedBlocks.get(blockKey);
             return new SingleBlockSnapshot(
-                    workspace, manifest, targetSpec, filledParticulars, generatedBlocks, docBlocks, currentText
+                    workspace, manifest, targetSpec, filledParticulars, generatedBlocks, docBlocks, currentText,
+                    currentAiSectionRawContent(draft, blockKey), isBlockLockedMidFlight(draft, blockKey)
             );
         });
 
@@ -738,7 +795,7 @@ public class HybridTemplateDraftService {
         Map<String, String> delimited = parseDelimitedBlocks(rawOutput, List.of(blockKey));
         String resolvedRaw = delimited.containsKey(blockKey)
                 ? delimited.get(blockKey)
-                : (rawOutput != null ? rawOutput.trim() : "");
+                : stripStrayProtocolMarkers(rawOutput);
 
         BlockGenerationOutcome outcome = postProcessSingleBlock(resolvedRaw, grounding, pageHits);
 
@@ -746,6 +803,14 @@ public class HybridTemplateDraftService {
         return executeInTransaction(() -> {
             WorkspaceDraft draft = lockDraftForUpdate(draftId, workspaceId, clerkUserId);
             ensureBlocksInitialized(draft, ctx.manifest());
+            // Mid-flight guard: never overwrite a lock or a manual edit the advocate made while the LLM was running.
+            boolean lockedNow = isBlockLockedMidFlight(draft, blockKey);
+            String rawNow = currentAiSectionRawContent(draft, blockKey);
+            if ((lockedNow && !ctx.lockedAtStart()) || !Objects.equals(ctx.rawContentAtStart(), rawNow)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Section '" + ctx.targetSpec().title() + "' was locked or edited while it was being refined; "
+                                + "your version was kept. Refine again if you still want AI changes.");
+            }
             applyGeneratedBlockToDraft(draft, ctx.manifest(), ctx.targetSpec().blockKey(), outcome, lockAfterRefine);
             reRenderFromBlocksOrLegacy(draft, ctx.manifest());
             draft.setSourceFactLedgerVersion(grounding.factLedgerVersion());
@@ -876,12 +941,12 @@ public class HybridTemplateDraftService {
     @Scheduled(fixedDelayString = "${refirm.drafting.stale-watchdog-ms:600000}")
     public void recoverStalePopulatingDrafts() {
         try {
-            Instant cutoff = Instant.now().minus(10, ChronoUnit.MINUTES);
+            Instant cutoff = Instant.now().minus(stalePopulatingMinutes, ChronoUnit.MINUTES);
             List<WorkspaceDraft> stale = draftRepository.findStalePopulatingDraftsBefore(cutoff);
             if (stale != null && !stale.isEmpty()) {
                 for (WorkspaceDraft draft : stale) {
                     draft.setPopulationStatus(DraftPopulationStatus.FAILED);
-                    draft.setPopulationError("Draft population timed out (>10 minutes); retryable.");
+                    draft.setPopulationError("Draft population timed out (>" + stalePopulatingMinutes + " minutes); retryable.");
                     draft.setUpdatedAt(Instant.now());
                 }
                 draftRepository.saveAll(stale);
@@ -940,7 +1005,8 @@ public class HybridTemplateDraftService {
                 new LinkedHashMap<>(saved.getGeneratedAiBlocks()),
                 saved.getDocumentBlocks() != null ? List.copyOf(saved.getDocumentBlocks()) : List.of(),
                 lockedKeys,
-                unlockedRawContent
+                unlockedRawContent,
+                UUID.randomUUID()
         );
     }
 
@@ -965,7 +1031,7 @@ public class HybridTemplateDraftService {
             if (targetSpecs.isEmpty()) {
                 log.info("All AI blocks already locked for draft '{}'; skipping LLM synthesis.", snapshot.draftId());
                 return commitPopulatedDraft(
-                        snapshot, grounding, Map.of(), List.of(), List.of(), Set.of(), 0, 0, startNanos, 0, 0
+                        snapshot, grounding, Map.of(), List.of(), List.of(), Set.of(), List.of(), 0, 0, startNanos, 0, 0
                 );
             }
 
@@ -977,7 +1043,9 @@ public class HybridTemplateDraftService {
             String block1Prefix = buildBlock1SemiStaticPrefix(
                     snapshot.workspace(), snapshot.filledParticulars(), grounding
             );
-            String block2Dynamic = buildBlock2MultiBlockDynamicSuffix(
+            // Shared Block 2 body (posture, skeleton, locked blocks, counsel notes, page evidence, section list,
+            // advocate instruction). Reused verbatim by targeted recovery so both prompts share the cached prefix.
+            String block2SharedBody = buildBlock2SharedBody(
                     snapshot.manifest(),
                     snapshot.workspace(),
                     snapshot.initialDocumentBlocks(),
@@ -988,7 +1056,7 @@ public class HybridTemplateDraftService {
                     pageHitsByBlock,
                     customLawyerInstruction
             );
-            String fullPrompt = block1Prefix + block2Dynamic;
+            String fullPrompt = block1Prefix + block2SharedBody + buildBlock2SinglePassClosing(targetSpecs);
 
             List<String> targetKeys = targetSpecs.stream().map(TemplateAiBlockSpec::blockKey).toList();
             int singlePassCalls = 1;
@@ -1003,14 +1071,14 @@ public class HybridTemplateDraftService {
             Map<String, String> parsedRaw = new LinkedHashMap<>(parseDelimitedBlocks(rawOutput, targetKeys));
             List<TemplateAiBlockSpec> missingSpecs = findMissingBlockSpecs(targetSpecs, parsedRaw);
 
-            // Case A: Total failure or more than half missing -> retry ONCE on same activeClient
+            // Case A: Total failure or more than half missing -> retry ONCE on same activeClient with a format reminder
             if (parsedRaw.isEmpty() || missingSpecs.size() * 2 > targetKeys.size()) {
                 log.warn("Single-pass drafting returned {}/{} blocks for draft '{}'; retrying once on active client.",
                         targetKeys.size() - missingSpecs.size(), targetKeys.size(), snapshot.draftId());
                 singlePassCalls++;
                 String retryOutput = activeClient.prompt()
                         .system(STATIC_DRAFTING_SYSTEM_PROMPT)
-                        .user(fullPrompt)
+                        .user(fullPrompt + RETRY_DELIMITER_REMINDER)
                         .call()
                         .content();
                 parsedRaw = new LinkedHashMap<>(parseDelimitedBlocks(retryOutput, targetKeys));
@@ -1021,36 +1089,24 @@ public class HybridTemplateDraftService {
                 }
             }
 
-            // Case B: At least half succeeded, fill missing keys individually using same static system + Block 1 prefix
-            if (!missingSpecs.isEmpty()) {
-                for (TemplateAiBlockSpec missingSpec : missingSpecs) {
-                    fallbackCalls++;
-                    String recoverySuffix = buildBlock2TargetedRecoverySuffix(
-                            snapshot.manifest(),
-                            snapshot.workspace(),
-                            missingSpec,
-                            snapshot.initialDocumentBlocks(),
-                            snapshot.initialGeneratedBlocks(),
-                            parsedRaw,
-                            grounding,
-                            pageHitsByBlock.getOrDefault(missingSpec.blockKey(), List.of()),
-                            customLawyerInstruction
-                    );
-                    String recoveryRaw = activeClient.prompt()
-                            .system(STATIC_DRAFTING_SYSTEM_PROMPT)
-                            .user(block1Prefix + recoverySuffix)
-                            .call()
-                            .content();
-                    Map<String, String> recoveredMap = parseDelimitedBlocks(recoveryRaw, List.of(missingSpec.blockKey()));
-                    String recoveredText = recoveredMap.get(missingSpec.blockKey());
-                    if ((recoveredText == null || recoveredText.isBlank())
-                            && recoveryRaw != null && !recoveryRaw.isBlank()
-                            && !recoveryRaw.contains("<<<BLOCK:")) {
-                        recoveredText = recoveryRaw.trim();
-                    }
-                    if (recoveredText != null && !recoveredText.isBlank()) {
-                        parsedRaw.put(missingSpec.blockKey(), recoveredText);
-                    }
+            // Case B: At least half succeeded -> targeted recovery per missing key, reusing the SAME Block 1 + Block 2
+            // body and showing only sections drafted in THIS run (never stale unlocked text from a prior run).
+            for (TemplateAiBlockSpec missingSpec : missingSpecs) {
+                fallbackCalls++;
+                String recoveryTail = buildBlock2RecoveryTail(missingSpec, targetSpecs, parsedRaw);
+                String recoveryRaw = activeClient.prompt()
+                        .system(STATIC_DRAFTING_SYSTEM_PROMPT)
+                        .user(block1Prefix + block2SharedBody + recoveryTail)
+                        .call()
+                        .content();
+                // Only delimited output is accepted: undelimited text may carry model commentary into a filing.
+                String recoveredText = parseDelimitedBlocks(recoveryRaw, List.of(missingSpec.blockKey()))
+                        .get(missingSpec.blockKey());
+                if (recoveredText != null && !recoveredText.isBlank()) {
+                    parsedRaw.put(missingSpec.blockKey(), recoveredText);
+                } else {
+                    log.warn("Targeted recovery for block '{}' in draft '{}' returned no delimited section.",
+                            missingSpec.blockKey(), snapshot.draftId());
                 }
             }
 
@@ -1058,15 +1114,21 @@ public class HybridTemplateDraftService {
             List<String> strippedCitations = new ArrayList<>();
             List<String> flaggedDocuments = new ArrayList<>();
             Set<String> citedAuthorityIds = new LinkedHashSet<>();
+            List<String> incompleteSections = new ArrayList<>();
 
             for (TemplateAiBlockSpec spec : targetSpecs) {
                 String rawBlock = parsedRaw.get(spec.blockKey());
                 if (rawBlock == null || rawBlock.isBlank()) {
+                    incompleteSections.add(describeIncompleteSection(spec, "the model did not return this section; previous text kept"));
                     continue;
                 }
                 BlockGenerationOutcome outcome = postProcessSingleBlock(
                         rawBlock, grounding, pageHitsByBlock.getOrDefault(spec.blockKey(), List.of())
                 );
+                if (outcome.cleanedMarkdown() == null || outcome.cleanedMarkdown().isBlank()) {
+                    incompleteSections.add(describeIncompleteSection(spec, "section was empty after verification; previous text kept"));
+                    continue;
+                }
                 outcomeByBlock.put(spec.blockKey(), outcome);
                 strippedCitations.addAll(outcome.strippedCitations());
                 flaggedDocuments.addAll(outcome.flaggedDocuments());
@@ -1080,26 +1142,64 @@ public class HybridTemplateDraftService {
                     strippedCitations,
                     flaggedDocuments,
                     citedAuthorityIds,
+                    incompleteSections,
                     singlePassCalls,
                     fallbackCalls,
                     startNanos,
                     fullPrompt.length(),
                     block1Prefix.length()
             );
+        } catch (PopulationRunSupersededException superseded) {
+            log.warn("Population run for draft '{}' was superseded; discarding its output.", snapshot.draftId());
+            throw superseded;
         } catch (RuntimeException e) {
-            executeInTransaction(() -> {
-                draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserIdForUpdate(snapshot.draftId(), snapshot.workspaceId(), snapshot.clerkUserId())
-                        .or(() -> draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserId(snapshot.draftId(), snapshot.workspaceId(), snapshot.clerkUserId()))
-                        .ifPresent(d -> {
-                            d.setPopulationStatus(DraftPopulationStatus.FAILED);
-                            d.setPopulationError(e.getMessage());
-                            d.setUpdatedAt(Instant.now());
-                            draftRepository.save(d);
-                        });
-                return null;
-            });
+            markRunFailed(snapshot, toRetryablePopulationError(e));
             throw e;
+        } finally {
+            activeRunTokens.remove(snapshot.draftId(), snapshot.runToken());
         }
+    }
+
+    /**
+     * Marks the draft FAILED only while this run still owns it (status POPULATING and matching run token),
+     * so a late failure never clobbers the watchdog's verdict or a newer run.
+     */
+    private void markRunFailed(PopulationRunSnapshot snapshot, String error) {
+        executeInTransaction(() -> {
+            draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserIdForUpdate(snapshot.draftId(), snapshot.workspaceId(), snapshot.clerkUserId())
+                    .or(() -> draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserId(snapshot.draftId(), snapshot.workspaceId(), snapshot.clerkUserId()))
+                    .ifPresent(d -> {
+                        if (!isCurrentPopulationRun(d, snapshot)) {
+                            log.warn("Not marking draft '{}' FAILED: run no longer owns it (status={}).",
+                                    snapshot.draftId(), d.getPopulationStatus());
+                            return;
+                        }
+                        d.setPopulationStatus(DraftPopulationStatus.FAILED);
+                        d.setPopulationError(error);
+                        d.setUpdatedAt(Instant.now());
+                        draftRepository.save(d);
+                    });
+            return null;
+        });
+    }
+
+    private boolean isCurrentPopulationRun(WorkspaceDraft draft, PopulationRunSnapshot snapshot) {
+        return draft.getPopulationStatus() == DraftPopulationStatus.POPULATING
+                && snapshot.runToken().equals(activeRunTokens.get(snapshot.draftId()));
+    }
+
+    private String toRetryablePopulationError(RuntimeException e) {
+        String msg = e.getMessage();
+        if (e instanceof IllegalStateException && msg != null && msg.endsWith("retryable")) {
+            return msg;
+        }
+        // Never persist raw provider / JDBC error text where the advocate can see it; the full error is logged.
+        return "AI drafting failed (" + e.getClass().getSimpleName() + "); retryable.";
+    }
+
+    private String describeIncompleteSection(TemplateAiBlockSpec spec, String reason) {
+        String title = spec.title() != null && !spec.title().isBlank() ? spec.title() : spec.blockKey();
+        return title + " [" + spec.blockKey() + "]: " + reason;
     }
 
     private WorkspaceDraft commitPopulatedDraft(
@@ -1109,6 +1209,7 @@ public class HybridTemplateDraftService {
             List<String> strippedCitations,
             List<String> flaggedDocuments,
             Set<String> citedAuthorityIds,
+            List<String> incompleteSectionsBeforeCommit,
             int singlePassCalls,
             int fallbackCalls,
             long startNanos,
@@ -1117,9 +1218,13 @@ public class HybridTemplateDraftService {
     ) {
         long latencyMs = Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000L);
         DraftingFilingPosture posture = resolveFilingPosture(snapshot.manifest(), snapshot.workspace());
+        List<String> incompleteSections = new ArrayList<>(incompleteSectionsBeforeCommit);
 
         WorkspaceDraft committed = executeInTransaction(() -> {
             WorkspaceDraft finalDraft = lockDraftForUpdate(snapshot.draftId(), snapshot.workspaceId(), snapshot.clerkUserId());
+            if (!isCurrentPopulationRun(finalDraft, snapshot)) {
+                throw new PopulationRunSupersededException(snapshot.draftId(), finalDraft.getPopulationStatus());
+            }
             ensureBlocksInitialized(finalDraft, snapshot.manifest());
 
             for (TemplateAiBlockSpec spec : snapshot.manifest().aiBlocks()) {
@@ -1127,10 +1232,12 @@ public class HybridTemplateDraftService {
                 if (outcome == null) continue;
                 if (isBlockLockedMidFlight(finalDraft, spec.blockKey())) {
                     log.info("Skipping commit for block '{}' — advocate locked it mid-flight.", spec.blockKey());
+                    incompleteSections.add(describeIncompleteSection(spec, "locked during generation; your locked text kept"));
                     continue;
                 }
                 if (isBlockManuallyEditedMidFlight(finalDraft, spec.blockKey(), snapshot.initialUnlockedRawContent().get(spec.blockKey()))) {
                     log.info("Skipping commit for block '{}' — advocate manually edited it mid-flight.", spec.blockKey());
+                    incompleteSections.add(describeIncompleteSection(spec, "edited during generation; your edit kept, AI text discarded"));
                     continue;
                 }
                 applyGeneratedBlockToDraft(finalDraft, snapshot.manifest(), spec.blockKey(), outcome, false, false);
@@ -1148,7 +1255,8 @@ public class HybridTemplateDraftService {
                     List.copyOf(flaggedDocuments),
                     List.copyOf(citedAuthorityIds),
                     List.copyOf(grounding.negativeTreatmentAlerts()),
-                    Instant.now()
+                    Instant.now(),
+                    List.copyOf(incompleteSections)
             ));
             finalDraft.setVersion(finalDraft.getVersion() + 1);
             finalDraft.setUpdatedAt(Instant.now());
@@ -1156,7 +1264,7 @@ public class HybridTemplateDraftService {
         });
 
         log.info(
-                "Single-pass Terra drafting telemetry [draft={}, template={}, version={}, posture={}, reasoningModel={}, unlockedBlocks={}, statutes={}, precedents={}, totalChars={}, cachePrefixChars={}, singlePassCalls={}, fallbackCalls={}, citedAuthorities={}, latencyMs={}]",
+                "Single-pass Terra drafting telemetry [draft={}, template={}, version={}, posture={}, reasoningModel={}, unlockedBlocks={}, statutes={}, precedents={}, totalChars={}, cachePrefixChars={}, singlePassCalls={}, fallbackCalls={}, citedAuthorities={}, incompleteSections={}, latencyMs={}]",
                 snapshot.draftId(),
                 snapshot.manifest().templateId(),
                 committed.getVersion(),
@@ -1170,9 +1278,18 @@ public class HybridTemplateDraftService {
                 singlePassCalls,
                 fallbackCalls,
                 citedAuthorityIds.size(),
+                incompleteSections.size(),
                 latencyMs
         );
         return committed;
+    }
+
+    /** Thrown when Tx2 finds that this run no longer owns the draft (watchdog FAILED it, or a newer run started). */
+    static final class PopulationRunSupersededException extends ResponseStatusException {
+        PopulationRunSupersededException(UUID draftId, DraftPopulationStatus currentStatus) {
+            super(HttpStatus.CONFLICT, "This AI population run for draft " + draftId
+                    + " was superseded (current status: " + currentStatus + "); its output was discarded.");
+        }
     }
 
     private GroundingBundle buildGroundingBundle(
@@ -1238,11 +1355,12 @@ public class HybridTemplateDraftService {
         List<String> negativeAlerts = new ArrayList<>();
 
         if (precedentAuthorityProvider != null) {
-            List<VerifiedPrecedentAuthority> resolved = precedentAuthorityProvider.resolveVerifiedPrecedentsForDrafting(
+            DraftingPrecedentResolution resolution = precedentAuthorityProvider.resolveDraftingPrecedents(
                     workspace, effectiveDomain, postFilterStatuteLabels, retrievalQuery, filingPosture
             );
-            if (resolved != null) {
-                for (VerifiedPrecedentAuthority auth : resolved) {
+            if (resolution != null) {
+                negativeAlerts.addAll(resolution.exclusionAlerts());
+                for (VerifiedPrecedentAuthority auth : resolution.authorities()) {
                     pinnedAuthorities.add(auth);
                     if ("POTENTIALLY_OVERRULED".equalsIgnoreCase(auth.goodLawStatus())) {
                         negativeAlerts.add("Caution (POTENTIALLY_OVERRULED): " + auth.caseTitleAndCitation());
@@ -1280,7 +1398,7 @@ public class HybridTemplateDraftService {
                                 rec.authorityId(),
                                 citationTitle,
                                 rec.legalPropositions(),
-                                "[" + safeStatus + "] " + ratio,
+                                promptTreatmentTag(safeStatus) + ratio,
                                 "PINNED_SAVED_AUTHORITY",
                                 safeStatus,
                                 0
@@ -1406,8 +1524,8 @@ public class HybridTemplateDraftService {
     }
 
     /**
-     * Block 1 (Semi-Static Cache Prefix): case particulars, bounded fact ledger & chronology,
-     * domain-verified statutes, Priority 0–2 verified precedents, and document annexures.
+     * Block 1 (Semi-Static Cache Prefix), most-stable first: domain-verified statutes, counsel-selected vs optional
+     * authorities, document annexures, bounded fact ledger &amp; chronology, then case particulars.
      * Kept identical across single-pass drafting, targeted missing-key fallback, and single-block refinement.
      */
     private String buildBlock1SemiStaticPrefix(
@@ -1415,13 +1533,24 @@ public class HybridTemplateDraftService {
             Map<String, String> filledParticulars,
             GroundingBundle grounding
     ) {
+        // Ordered most-stable -> least-stable so edits to particulars do not invalidate the cached prefix
+        // built from statutes, authorities, annexures and the fact ledger.
         StringBuilder prefix = new StringBuilder();
         prefix.append("=== BLOCK 1: VERIFIED CASE TRUTH & LEGAL GROUNDING ===\n");
-        prefix.append("### RESOLVED CASE PARTICULARS:\n");
-        if (filledParticulars != null && !filledParticulars.isEmpty()) {
-            filledParticulars.forEach((k, v) -> prefix.append("- ").append(k).append(": ").append(v).append("\n"));
-        } else {
-            prefix.append("No particulars supplied.\n");
+
+        if (!grounding.filteredStatutes().isEmpty()) {
+            prefix.append("\n### GOVERNING STATUTE PACK (DOMAIN-VERIFIED):\n");
+            grounding.filteredStatutes().forEach(statute ->
+                    prefix.append("- ").append(statute.actName()).append(" ")
+                            .append(statute.sectionNumber()).append(": ")
+                            .append(statute.operativeText()).append("\n"));
+        }
+
+        appendAuthorityGroups(prefix, grounding.pinnedAuthorities());
+
+        prefix.append("\n### VERIFIED DOCUMENT ANNEXURES:\n").append(grounding.annexuresList()).append("\n");
+        if (grounding.integrityHeader() != null && !grounding.integrityHeader().isBlank()) {
+            prefix.append("\n").append(grounding.integrityHeader()).append("\n");
         }
 
         if (workspace.getFactLedger() != null) {
@@ -1450,41 +1579,73 @@ public class HybridTemplateDraftService {
             }
         }
 
-        if (!grounding.filteredStatutes().isEmpty()) {
-            prefix.append("\n### GOVERNING STATUTE PACK (DOMAIN-VERIFIED):\n");
-            grounding.filteredStatutes().forEach(statute ->
-                    prefix.append("- ").append(statute.actName()).append(" ")
-                            .append(statute.sectionNumber()).append(": ")
-                            .append(statute.operativeText()).append("\n"));
-        }
-
-        if (!grounding.pinnedAuthorities().isEmpty()) {
-            prefix.append("\n### VERIFIED WORKSPACE & INDEX PRECEDENTS (PRIORITY 0-2):\n");
-            for (VerifiedPrecedentAuthority auth : grounding.pinnedAuthorities()) {
-                prefix.append("- ");
-                if (auth.priorityTier() != null) {
-                    prefix.append("[P").append(auth.priorityTier()).append("] ");
-                }
-                if ("POTENTIALLY_OVERRULED".equalsIgnoreCase(auth.goodLawStatus())) {
-                    prefix.append("[Caution: POTENTIALLY_OVERRULED] ");
-                }
-                prefix.append(auth.caseTitleAndCitation())
-                        .append(" — ").append(auth.ratioSummary()).append("\n");
-            }
-        }
-
-        prefix.append("\n### VERIFIED DOCUMENT ANNEXURES:\n").append(grounding.annexuresList()).append("\n");
-        if (grounding.integrityHeader() != null && !grounding.integrityHeader().isBlank()) {
-            prefix.append("\n").append(grounding.integrityHeader()).append("\n");
+        prefix.append("\n### RESOLVED CASE PARTICULARS:\n");
+        if (filledParticulars != null && !filledParticulars.isEmpty()) {
+            filledParticulars.forEach((k, v) -> prefix.append("- ").append(k).append(": ").append(v).append("\n"));
+        } else {
+            prefix.append("No particulars supplied.\n");
         }
         prefix.append("\n");
         return prefix.toString();
     }
 
     /**
-     * Block 2 (Dynamic Suffix for Unified Single-Pass Multi-Block Synthesis).
+     * Splits authorities into counsel-selected (pinned / uploaded, Priority 0-1) and optional auto-retrieved
+     * (search hits). The static system prompt tells the model how to treat each group.
      */
-    private String buildBlock2MultiBlockDynamicSuffix(
+    private void appendAuthorityGroups(StringBuilder prefix, List<VerifiedPrecedentAuthority> authorities) {
+        if (authorities == null || authorities.isEmpty()) return;
+        List<VerifiedPrecedentAuthority> counsel = new ArrayList<>();
+        List<VerifiedPrecedentAuthority> optional = new ArrayList<>();
+        for (VerifiedPrecedentAuthority auth : authorities) {
+            (isCounselSelected(auth) ? counsel : optional).add(auth);
+        }
+        if (!counsel.isEmpty()) {
+            prefix.append("\n### COUNSEL-SELECTED AUTHORITIES (PINNED OR UPLOADED BY COUNSEL — PREFER THESE):\n");
+            counsel.forEach(auth -> appendAuthorityLine(prefix, auth));
+        }
+        if (!optional.isEmpty()) {
+            prefix.append("\n### OPTIONAL AUTO-RETRIEVED AUTHORITIES (CITE ONLY IF DIRECTLY ON POINT):\n");
+            optional.forEach(auth -> appendAuthorityLine(prefix, auth));
+        }
+    }
+
+    static boolean isCounselSelected(VerifiedPrecedentAuthority auth) {
+        if (auth.priorityTier() != null) {
+            return auth.priorityTier() <= 1;
+        }
+        String src = auth.sourceType() != null ? auth.sourceType() : "";
+        return "PINNED_SAVED_AUTHORITY".equals(src)
+                || "SAVED_AUTHORITY".equals(src)
+                || "WORKSPACE_UPLOADED_JUDGMENT".equals(src);
+    }
+
+    private void appendAuthorityLine(StringBuilder prefix, VerifiedPrecedentAuthority auth) {
+        prefix.append("- ");
+        if ("POTENTIALLY_OVERRULED".equalsIgnoreCase(auth.goodLawStatus())) {
+            prefix.append("[Caution: POTENTIALLY_OVERRULED] ");
+        }
+        prefix.append(auth.caseTitleAndCitation())
+                .append(" — ").append(auth.ratioSummary()).append("\n");
+    }
+
+    /**
+     * Treatment tag for LLM prompts. {@code GOOD_LAW} is never printed: a null / unknown stored status is also
+     * sanitized to GOOD_LAW upstream, so the tag cannot tell verified good law from "not yet checked".
+     */
+    static String promptTreatmentTag(String sanitizedStatus) {
+        if (sanitizedStatus == null || sanitizedStatus.isBlank() || "GOOD_LAW".equalsIgnoreCase(sanitizedStatus)) {
+            return "";
+        }
+        return "[" + sanitizedStatus.toUpperCase(Locale.ROOT) + "] ";
+    }
+
+    /**
+     * Block 2 shared body for unified single-pass synthesis AND targeted recovery: posture, full skeleton,
+     * locked blocks only (never stale unlocked text), counsel notes, bounded page evidence, the full list of
+     * unlocked sections in this run, and the advocate instruction. Output instructions are appended separately.
+     */
+    private String buildBlock2SharedBody(
             TemplateManifest manifest,
             LegalWorkspace workspace,
             List<DocumentBlock> documentBlocks,
@@ -1517,56 +1678,42 @@ public class HybridTemplateDraftService {
         if (customLawyerInstruction != null && !customLawyerInstruction.isBlank()) {
             suffix.append("\n### ADVOCATE SPECIFIC INSTRUCTION:\n").append(customLawyerInstruction.trim()).append("\n");
         }
-
-        suffix.append("\nOutput EVERY requested unlocked section below using exact `<<<BLOCK:block_key>>>` ... `<<<END_BLOCK>>>` delimiters in order for: ");
-        suffix.append(targetSpecs.stream().map(TemplateAiBlockSpec::blockKey).toList()).append("\n");
         return suffix.toString();
     }
 
+    private String buildBlock2SinglePassClosing(List<TemplateAiBlockSpec> targetSpecs) {
+        return "\nOutput EVERY requested unlocked section below using exact `<<<BLOCK:block_key>>>` ... `<<<END_BLOCK>>>` delimiters in order for: "
+                + targetSpecs.stream().map(TemplateAiBlockSpec::blockKey).toList() + "\n";
+    }
+
     /**
-     * Block 2 (Dynamic Suffix for Targeted Single-Missing-Key Recovery in Case B).
+     * Recovery tail appended after the SAME Block 1 + shared Block 2 body: shows the sections already drafted
+     * in this run in full (so numbering continues and nothing repeats) and asks for exactly one missing section.
      */
-    private String buildBlock2TargetedRecoverySuffix(
-            TemplateManifest manifest,
-            LegalWorkspace workspace,
+    private String buildBlock2RecoveryTail(
             TemplateAiBlockSpec missingSpec,
-            List<DocumentBlock> documentBlocks,
-            Map<String, String> existingGeneratedBlocks,
-            Map<String, String> alreadyParsedBlocks,
-            GroundingBundle grounding,
-            List<WorkspacePageHit> pageHits,
-            String customLawyerInstruction
+            List<TemplateAiBlockSpec> targetSpecs,
+            Map<String, String> draftedThisRun
     ) {
-        StringBuilder suffix = new StringBuilder();
-        suffix.append("=== BLOCK 2: TARGETED MISSING-SECTION RECOVERY ===\n");
-        appendTemplateMetadataAndPosture(suffix, manifest, workspace);
-        appendDynamicCounselAndSubmissions(suffix, workspace, grounding);
-
-        Map<String, String> combinedSiblingContext = new LinkedHashMap<>();
-        if (existingGeneratedBlocks != null) combinedSiblingContext.putAll(existingGeneratedBlocks);
-        if (alreadyParsedBlocks != null) combinedSiblingContext.putAll(alreadyParsedBlocks);
-        if (!combinedSiblingContext.isEmpty()) {
-            suffix.append("\n### ALREADY DRAFTED / LOCKED SIBLING SECTIONS (CONTINUE NUMBERING & DO NOT REPEAT):\n");
-            combinedSiblingContext.forEach((k, v) -> {
-                if (!k.equals(missingSpec.blockKey()) && v != null && !v.isBlank()) {
-                    suffix.append("[").append(k).append("]: ").append(capText(v.replace('\n', ' '), 350)).append("\n");
-                }
-            });
+        StringBuilder tail = new StringBuilder();
+        tail.append("\n=== TARGETED MISSING-SECTION RECOVERY ===\n");
+        boolean anyDrafted = false;
+        for (TemplateAiBlockSpec spec : targetSpecs) {
+            String text = draftedThisRun.get(spec.blockKey());
+            if (spec.blockKey().equals(missingSpec.blockKey()) || text == null || text.isBlank()) continue;
+            if (!anyDrafted) {
+                tail.append("### SECTIONS ALREADY DRAFTED IN THIS RUN (CONTINUE NUMBERING; DO NOT REPEAT OR RE-EMIT THEM):\n");
+                anyDrafted = true;
+            }
+            tail.append("[Section `").append(spec.blockKey()).append("`]\n").append(text).append("\n\n");
         }
-
-        appendBoundedSingleBlockPageHits(suffix, missingSpec.blockKey(), pageHits);
-
-        if (customLawyerInstruction != null && !customLawyerInstruction.isBlank()) {
-            suffix.append("\n### ADVOCATE SPECIFIC INSTRUCTION:\n").append(customLawyerInstruction.trim()).append("\n");
-        }
-
-        suffix.append("\n### TARGET MISSING SECTION TO OUTPUT NOW:\n")
+        tail.append("### TARGET MISSING SECTION TO OUTPUT NOW:\n")
                 .append("- Block Key: `").append(missingSpec.blockKey()).append("`\n")
                 .append("- Title: ").append(missingSpec.title()).append("\n")
                 .append("- Directive: ").append(missingSpec.draftingInstruction()).append("\n")
                 .append("\nOutput ONLY `<<<BLOCK:").append(missingSpec.blockKey())
-                .append(">>>` ... `<<<END_BLOCK>>>` now.\n");
-        return suffix.toString();
+                .append(">>>` ... `<<<END_BLOCK>>>` for this one section now, with no text outside the markers.\n");
+        return tail.toString();
     }
 
     /**
@@ -1787,12 +1934,18 @@ public class HybridTemplateDraftService {
         Matcher matcher = BLOCK_DELIMITER_PATTERN.matcher(rawOutput);
         while (matcher.find()) {
             String key = matcher.group(1) != null ? matcher.group(1).trim() : "";
-            String body = matcher.group(2) != null ? matcher.group(2).trim() : "";
-            if (expectedSet.contains(key) && !body.isBlank()) {
+            String body = stripStrayProtocolMarkers(matcher.group(2));
+            // Unknown / locked keys are ignored; for duplicates the FIRST non-blank occurrence wins.
+            if (expectedSet.contains(key) && !body.isBlank() && !parsed.containsKey(key)) {
                 parsed.put(key, body);
             }
         }
         return parsed;
+    }
+
+    static String stripStrayProtocolMarkers(String body) {
+        if (body == null) return "";
+        return STRAY_PROTOCOL_MARKER_PATTERN.matcher(body).replaceAll("").trim();
     }
 
     private List<TemplateAiBlockSpec> findMissingBlockSpecs(
@@ -1857,6 +2010,19 @@ public class HybridTemplateDraftService {
             }
         }
         return false;
+    }
+
+    /** Raw content of the AI_SECTION block for {@code blockKey}, or the legacy generated text when no block exists. */
+    private String currentAiSectionRawContent(WorkspaceDraft draft, String blockKey) {
+        if (draft.getDocumentBlocks() != null) {
+            for (DocumentBlock b : draft.getDocumentBlocks()) {
+                if (b.type() == BlockType.AI_SECTION && blockKey.equals(b.aiBlockKey())) {
+                    return b.rawContent() != null ? b.rawContent() : "";
+                }
+            }
+        }
+        String legacy = draft.getGeneratedAiBlocks() != null ? draft.getGeneratedAiBlocks().get(blockKey) : null;
+        return legacy != null ? legacy : "";
     }
 
     private boolean isBlockManuallyEditedMidFlight(
@@ -2082,7 +2248,8 @@ public class HybridTemplateDraftService {
             Map<String, String> initialGeneratedBlocks,
             List<DocumentBlock> initialDocumentBlocks,
             Set<String> initialLockedKeys,
-            Map<String, String> initialUnlockedRawContent
+            Map<String, String> initialUnlockedRawContent,
+            UUID runToken
     ) {}
 
     private record SingleBlockSnapshot(
@@ -2092,7 +2259,9 @@ public class HybridTemplateDraftService {
             Map<String, String> filledParticulars,
             Map<String, String> generatedBlocks,
             List<DocumentBlock> documentBlocks,
-            String currentBlockText
+            String currentBlockText,
+            String rawContentAtStart,
+            boolean lockedAtStart
     ) {}
 
     private record BlockGenerationOutcome(

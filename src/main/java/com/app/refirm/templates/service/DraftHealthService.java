@@ -82,6 +82,9 @@ public class DraftHealthService {
         // 2. Empty AI sections
         checkEmptyAiBlocks(draft, checks);
 
+        // 2b. Sections the last AI population did not update (omitted by the model, or locked/edited mid-flight)
+        checkIncompleteAiSections(draft, checks);
+
         // 3. Stale source data vs FactLedger / ArgumentSheet
         checkStaleSourceData(workspace, draft, checks);
 
@@ -131,6 +134,20 @@ public class DraftHealthService {
                     List.copyOf(missing)
             ));
         }
+    }
+
+    private void checkIncompleteAiSections(WorkspaceDraft draft, List<DraftHealthIssue> checks) {
+        DraftVerificationReport report = draft.getVerificationReport();
+        if (report == null || report.incompleteSections() == null || report.incompleteSections().isEmpty()) {
+            return;
+        }
+        checks.add(new DraftHealthIssue(
+                "INCOMPLETE_AI_SECTIONS",
+                "MEDIUM",
+                report.incompleteSections().size() + " AI section(s) were not updated by the last Auto-Draft run.",
+                "Review each listed section: re-run Auto-Draft for it, refine it, or confirm the existing text before court export.",
+                List.copyOf(report.incompleteSections())
+        ));
     }
 
     private void checkEmptyAiBlocks(WorkspaceDraft draft, List<DraftHealthIssue> checks) {
@@ -287,8 +304,8 @@ public class DraftHealthService {
             checks.add(new DraftHealthIssue(
                     "TRANSITIONAL_STATUTE_GUIDANCE",
                     "WARNING",
-                    "Draft cites legacy IPC/CrPC/Evidence Act provisions. Valid for pre-1 July 2024 FIRs/proceedings under Section 531 BNSS; confirm transitional date or include BNS/BNSS/BSA counterpart.",
-                    "Verify FIR/complaint date; cite corresponding BNS/BNSS/BSA section alongside if post-1 July 2024.",
+                    "Draft cites legacy IPC/CrPC/Evidence Act provisions. IPC is correct only for offences committed before 1 July 2024 (BNS s.358); CrPC / Evidence Act only for proceedings already pending on that date (BNSS s.531(2)(a), BSA s.170(2)).",
+                    "Confirm the offence date and the filing date. Applications filed on or after 1 July 2024 are made under the BNSS / BSA even where the offence or FIR predates it.",
                     List.copyOf(legacyFound)
             ));
         }

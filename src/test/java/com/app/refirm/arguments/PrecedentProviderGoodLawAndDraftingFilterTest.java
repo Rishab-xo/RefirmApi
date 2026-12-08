@@ -1,6 +1,7 @@
 package com.app.refirm.arguments;
 
 import com.app.refirm.arguments.domain.DraftingFilingPosture;
+import com.app.refirm.arguments.domain.DraftingPrecedentResolution;
 import com.app.refirm.arguments.domain.VerifiedPrecedentAuthority;
 import com.app.refirm.arguments.service.WorkspaceUploadedPrecedentProvider;
 import com.app.refirm.inspector.domain.PrecedentIndexRecord;
@@ -119,7 +120,7 @@ class PrecedentProviderGoodLawAndDraftingFilterTest {
     }
 
     @Test
-    void draftingProviderUsesOnlyPostFilterStatutesDropsOppositePosturePreservesPriority0And1AndSkipsPriority3() {
+    void draftingProviderUsesOnlyPostFilterStatutesKeepsAmbiguousPosturePreservesPriority0And1AndSkipsPriority3() {
         LegalWorkspace workspace = new LegalWorkspace();
         workspace.setWorkspaceId(workspaceId);
         workspace.setClerkUserId(clerkUserId);
@@ -190,8 +191,9 @@ class PrecedentProviderGoodLawAndDraftingFilterTest {
         assertFalse(idsMoving.contains("p0_overruled"), "Priority 0 OVERRULED excluded");
         assertFalse(idsMoving.contains("p0_incuriam"), "Priority 0 PER_INCURIAM excluded");
         assertTrue(idsMoving.contains(uploadedJudgment.getDocumentId().toString()), "Priority 1 uploaded judgment preserved");
+        // M8: supporting_posture is tagged relative to each judgment's nominal appellant, so drafting never hard-drops on it.
         assertTrue(idsMoving.contains("p2_moving"), "CLAIMANT_PETITIONER kept for MOVING");
-        assertFalse(idsMoving.contains("p2_defense"), "OPPOSITE_PARTY_RESPONDENT dropped for MOVING");
+        assertTrue(idsMoving.contains("p2_defense"), "OPPOSITE_PARTY_RESPONDENT also kept for MOVING (ambiguous tag, no hard drop)");
         assertTrue(idsMoving.contains("p2_both"), "BOTH_SIDES kept for MOVING");
         assertTrue(idsMoving.contains("p2_neutral"), "null supporting_posture treated as neutral and kept");
         assertFalse(idsMoving.contains("p2_overruled"), "OVERRULED dropped defensively");
@@ -206,17 +208,30 @@ class PrecedentProviderGoodLawAndDraftingFilterTest {
         assertTrue(movingResults.stream().noneMatch(a -> "ABSTAINED".equalsIgnoreCase(a.goodLawStatus())
                 || "FOLLOWED".equalsIgnoreCase(a.goodLawStatus())), "ABSTAINED/FOLLOWED must never leak");
 
-        // Now verify DEFENSE drops CLAIMANT_PETITIONER but keeps OPPOSITE_PARTY_RESPONDENT
-        List<VerifiedPrecedentAuthority> defenseResults = provider.resolveVerifiedPrecedentsForDrafting(
+        // Drafting ratios omit the misleading [Supports: ...] tag and never print a GOOD_LAW tag
+        assertTrue(movingResults.stream().noneMatch(a -> a.ratioSummary().contains("[Supports:")),
+                "Drafting ratios must not carry nominal-appellant posture tags");
+        VerifiedPrecedentAuthority pinnedKeep = movingResults.stream()
+                .filter(a -> "p0_keep".equals(a.authorityId())).findFirst().orElseThrow();
+        assertFalse(pinnedKeep.ratioSummary().contains("GOOD_LAW"),
+                "Drafting prompt must not label a pinned authority GOOD_LAW (null status also sanitizes to GOOD_LAW)");
+
+        // DEFENSE keeps both ambiguous postures too
+        DraftingPrecedentResolution defenseResolution = provider.resolveDraftingPrecedents(
                 workspace,
                 LegalDomain.CRIMINAL,
                 List.of("BNSS:483"),
                 "Cancel bail reply",
                 DraftingFilingPosture.DEFENSE
         );
-        List<String> idsDefense = defenseResults.stream().map(VerifiedPrecedentAuthority::authorityId).toList();
-        assertFalse(idsDefense.contains("p2_moving"), "CLAIMANT_PETITIONER dropped for DEFENSE");
+        List<String> idsDefense = defenseResolution.authorities().stream().map(VerifiedPrecedentAuthority::authorityId).toList();
+        assertTrue(idsDefense.contains("p2_moving"), "CLAIMANT_PETITIONER kept for DEFENSE (ambiguous tag, no hard drop)");
         assertTrue(idsDefense.contains("p2_defense"), "OPPOSITE_PARTY_RESPONDENT kept for DEFENSE");
+
+        // M5: withheld pinned authorities are reported, never dropped silently
+        assertTrue(defenseResolution.exclusionAlerts().contains("Excluded OVERRULED pinned authority: Pinned Overruled"));
+        assertTrue(defenseResolution.exclusionAlerts().contains("Excluded PER_INCURIAM pinned authority: Pinned Incuriam"));
+        assertEquals(2, defenseResolution.exclusionAlerts().size());
 
         // Priority 3 Corpus fallback must NEVER be called even if DB search returns empty!
         when(precedentIndexRepository.searchPrecedents(any())).thenReturn(List.of());
