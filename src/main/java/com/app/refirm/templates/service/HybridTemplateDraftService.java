@@ -379,6 +379,7 @@ public class HybridTemplateDraftService {
         if (userProvidedOverrides != null && !userProvidedOverrides.isEmpty()) {
             resolvedParticulars.putAll(userProvidedOverrides);
         }
+        TemplateFactResolver.normalizePoliceStationParticular(resolvedParticulars);
 
         List<DocumentBlock> parsedBlocks = blockParser.parseSkeleton(manifest);
         DocumentBlockRenderer.RenderedBlocksResult blockRender = blockRenderer.resolveAndRenderMarkdown(
@@ -433,6 +434,7 @@ public class HybridTemplateDraftService {
         Map<String, String> particulars = initialParticulars != null
                 ? new LinkedHashMap<>(initialParticulars)
                 : new LinkedHashMap<>();
+        TemplateFactResolver.normalizePoliceStationParticular(particulars);
 
         List<DocumentBlock> initialBlocks = List.of(
                 new DocumentBlock(
@@ -619,6 +621,7 @@ public class HybridTemplateDraftService {
 
         if (updatedParticulars != null && !updatedParticulars.isEmpty()) {
             draft.getFilledParticulars().putAll(updatedParticulars);
+            TemplateFactResolver.normalizePoliceStationParticular(draft.getFilledParticulars());
         }
 
         if (draft.getDocumentBlocks() != null && !draft.getDocumentBlocks().isEmpty()) {
@@ -1031,7 +1034,7 @@ public class HybridTemplateDraftService {
             if (targetSpecs.isEmpty()) {
                 log.info("All AI blocks already locked for draft '{}'; skipping LLM synthesis.", snapshot.draftId());
                 return commitPopulatedDraft(
-                        snapshot, grounding, Map.of(), List.of(), List.of(), Set.of(), List.of(), 0, 0, startNanos, 0, 0
+                        snapshot, grounding, Map.of(), List.of(), List.of(), List.of(), Set.of(), List.of(), 0, 0, startNanos, 0, 0
                 );
             }
 
@@ -1113,6 +1116,7 @@ public class HybridTemplateDraftService {
             Map<String, BlockGenerationOutcome> outcomeByBlock = new LinkedHashMap<>();
             List<String> strippedCitations = new ArrayList<>();
             List<String> flaggedDocuments = new ArrayList<>();
+            Set<String> unverifiedAuthoritiesFlagged = new LinkedHashSet<>();
             Set<String> citedAuthorityIds = new LinkedHashSet<>();
             List<String> incompleteSections = new ArrayList<>();
 
@@ -1132,6 +1136,7 @@ public class HybridTemplateDraftService {
                 outcomeByBlock.put(spec.blockKey(), outcome);
                 strippedCitations.addAll(outcome.strippedCitations());
                 flaggedDocuments.addAll(outcome.flaggedDocuments());
+                unverifiedAuthoritiesFlagged.addAll(outcome.unverifiedAuthoritiesFlagged());
                 citedAuthorityIds.addAll(outcome.citedAuthorityIds());
             }
 
@@ -1141,6 +1146,7 @@ public class HybridTemplateDraftService {
                     outcomeByBlock,
                     strippedCitations,
                     flaggedDocuments,
+                    List.copyOf(unverifiedAuthoritiesFlagged),
                     citedAuthorityIds,
                     incompleteSections,
                     singlePassCalls,
@@ -1208,6 +1214,7 @@ public class HybridTemplateDraftService {
             Map<String, BlockGenerationOutcome> outcomeByBlock,
             List<String> strippedCitations,
             List<String> flaggedDocuments,
+            List<String> unverifiedAuthoritiesFlagged,
             Set<String> citedAuthorityIds,
             List<String> incompleteSectionsBeforeCommit,
             int singlePassCalls,
@@ -1256,7 +1263,8 @@ public class HybridTemplateDraftService {
                     List.copyOf(citedAuthorityIds),
                     List.copyOf(grounding.negativeTreatmentAlerts()),
                     Instant.now(),
-                    List.copyOf(incompleteSections)
+                    List.copyOf(incompleteSections),
+                    List.copyOf(unverifiedAuthoritiesFlagged)
             ));
             finalDraft.setVersion(finalDraft.getVersion() + 1);
             finalDraft.setUpdatedAt(Instant.now());
@@ -1264,7 +1272,7 @@ public class HybridTemplateDraftService {
         });
 
         log.info(
-                "Single-pass Terra drafting telemetry [draft={}, template={}, version={}, posture={}, reasoningModel={}, unlockedBlocks={}, statutes={}, precedents={}, totalChars={}, cachePrefixChars={}, singlePassCalls={}, fallbackCalls={}, citedAuthorities={}, incompleteSections={}, latencyMs={}]",
+                "Single-pass Terra drafting telemetry [draft={}, template={}, version={}, posture={}, reasoningModel={}, unlockedBlocks={}, statutes={}, precedents={}, totalChars={}, cachePrefixChars={}, singlePassCalls={}, fallbackCalls={}, citedAuthorities={}, unverifiedAuthorities={}, incompleteSections={}, latencyMs={}]",
                 snapshot.draftId(),
                 snapshot.manifest().templateId(),
                 committed.getVersion(),
@@ -1278,6 +1286,7 @@ public class HybridTemplateDraftService {
                 singlePassCalls,
                 fallbackCalls,
                 citedAuthorityIds.size(),
+                unverifiedAuthoritiesFlagged.size(),
                 incompleteSections.size(),
                 latencyMs
         );
@@ -1452,6 +1461,7 @@ public class HybridTemplateDraftService {
         String cleaned = cleanMarkdownBlock(rawBlockOutput);
         List<String> strippedCitations = List.of();
         List<String> flaggedDocuments = List.of();
+        List<String> unverifiedAuthoritiesFlagged = List.of();
 
         if (firewallSanitizer != null && cleaned != null && !cleaned.isBlank()) {
             AuthorityFirewallSanitizer.FirewallAuditResult audit = firewallSanitizer.auditAndSanitizeMarkdown(
@@ -1463,6 +1473,7 @@ public class HybridTemplateDraftService {
             cleaned = audit.cleanedText();
             strippedCitations = audit.strippedCitations();
             flaggedDocuments = audit.flaggedDocuments();
+            unverifiedAuthoritiesFlagged = audit.unverifiedAuthoritiesFlagged();
         }
 
         String finalText = cleaned != null ? cleaned.trim() : "";
@@ -1477,7 +1488,8 @@ public class HybridTemplateDraftService {
                 List.copyOf(usedAuthorityIds),
                 provenanceRefs,
                 strippedCitations,
-                flaggedDocuments
+                flaggedDocuments,
+                unverifiedAuthoritiesFlagged
         );
     }
 
@@ -2270,6 +2282,7 @@ public class HybridTemplateDraftService {
             List<String> citedAuthorityIds,
             List<BlockProvenanceRef> provenanceRefs,
             List<String> strippedCitations,
-            List<String> flaggedDocuments
+            List<String> flaggedDocuments,
+            List<String> unverifiedAuthoritiesFlagged
     ) {}
 }

@@ -157,11 +157,23 @@ public class AuthorityFirewallSanitizer {
             int unverifiedCitationsStripped,
             List<String> strippedCitations,
             int unverifiedDocumentsFlagged,
-            List<String> flaggedDocuments
+            List<String> flaggedDocuments,
+            List<String> unverifiedAuthoritiesFlagged
     ) {
         public FirewallAuditResult {
             strippedCitations = strippedCitations != null ? List.copyOf(strippedCitations) : List.of();
             flaggedDocuments = flaggedDocuments != null ? List.copyOf(flaggedDocuments) : List.of();
+            unverifiedAuthoritiesFlagged = unverifiedAuthoritiesFlagged != null ? List.copyOf(unverifiedAuthoritiesFlagged) : List.of();
+        }
+
+        public FirewallAuditResult(
+                String cleanedText,
+                int unverifiedCitationsStripped,
+                List<String> strippedCitations,
+                int unverifiedDocumentsFlagged,
+                List<String> flaggedDocuments
+        ) {
+            this(cleanedText, unverifiedCitationsStripped, strippedCitations, unverifiedDocumentsFlagged, flaggedDocuments, List.of());
         }
     }
 
@@ -176,7 +188,7 @@ public class AuthorityFirewallSanitizer {
             List<WorkspaceDocument> activeEvidenceDocs
     ) {
         if (rawMarkdown == null || rawMarkdown.isBlank()) {
-            return new FirewallAuditResult("", 0, List.of(), 0, List.of());
+            return new FirewallAuditResult("", 0, List.of(), 0, List.of(), List.of());
         }
 
         boolean hasPrecedents = allowedPrecedents != null && !allowedPrecedents.isEmpty();
@@ -188,7 +200,10 @@ public class AuthorityFirewallSanitizer {
                 : List.of();
 
         List<String> strippedCitations = new ArrayList<>();
-        String scrubbed = scrubUnverifiedCitations(rawMarkdown, allowedPrecedentTitles, strippedCitations);
+        List<String> unverifiedAuthoritiesFlagged = new ArrayList<>();
+        String scrubbed = scrubUnverifiedCitations(
+                rawMarkdown, allowedPrecedentTitles, strippedCitations, unverifiedAuthoritiesFlagged
+        );
 
         boolean hasEvidenceDocs = activeEvidenceDocs != null && !activeEvidenceDocs.isEmpty();
         Set<String> allowedDocNames = hasEvidenceDocs
@@ -220,7 +235,8 @@ public class AuthorityFirewallSanitizer {
                 strippedCitations.size(),
                 strippedCitations,
                 flaggedDocuments.size(),
-                flaggedDocuments
+                flaggedDocuments,
+                unverifiedAuthoritiesFlagged
         );
     }
 
@@ -275,10 +291,19 @@ public class AuthorityFirewallSanitizer {
     }
 
     private String scrubUnverifiedCitations(String text, List<String> allowedTitles) {
-        return scrubUnverifiedCitations(text, allowedTitles, null);
+        return scrubUnverifiedCitations(text, allowedTitles, null, null);
     }
 
     private String scrubUnverifiedCitations(String text, List<String> allowedTitles, List<String> strippedCollector) {
+        return scrubUnverifiedCitations(text, allowedTitles, strippedCollector, null);
+    }
+
+    private String scrubUnverifiedCitations(
+            String text,
+            List<String> allowedTitles,
+            List<String> strippedCollector,
+            List<String> unverifiedAuthoritiesCollector
+    ) {
         if (text == null || text.isBlank()) {
             return text;
         }
@@ -329,6 +354,16 @@ public class AuthorityFirewallSanitizer {
 
             if (allowed) {
                 matcher.appendReplacement(sb, Matcher.quoteReplacement(match));
+            } else if (unverifiedAuthoritiesCollector != null) {
+                String trimmed = match.trim();
+                if (!trimmed.isEmpty() && !unverifiedAuthoritiesCollector.contains(trimmed)) {
+                    unverifiedAuthoritiesCollector.add(trimmed);
+                }
+                if (alreadyCarriesUnverifiedBadge(workingText, match, matcher.end())) {
+                    matcher.appendReplacement(sb, Matcher.quoteReplacement(match));
+                } else {
+                    matcher.appendReplacement(sb, Matcher.quoteReplacement(match + " " + BADGE_VERIFY_REPORTED));
+                }
             } else {
                 // Tier B landmark authority: preserve it cleanly!
                 matcher.appendReplacement(sb, Matcher.quoteReplacement(match));
@@ -343,6 +378,23 @@ public class AuthorityFirewallSanitizer {
         }
 
         return result;
+    }
+
+    private static boolean alreadyCarriesUnverifiedBadge(String workingText, String match, int matchEnd) {
+        String lowerMatch = match.toLowerCase(Locale.ROOT);
+        if (lowerMatch.contains(BADGE_VERIFY_REPORTED.toLowerCase(Locale.ROOT))
+                || lowerMatch.contains("(verify pin-cite before hearing)")) {
+            return true;
+        }
+        if (matchEnd >= workingText.length()) {
+            return false;
+        }
+        String tail = workingText.substring(matchEnd);
+        Matcher boundary = Pattern.compile("(?i)(?:\\r|\\n|;|\\.\\s|\\s+(?:v\\.|vs\\.|versus)\\s+)").matcher(tail);
+        String sameClause = boundary.find() ? tail.substring(0, boundary.start()) : tail;
+        String lowerClause = sameClause.toLowerCase(Locale.ROOT);
+        return lowerClause.contains(BADGE_VERIFY_REPORTED.toLowerCase(Locale.ROOT))
+                || lowerClause.contains("(verify pin-cite before hearing)");
     }
 }
  

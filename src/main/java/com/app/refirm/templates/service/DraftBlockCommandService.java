@@ -408,6 +408,10 @@ public class DraftBlockCommandService {
             allStripped.addAll(firewallAudit.strippedCitations());
             List<String> allFlagged = new ArrayList<>(prev != null ? prev.flaggedDocuments() : List.of());
             allFlagged.addAll(firewallAudit.flaggedDocuments());
+            Set<String> allUnverifiedAuthorities = new LinkedHashSet<>(
+                    prev != null && prev.unverifiedAuthoritiesFlagged() != null ? prev.unverifiedAuthoritiesFlagged() : List.of()
+            );
+            allUnverifiedAuthorities.addAll(firewallAudit.unverifiedAuthoritiesFlagged());
 
             draft.setVerificationReport(new DraftVerificationReport(
                     allStripped.size(),
@@ -417,7 +421,8 @@ public class DraftBlockCommandService {
                     List.copyOf(prevAuthIds),
                     prev != null ? prev.negativeTreatmentAlerts() : List.of(),
                     Instant.now(),
-                    carryOverIncompleteSections(prev, existing.aiBlockKey())
+                    carryOverIncompleteSections(prev, existing.aiBlockKey()),
+                    List.copyOf(allUnverifiedAuthorities)
             ));
         }
 

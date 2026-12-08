@@ -186,4 +186,86 @@ class WorkspaceContextNotesAndReadinessTest {
         Map<String, String> forumFallback = factResolver.resolveParticularsFromWorkspace(probeManifest, ws);
         assertThat(forumFallback).containsEntry("p_court", "Sessions Court");
     }
+
+    @Test
+    void accusedCriminalPartyGuardRejectsGovernmentBodyAndPreservesValidOrientations() {
+        TemplateRegistryService registryService = new TemplateRegistryService(new ObjectMapper());
+        registryService.loadTemplates();
+        TemplateFactResolver factResolver = new TemplateFactResolver();
+        TemplateManifest bail483 = registryService.getTemplateOrThrow("bnss_sec483_regular_bail");
+
+        // 1. Gate A reversed ledger shape: OPPOSITE_PARTY_RESPONDENT + claimant=Arjun Mehta + oppositeParties=[State of Maharashtra (GOVERNMENT_BODY)]
+        LegalWorkspace reversedWs = new LegalWorkspace();
+        reversedWs.setWorkspaceId(UUID.randomUUID());
+        reversedWs.setPrimaryDomain(LegalDomain.CRIMINAL);
+        reversedWs.setPartyPerspective(PartyPerspective.OPPOSITE_PARTY_RESPONDENT);
+        reversedWs.setCourtName("Sessions Court, Pune");
+        reversedWs.setFactLedger(CaseFactLedger.initial(new ExtractedFacts(
+                LegalDomain.CRIMINAL,
+                new PartyEntity("Arjun Mehta", EntityRole.UNKNOWN, RelationshipType.PRIMARY_CLAIMANT, FinancialRole.NONE),
+                null,
+                List.of(new PartyEntity("State of Maharashtra", EntityRole.GOVERNMENT_BODY, RelationshipType.OPPOSING_ENTITY, FinancialRole.NONE)),
+                List.of(),
+                null
+        ), null));
+
+        TemplateFactResolver.ResolutionResult reversedResult = factResolver.resolveParticularsWithWarnings(bail483, reversedWs);
+        assertThat(reversedResult.particulars())
+                .doesNotContainKey("applicant_accused_name")
+                .doesNotContainKey("respondent_state")
+                .containsEntry("court_name", "Sessions Court, Pune");
+        assertThat(reversedResult.warnings()).containsExactly(
+                "Party roles look reversed: the workspace is set to represent the accused, but the ledger puts a government body (State of Maharashtra) on the accused side. Check the fact ledger's claimant and opposite parties."
+        );
+
+        // CaseReadinessService propagates the party warning + lists both slots as missing
+        when(workspaceRepository.findByWorkspaceIdAndClerkUserId(reversedWs.getWorkspaceId(), userId))
+                .thenReturn(Optional.of(reversedWs));
+        when(documentRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(reversedWs.getWorkspaceId(), userId))
+                .thenReturn(List.of());
+
+        CaseReadinessResponse readiness = readinessService.evaluateReadiness(
+                reversedWs.getWorkspaceId(), userId, "bnss_sec483_regular_bail");
+        assertThat(readiness.warnings()).anyMatch(w -> w.contains("Party roles look reversed") && w.contains("State of Maharashtra"));
+        assertThat(readiness.missingParticulars())
+                .extracting(CaseReadinessResponse.MissingParticularItem::key)
+                .contains("applicant_accused_name", "respondent_state");
+
+        // 2. Correctly oriented ledger (claimant=State of Maharashtra, oppositeParties=[Arjun Mehta]): resolves normally
+        LegalWorkspace validWs = new LegalWorkspace();
+        validWs.setWorkspaceId(UUID.randomUUID());
+        validWs.setPrimaryDomain(LegalDomain.CRIMINAL);
+        validWs.setPartyPerspective(PartyPerspective.OPPOSITE_PARTY_RESPONDENT);
+        validWs.setFactLedger(CaseFactLedger.initial(new ExtractedFacts(
+                LegalDomain.CRIMINAL,
+                new PartyEntity("State of Maharashtra", EntityRole.GOVERNMENT_BODY, RelationshipType.PRIMARY_CLAIMANT, FinancialRole.NONE),
+                null,
+                List.of(new PartyEntity("Arjun Mehta", EntityRole.OPPOSITE_PARTY, RelationshipType.OPPOSING_ENTITY, FinancialRole.NONE)),
+                List.of(),
+                null
+        ), null));
+
+        TemplateFactResolver.ResolutionResult validResult = factResolver.resolveParticularsWithWarnings(bail483, validWs);
+        assertThat(validResult.warnings()).isEmpty();
+        assertThat(validResult.particulars())
+                .containsEntry("applicant_accused_name", "Arjun Mehta")
+                .containsEntry("respondent_state", "State of Maharashtra");
+
+        // 3. Non-criminal template with OPPOSITE_PARTY_RESPONDENT + GOVERNMENT_BODY client is unaffected
+        TemplateManifest nonCriminalManifest = new TemplateManifest(
+                "civil_govt_defense", "Civil Reply", com.app.refirm.templates.domain.TemplateCategory.REPLIES_DEFENSE,
+                LegalDomain.CIVIL_PROPERTY, PartyPerspective.OPPOSITE_PARTY_RESPONDENT,
+                "use", "note", "need", "basis",
+                List.of(
+                        new TemplateParticular("defendant_name", "Defendant", true, "perspectiveClient.name"),
+                        new TemplateParticular("plaintiff_name", "Plaintiff", true, "perspectiveOpposite.name")
+                ),
+                List.of(), "{{FACT:defendant_name}}"
+        );
+        TemplateFactResolver.ResolutionResult civilResult = factResolver.resolveParticularsWithWarnings(nonCriminalManifest, reversedWs);
+        assertThat(civilResult.warnings()).isEmpty();
+        assertThat(civilResult.particulars())
+                .containsEntry("defendant_name", "State of Maharashtra")
+                .containsEntry("plaintiff_name", "Arjun Mehta");
+    }
 }

@@ -111,13 +111,17 @@ public class CaseReadinessService {
             targetTemplate = top3.get(0).template();
         }
 
-        List<MissingParticularItem> missingParticulars = computeMissingParticulars(targetTemplate, workspace);
+        TemplateFactResolver.ResolutionResult resolution = targetTemplate != null
+                ? templateFactResolver.resolveParticularsWithWarnings(targetTemplate, workspace)
+                : new TemplateFactResolver.ResolutionResult(Map.of(), List.of());
+
+        List<MissingParticularItem> missingParticulars = computeMissingParticulars(targetTemplate, resolution.particulars());
 
         int score = computeReadinessScore(workspace, readyDocumentsCount, confirmedFactsCount, contextNotesCount, missingParticulars);
         String level = score >= 75 ? "READY" : (score >= 35 ? "PARTIAL" : "SPARSE");
 
         List<String> warnings = buildWarnings(
-                workspace, documentsCount, processingDocumentsCount, pendingProposalsCount, missingParticulars
+                workspace, documentsCount, processingDocumentsCount, pendingProposalsCount, missingParticulars, resolution.warnings()
         );
 
         return new CaseReadinessResponse(
@@ -139,11 +143,10 @@ public class CaseReadinessService {
         );
     }
 
-    private List<MissingParticularItem> computeMissingParticulars(TemplateManifest manifest, LegalWorkspace workspace) {
+    private List<MissingParticularItem> computeMissingParticulars(TemplateManifest manifest, Map<String, String> resolved) {
         if (manifest == null || manifest.particulars() == null || manifest.particulars().isEmpty()) {
             return List.of();
         }
-        Map<String, String> resolved = templateFactResolver.resolveParticularsFromWorkspace(manifest, workspace);
         List<MissingParticularItem> missing = new ArrayList<>();
         for (TemplateParticular p : manifest.particulars()) {
             String val = resolved.get(p.key());
@@ -231,9 +234,13 @@ public class CaseReadinessService {
             int docsCount,
             int processingDocs,
             long pendingProposals,
-            List<MissingParticularItem> missing
+            List<MissingParticularItem> missing,
+            List<String> resolverWarnings
     ) {
         List<String> warnings = new ArrayList<>();
+        if (resolverWarnings != null && !resolverWarnings.isEmpty()) {
+            warnings.addAll(resolverWarnings);
+        }
         if (workspace.getPrimaryDomain() == null) {
             warnings.add("Legal domain is not set yet; template recommendations use fallback scoring.");
         }

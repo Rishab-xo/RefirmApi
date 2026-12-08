@@ -22,7 +22,8 @@ public record DraftVerificationReport(
         List<String> citedAuthorityIds,
         List<String> negativeTreatmentAlerts,
         Instant verifiedAt,
-        List<String> incompleteSections
+        List<String> incompleteSections,
+        List<String> unverifiedAuthoritiesFlagged
 ) {
     public DraftVerificationReport {
         strippedCitations = strippedCitations != null ? Collections.unmodifiableList(strippedCitations) : Collections.emptyList();
@@ -30,6 +31,24 @@ public record DraftVerificationReport(
         citedAuthorityIds = citedAuthorityIds != null ? Collections.unmodifiableList(citedAuthorityIds) : Collections.emptyList();
         negativeTreatmentAlerts = negativeTreatmentAlerts != null ? Collections.unmodifiableList(negativeTreatmentAlerts) : Collections.emptyList();
         incompleteSections = incompleteSections != null ? Collections.unmodifiableList(incompleteSections) : Collections.emptyList();
+        unverifiedAuthoritiesFlagged = unverifiedAuthoritiesFlagged != null
+                ? Collections.unmodifiableList(unverifiedAuthoritiesFlagged)
+                : Collections.emptyList();
+    }
+
+    /** M3 backward-compatible 8-arg constructor (no unverifiedAuthoritiesFlagged). */
+    public DraftVerificationReport(
+            int unverifiedCitationsStripped,
+            List<String> strippedCitations,
+            int unverifiedDocumentsFlagged,
+            List<String> flaggedDocuments,
+            List<String> citedAuthorityIds,
+            List<String> negativeTreatmentAlerts,
+            Instant verifiedAt,
+            List<String> incompleteSections
+    ) {
+        this(unverifiedCitationsStripped, strippedCitations, unverifiedDocumentsFlagged, flaggedDocuments,
+                citedAuthorityIds, negativeTreatmentAlerts, verifiedAt, incompleteSections, List.of());
     }
 
     /** Backward-compatible 7-arg constructor (no incomplete sections). */
@@ -43,10 +62,10 @@ public record DraftVerificationReport(
             Instant verifiedAt
     ) {
         this(unverifiedCitationsStripped, strippedCitations, unverifiedDocumentsFlagged, flaggedDocuments,
-                citedAuthorityIds, negativeTreatmentAlerts, verifiedAt, List.of());
+                citedAuthorityIds, negativeTreatmentAlerts, verifiedAt, List.of(), List.of());
     }
 
     public static DraftVerificationReport empty() {
-        return new DraftVerificationReport(0, List.of(), 0, List.of(), List.of(), List.of(), Instant.now(), List.of());
+        return new DraftVerificationReport(0, List.of(), 0, List.of(), List.of(), List.of(), Instant.now(), List.of(), List.of());
     }
 }

@@ -4,22 +4,28 @@ import com.app.refirm.rules.evaluation.ExtractedFactsDTO;
 import com.app.refirm.templates.domain.TemplateManifest;
 import com.app.refirm.templates.domain.TemplateParticular;
 import com.app.refirm.triage.domain.DraftingContext;
+import com.app.refirm.triage.domain.EntityRole;
 import com.app.refirm.triage.domain.ExtractedFacts;
+import com.app.refirm.triage.domain.LegalDomain;
 import com.app.refirm.triage.domain.PartyEntity;
 import com.app.refirm.triage.domain.StatutePin;
 import com.app.refirm.workspace.domain.CaseFactLedger;
 import com.app.refirm.workspace.domain.PartyPerspective;
 import com.app.refirm.workspace.entity.LegalWorkspace;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Deterministic, 0-AI-token fact resolver that extracts and maps case facts from
@@ -28,7 +34,21 @@ import java.util.Set;
 @Component
 public class TemplateFactResolver {
 
+    private static final Logger log = LoggerFactory.getLogger(TemplateFactResolver.class);
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale.ENGLISH);
+    private static final Pattern POLICE_STATION_TOKEN_PATTERN = Pattern.compile(
+            "(?i)(?<![A-Za-z0-9.])(?:police\\s+station\\b|p\\.\\s*s\\.?(?=$|[^A-Za-z0-9])|ps\\b)"
+    );
+
+    public record ResolutionResult(
+            Map<String, String> particulars,
+            List<String> warnings
+    ) {
+        public ResolutionResult {
+            particulars = particulars != null ? Collections.unmodifiableMap(new LinkedHashMap<>(particulars)) : Map.of();
+            warnings = warnings != null ? List.copyOf(warnings) : List.of();
+        }
+    }
 
     public static final Set<String> SUPPORTED_LEDGER_KEYS = Set.of(
             "targetForum.forumName",
@@ -58,9 +78,17 @@ public class TemplateFactResolver {
      * Never guesses or fabricates missing values — only populates non-blank resolved values.
      */
     public Map<String, String> resolveParticularsFromWorkspace(TemplateManifest manifest, LegalWorkspace workspace) {
+        return new LinkedHashMap<>(resolveParticularsWithWarnings(manifest, workspace).particulars());
+    }
+
+    /**
+     * Resolves all possible particulars together with deterministic role/orientation warnings.
+     */
+    public ResolutionResult resolveParticularsWithWarnings(TemplateManifest manifest, LegalWorkspace workspace) {
         Map<String, String> resolved = new LinkedHashMap<>();
+        List<String> warnings = new ArrayList<>();
         if (manifest == null || manifest.particulars() == null || workspace == null) {
-            return resolved;
+            return new ResolutionResult(resolved, warnings);
         }
 
         CaseFactLedger ledger = workspace.getFactLedger();
@@ -68,9 +96,33 @@ public class TemplateFactResolver {
         ExtractedFactsDTO ruleFacts = ledger != null ? ledger.ruleEvaluationFacts() : null;
         DraftingContext draftingContext = workspace.getLatestDraftingContext();
 
+        boolean accusedRoleGuardTripped = false;
+        if (isAccusedDefenseCriminalTemplate(manifest)) {
+            PartyEntity clientParty = resolveClientPartyForPerspective(workspace, facts);
+            if (clientParty != null && clientParty.role() == EntityRole.GOVERNMENT_BODY) {
+                accusedRoleGuardTripped = true;
+                String offendingName = (clientParty.name() != null && !clientParty.name().isBlank())
+                        ? clientParty.name().trim()
+                        : "a government body";
+                String warning = workspace.getPartyPerspective() == PartyPerspective.OPPOSITE_PARTY_RESPONDENT
+                        ? "Party roles look reversed: the workspace is set to represent the accused, but the ledger puts a government body ("
+                                + offendingName + ") on the accused side. Check the fact ledger's claimant and opposite parties."
+                        : "Party roles conflict with template perspective: template '" + manifest.templateId()
+                                + "' represents the accused, but the ledger puts a government body ("
+                                + offendingName + ") in the client slot. Check workspace perspective and fact ledger parties.";
+                warnings.add(warning);
+                log.warn("Party guard tripped for workspace '{}' and template '{}': {}",
+                        workspace.getWorkspaceId(), manifest.templateId(), warning);
+            }
+        }
+
         for (TemplateParticular particular : manifest.particulars()) {
             String sourceKey = particular.ledgerSourceKey();
             if (sourceKey == null || sourceKey.isBlank() || "MANUAL".equalsIgnoreCase(sourceKey)) {
+                continue;
+            }
+            if (accusedRoleGuardTripped
+                    && ("perspectiveClient.name".equals(sourceKey) || "perspectiveOpposite.name".equals(sourceKey))) {
                 continue;
             }
 
@@ -80,7 +132,53 @@ public class TemplateFactResolver {
             }
         }
 
-        return resolved;
+        normalizePoliceStationParticular(resolved);
+        return new ResolutionResult(resolved, warnings);
+    }
+
+    /**
+     * Removes redundant standalone "Police Station", "P.S.", or "PS" tokens from {@code police_station}
+     * particulars so skeleton prefixes never duplicate the label; removes the key if nothing remains.
+     */
+    public static void normalizePoliceStationParticular(Map<String, String> particulars) {
+        if (particulars == null || !particulars.containsKey("police_station")) {
+            return;
+        }
+        String normalized = normalizePoliceStationValue(particulars.get("police_station"));
+        if (normalized == null) {
+            particulars.remove("police_station");
+        } else {
+            particulars.put("police_station", normalized);
+        }
+    }
+
+    public static String normalizePoliceStationValue(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String stripped = POLICE_STATION_TOKEN_PATTERN.matcher(raw).replaceAll(" ");
+        String tidied = stripped
+                .replaceAll("\\s*,\\s*", ", ")
+                .replaceAll("(?:,\\s*){2,}", ", ")
+                .replaceAll("\\s{2,}", " ")
+                .replaceAll("^[\\s,]+|[\\s,]+$", "")
+                .trim();
+        return tidied.isEmpty() ? null : tidied;
+    }
+
+    private static boolean isAccusedDefenseCriminalTemplate(TemplateManifest manifest) {
+        return manifest != null
+                && manifest.primaryDomain() == LegalDomain.CRIMINAL
+                && manifest.targetPerspective() == PartyPerspective.OPPOSITE_PARTY_RESPONDENT;
+    }
+
+    private static PartyEntity resolveClientPartyForPerspective(LegalWorkspace workspace, ExtractedFacts facts) {
+        if (workspace.getPartyPerspective() == PartyPerspective.OPPOSITE_PARTY_RESPONDENT) {
+            return (facts != null && facts.oppositeParties() != null && !facts.oppositeParties().isEmpty())
+                    ? facts.oppositeParties().get(0)
+                    : null;
+        }
+        return facts != null ? facts.claimant() : null;
     }
 
     private String resolveSourceValue(

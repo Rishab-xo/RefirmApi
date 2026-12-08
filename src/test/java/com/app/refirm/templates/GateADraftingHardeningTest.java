@@ -1,7 +1,9 @@
 package com.app.refirm.templates;
 
+import com.app.refirm.arguments.domain.VerifiedPrecedentAuthority;
 import com.app.refirm.arguments.service.ArgumentSheetPublicSanitizer;
 import com.app.refirm.arguments.service.AuthorityFirewallSanitizer;
+import com.app.refirm.arguments.service.AuthorityFirewallSanitizer.FirewallAuditResult;
 import com.app.refirm.core.service.DomainStatuteFilter;
 import com.app.refirm.core.service.LegalRetrievalService;
 import com.app.refirm.templates.controller.dto.DraftHealthReportDTO;
@@ -29,11 +31,15 @@ import com.app.refirm.workspace.repository.LegalWorkspaceRepository;
 import com.app.refirm.workspace.repository.WorkspaceDocumentRepository;
 import com.app.refirm.workspace.service.DocumentIntegrityPromptFormatter;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -395,8 +401,165 @@ class GateADraftingHardeningTest {
         assertTrue(legacy.incompleteSections().isEmpty());
 
         DraftVerificationReport roundTrip = mapper.readValue(mapper.writeValueAsString(new DraftVerificationReport(
-                0, List.of(), 0, List.of(), List.of(), List.of(), Instant.parse("2026-12-01T10:00:00Z"), List.of("x [k]: y"))),
+                0, List.of(), 0, List.of(), List.of(), List.of(), Instant.parse("2026-12-01T10:00:00Z"),
+                List.of("x [k]: y"), List.of("Sanjay Chandra v. CBI"))),
                 DraftVerificationReport.class);
         assertEquals(List.of("x [k]: y"), roundTrip.incompleteSections());
+        assertTrue(legacy.unverifiedAuthoritiesFlagged().isEmpty());
+        assertEquals(List.of("Sanjay Chandra v. CBI"), roundTrip.unverifiedAuthoritiesFlagged());
+
+        String m3Json = """
+                {"unverifiedCitationsStripped":0,"strippedCitations":[],"unverifiedDocumentsFlagged":0,
+                 "flaggedDocuments":[],"citedAuthorityIds":["a1"],"negativeTreatmentAlerts":[],
+                 "verifiedAt":"2026-12-01T10:00:00Z","incompleteSections":["x [k]: y"]}
+                """;
+        DraftVerificationReport m3 = mapper.readValue(m3Json, DraftVerificationReport.class);
+        assertEquals(List.of("x [k]: y"), m3.incompleteSections());
+        assertTrue(m3.unverifiedAuthoritiesFlagged().isEmpty());
+    }
+
+    // ---------------------------------------------------------------- Gate A Item 1: Unverified authority firewall
+
+    @Test
+    @DisplayName("Item 1: Tier B authority outside allowed set is kept, badged once, idempotent, and flagged; allowed & fabricated behave properly")
+    void firewallFlagsTierBWithoutStrippingAndPreventsDoubleBadging() {
+        AuthorityFirewallSanitizer sanitizer = new AuthorityFirewallSanitizer();
+        String input = "Reliance is placed on Sanjay Chandra v. CBI, (2012) 1 SCC 40 for bail jurisprudence.";
+
+        // Empty allowed set -> kept, badged, listed in unverifiedAuthoritiesFlagged
+        FirewallAuditResult emptyAllowed = sanitizer.auditAndSanitizeMarkdown(input, List.of(), List.of(), List.of());
+        assertTrue(emptyAllowed.cleanedText().contains("Sanjay Chandra v. CBI"));
+        assertTrue(emptyAllowed.cleanedText().contains("(2012) 1 SCC 40"));
+        assertTrue(emptyAllowed.cleanedText().contains(AuthorityFirewallSanitizer.BADGE_VERIFY_REPORTED));
+        assertFalse(emptyAllowed.unverifiedAuthoritiesFlagged().isEmpty());
+        assertEquals(0, emptyAllowed.unverifiedCitationsStripped());
+
+        // Unrelated allowed set -> still flagged
+        VerifiedPrecedentAuthority unrelated = new VerifiedPrecedentAuthority(
+                "auth_other", "K.S. Puttaswamy v. Union of India (2017) 10 SCC 1",
+                List.of("Privacy"), "Ratio", "VERIFIED_CORPUS");
+        FirewallAuditResult unrelatedAllowed = sanitizer.auditAndSanitizeMarkdown(
+                input, List.of(), List.of(unrelated), List.of());
+        assertTrue(unrelatedAllowed.cleanedText().contains(AuthorityFirewallSanitizer.BADGE_VERIFY_REPORTED));
+        assertFalse(unrelatedAllowed.unverifiedAuthoritiesFlagged().isEmpty());
+
+        // Same text in allowed set -> neither badged nor flagged
+        VerifiedPrecedentAuthority allowedSameText = new VerifiedPrecedentAuthority(
+                "auth_sc", "Sanjay Chandra v. CBI, (2012) 1 SCC 40",
+                List.of("Bail"), "Bail is the rule", "VERIFIED_CORPUS");
+        FirewallAuditResult allowedResult = sanitizer.auditAndSanitizeMarkdown(
+                input, List.of(), List.of(allowedSameText), List.of());
+        assertFalse(allowedResult.cleanedText().contains(AuthorityFirewallSanitizer.BADGE_VERIFY_REPORTED));
+        assertTrue(allowedResult.unverifiedAuthoritiesFlagged().isEmpty());
+
+        // Fabricated citation -> still stripped and NOT placed in unverifiedAuthoritiesFlagged
+        FirewallAuditResult fabricated = sanitizer.auditAndSanitizeMarkdown(
+                "See Fake Corp v. State of XYZ (2099) 99 SCC 999.", List.of(), List.of(), List.of());
+        assertTrue(fabricated.unverifiedCitationsStripped() >= 1);
+        assertTrue(fabricated.cleanedText().contains("[Authority citation withheld - unverified placeholder]"));
+        assertTrue(fabricated.unverifiedAuthoritiesFlagged().isEmpty());
+
+        // Text already carrying badge or "(verify pin-cite before hearing)" is NOT double-badged
+        FirewallAuditResult reRun = sanitizer.auditAndSanitizeMarkdown(
+                emptyAllowed.cleanedText(), List.of(), List.of(), List.of());
+        assertEquals(emptyAllowed.cleanedText(), reRun.cleanedText(), "Re-running firewall must be idempotent (no double-badging)");
+
+        String alreadyBadgedBracket = "Held in Sanjay Chandra v. CBI " + AuthorityFirewallSanitizer.BADGE_VERIFY_REPORTED + ".";
+        FirewallAuditResult bracketResult = sanitizer.auditAndSanitizeMarkdown(
+                alreadyBadgedBracket, List.of(), List.of(), List.of());
+        assertEquals(alreadyBadgedBracket, bracketResult.cleanedText());
+        assertTrue(bracketResult.unverifiedAuthoritiesFlagged().stream()
+                .anyMatch(s -> s.contains("Sanjay Chandra v. CBI")));
+
+        String alreadyPinCiteHint = "Held in Sanjay Chandra v. CBI, (2012) 1 SCC 40 (verify pin-cite before hearing).";
+        FirewallAuditResult pinHintResult = sanitizer.auditAndSanitizeMarkdown(
+                alreadyPinCiteHint, List.of(), List.of(), List.of());
+        assertEquals(alreadyPinCiteHint, pinHintResult.cleanedText());
+    }
+
+    @Test
+    @DisplayName("Item 1 e2e: unverified citation from stubbed model is stored on verificationReport and logged in telemetry")
+    void endToEndDraftFlagsUnverifiedAuthorityInReportAndTelemetry() {
+        Logger logger = (Logger) LoggerFactory.getLogger(HybridTemplateDraftService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            HybridTemplateDraftService service = createService(null);
+            newBailDraft(service);
+            stubReasoning("""
+                    <<<BLOCK:procedural_history_and_prior_orders>>>
+                    1. Applicant relies on Sanjay Chandra v. CBI, (2012) 1 SCC 40.
+                    <<<END_BLOCK>>>
+                    <<<BLOCK:grounds_under_sec483_bnss>>>
+                    2. Bail is the rule.
+                    <<<END_BLOCK>>>
+                    <<<BLOCK:undertakings_and_prayer_sec483>>>
+                    3. Enlarge the applicant on bail.
+                    <<<END_BLOCK>>>""");
+
+            WorkspaceDraft done = service.populateAiNarrativeBlocks(workspaceId, draftId, clerkUserId, null);
+
+            assertNotNull(done.getVerificationReport());
+            List<String> flagged = done.getVerificationReport().unverifiedAuthoritiesFlagged();
+            assertFalse(flagged.isEmpty());
+            assertTrue(flagged.stream().anyMatch(s -> s.contains("Sanjay Chandra v. CBI")));
+            assertTrue(done.getRenderedMarkdown().contains(AuthorityFirewallSanitizer.BADGE_VERIFY_REPORTED));
+
+            String telemetry = appender.list.stream()
+                    .map(ILoggingEvent::getFormattedMessage)
+                    .filter(msg -> msg.contains("Single-pass Terra drafting telemetry"))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("Telemetry INFO log was not emitted"));
+            assertTrue(telemetry.contains("unverifiedAuthorities=" + flagged.size()),
+                    "Telemetry must report unverifiedAuthorities count, got: " + telemetry);
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    // ---------------------------------------------------------------- Gate A Item 3: Police station normalizer
+
+    @Test
+    @DisplayName("Item 3: police_station normalizer strips standalone tokens and handles 480/482 MANUAL init & updates")
+    void policeStationNormalizerAndManualPaths() {
+        assertEquals("Shivajinagar, Pune", TemplateFactResolver.normalizePoliceStationValue("Shivajinagar Police Station, Pune"));
+        assertEquals("Kotwali", TemplateFactResolver.normalizePoliceStationValue("P.S. Kotwali"));
+        assertEquals("Shivajinagar", TemplateFactResolver.normalizePoliceStationValue("Police Station Shivajinagar"));
+        assertEquals("Upsala Road", TemplateFactResolver.normalizePoliceStationValue("Upsala Road"));
+        assertNull(TemplateFactResolver.normalizePoliceStationValue("Police Station"));
+        assertNull(TemplateFactResolver.normalizePoliceStationValue("PS"));
+        assertNull(TemplateFactResolver.normalizePoliceStationValue("P.S."));
+
+        HybridTemplateDraftService service = createService(null);
+        // MANUAL path on bnss_sec480_regular_bail (police_station has ledgerSourceKey = MANUAL)
+        WorkspaceDraft bail480 = service.initializeDraft(
+                workspaceId, clerkUserId, "bnss_sec480_regular_bail",
+                Map.of("police_station", "P.S. Kotwali", "fir_number", "123/2026", "arrest_date", "01 Nov 2026")
+        );
+        bail480.setDraftId(draftId);
+        when(draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserIdForUpdate(draftId, workspaceId, clerkUserId))
+                .thenReturn(Optional.of(bail480));
+
+        assertEquals("Kotwali", bail480.getFilledParticulars().get("police_station"));
+        assertTrue(bail480.getRenderedMarkdown().contains("PS Kotwali"));
+        assertFalse(bail480.getRenderedMarkdown().contains("P.S."));
+
+        WorkspaceDraft updated = service.updateParticulars(
+                workspaceId, draftId, clerkUserId,
+                Map.of("police_station", "Shivajinagar Police Station, Pune")
+        );
+        assertEquals("Shivajinagar, Pune", updated.getFilledParticulars().get("police_station"));
+        assertTrue(updated.getRenderedMarkdown().contains("OF POLICE STATION Shivajinagar, Pune."));
+        assertFalse(updated.getRenderedMarkdown().contains("Police Station Shivajinagar Police Station"));
+
+        // Blank after stripping token -> treated as unresolved ([FILL: Police Station])
+        WorkspaceDraft cleared = service.updateParticulars(
+                workspaceId, draftId, clerkUserId,
+                Map.of("police_station", "Police Station")
+        );
+        assertFalse(cleared.getFilledParticulars().containsKey("police_station"));
+        assertTrue(cleared.getMissingParticularKeys().contains("police_station"));
+        assertTrue(cleared.getRenderedMarkdown().contains("[FILL: Police Station]"));
     }
 }
