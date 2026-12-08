@@ -1,5 +1,6 @@
 package com.app.refirm.workspace.entity;
 
+import com.app.refirm.workspace.domain.DocumentExtractedSnapshot;
 import com.app.refirm.workspace.domain.DocumentIngestionTelemetry;
 import com.app.refirm.workspace.domain.DocumentOkfManifest;
 import com.app.refirm.workspace.domain.DocumentType;
@@ -76,6 +77,10 @@ public class WorkspaceDocument implements Persistable<UUID> {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "structured_summary", columnDefinition = "jsonb")
     private com.app.refirm.workspace.domain.StructuredDocumentSummary structuredSummary;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "extracted_facts_snapshot", columnDefinition = "jsonb")
+    private DocumentExtractedSnapshot extractedFactsSnapshot;
 
     @Column(name = "included_in_case_context", nullable = false)
     private boolean includedInCaseContext = true;

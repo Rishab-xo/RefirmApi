@@ -1,0 +1,394 @@
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: #f9f8f4;
+  color: #262720;
+}
+.page {
+  --rule: #deddd4;
+  --muted: #62665f;
+  --rust: #963b20;
+  max-width: 1560px;
+  margin: auto;
+  padding: clamp(16px, 2.3vw, 38px);
+  font-size: 14px;
+}
+.header,
+.actions,
+.tools,
+.controls,
+.provenance,
+.filters,
+.links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.header,
+.tools,
+.provenance {
+  justify-content: space-between;
+}
+.header {
+  align-items: flex-end;
+}
+.header h1 {
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.15;
+  font-weight: 650;
+  letter-spacing: -0.052em;
+}
+.header p,
+.page small,
+.task button {
+  color: var(--muted);
+  font-size: 12px;
+}
+.header .dateline {
+  color: var(--rust);
+  margin-bottom: 6px;
+}
+.header p:last-child {
+  margin-top: 5px;
+  font-size: 14px;
+}
+.actions {
+  flex-wrap: wrap;
+}
+.tabs {
+  display: flex;
+  gap: 28px;
+  border-bottom: 1px solid var(--rule);
+  margin-top: 16px;
+}
+.tabs button {
+  padding: 14px 0 11px;
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
+}
+.tabs [aria-pressed='true'] {
+  color: var(--rust);
+  border-color: var(--rust);
+}
+.provenance {
+  font-size: 12px;
+  margin: 17px 0;
+  color: var(--muted);
+}
+.provenance a,
+.links a,
+.empty button,
+.panel > button:not(.issue),
+.feed a {
+  color: var(--rust);
+  font-weight: 600;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(215px, 21vw, 300px);
+  gap: 18px;
+  align-items: start;
+}
+.register,
+.panel {
+  background: #fffefa;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  min-width: 0;
+  overflow: hidden;
+}
+.aside {
+  display: grid;
+  gap: 16px;
+}
+.tools,
+.dayTitle {
+  padding: 17px 18px;
+}
+.tools h2,
+.panel h2 {
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.controls {
+  gap: 5px;
+}
+.controls button,
+.filters input,
+.filters select {
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  padding: 7px 9px;
+  background: white;
+  font-size: 13px;
+}
+.controls button {
+  min-height: 32px;
+  display: grid;
+  place-items: center;
+}
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  padding: 0 12px 15px;
+}
+.week button {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 7px 0;
+}
+.week b {
+  font-size: 21px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.week button[aria-pressed='true'] {
+  background: #fbede3;
+  border-color: #dfb499;
+  color: var(--rust);
+}
+.week button[aria-pressed='true'] small {
+  color: var(--rust);
+}
+.filters {
+  border-block: 1px solid var(--rule);
+  padding: 11px 16px;
+  background: #fcfbf7;
+  flex-wrap: wrap;
+}
+.filters input {
+  flex: 1;
+  min-width: 120px;
+}
+.filters select {
+  max-width: 100%;
+}
+.dayTitle h3,
+.empty h3 {
+  font-weight: 650;
+  font-size: 16px;
+}
+.court {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f0f0e9;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.hearing {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(70px, 0.55fr) minmax(0, 1.7fr) minmax(0, 1fr) 16px;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+}
+.hearing small,
+.tableWrap small,
+.task small {
+  display: block;
+  margin-top: 3px;
+}
+.hearing strong,
+.issue strong,
+.task strong {
+  font-weight: 600;
+}
+.hearing b {
+  font-size: 19px;
+}
+.hearing span,
+.details div,
+.issue,
+.task,
+.feed article {
+  overflow-wrap: anywhere;
+}
+.panel h2 {
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--rule);
+}
+.panel > p,
+.panel > button:not(.issue) {
+  padding: 13px 15px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.issue,
+.task,
+.feed article {
+  display: grid;
+  gap: 4px;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+.issue {
+  width: 100%;
+}
+.issue small {
+  color: var(--rust);
+  font-weight: 600;
+}
+.issue span,
+.feed p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.task {
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 10px;
+}
+.task button {
+  display: block;
+  text-align: left;
+}
+.tableWrap {
+  overflow: auto;
+}
+.tableWrap table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.tableWrap th {
+  font-size: 12px;
+  background: #f1f1eb;
+  color: var(--muted);
+}
+.tableWrap th,
+.tableWrap td {
+  padding: 11px;
+  border-bottom: 1px solid var(--rule);
+}
+.tableWrap td {
+  font-size: 13px;
+}
+.tableWrap button,
+.feed button {
+  text-align: left;
+  font-weight: 600;
+}
+.empty,
+.feed > p,
+.notice {
+  padding: 18px;
+}
+.empty svg {
+  color: var(--rust);
+  margin-bottom: 8px;
+}
+.empty button {
+  margin-top: 8px;
+}
+.notice {
+  background: #fff2e2;
+  margin: 12px 0;
+  border-left: 3px solid var(--rust);
+}
+.notice button {
+  text-decoration: underline;
+}
+.details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.details small {
+  display: block;
+  color: var(--muted);
+}
+.links {
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.page button {
+  cursor: pointer;
+}
+.page :focus-visible {
+  outline: 2px solid var(--rust);
+  outline-offset: -2px;
+}
+.issue:hover,
+.hearing:hover,
+.week button:hover,
+.controls button:hover {
+  background: #f7f4eb;
+}
+@media (max-width: 940px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .page {
+    padding: 14px;
+  }
+  .header,
+  .provenance {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .tabs {
+    gap: 18px;
+    font-size: 13px;
+  }
+  .aside {
+    grid-template-columns: 1fr;
+  }
+  .week {
+    padding-inline: 5px;
+  }
+  .week small {
+    font-size: 10px;
+  }
+  .hearing {
+    grid-template-columns: 52px minmax(0, 1fr) 16px;
+  }
+  .hearing span:nth-child(3) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .hearing svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .controls {
+    gap: 2px;
+  }
+  .tools {
+    padding: 12px;
+  }
+  .tableWrap table {
+    min-width: 440px;
+  }
+}
+
+.hearing .prep {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #f5eddd;
+  color: #77521b;
+}
+.hearing .prep[data-ready='true'] {
+  background: #e6efe4;
+  color: #36573d;
+}

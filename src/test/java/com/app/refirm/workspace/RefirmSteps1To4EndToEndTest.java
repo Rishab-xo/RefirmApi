@@ -655,9 +655,26 @@ public class RefirmSteps1To4EndToEndTest {
         // =========================================================================
         when(draftingChatClient.prompt().system(anyString()).user(anyString()).call().content())
                 .thenReturn("""
+                        <<<BLOCK:synopsis_and_list_of_dates>>>
+                        Synopsis of dispute and key dates for vehicle seizure.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:facts_of_complaint>>>
                         1. The Complainant booked vehicle maintenance through Opposite Party No. 1's mobile platform for ₹36,776.
                         2. Opposite Party No. 2 executed the job with stripped drain plug and adulterated engine oil, causing total engine seizure.
                         3. Opposite Party No. 1 wrongfully refused liability citing Section 79 intermediary safe harbor.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:statutory_grounds>>>
+                        4. Deficiency in service and unfair trade practice under Section 2(11) & Section 35 Consumer Protection Act, 2019.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:jurisdiction_and_limitation>>>
+                        5. Complaint filed within 2 years limitation and within pecuniary/territorial jurisdiction.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:itemized_prayer>>>
+                        6. Direct Opposite Parties jointly and severally to refund ₹36,776 with interest and compensation.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:annexure_index>>>
+                        Annexure A-1: Tax invoice and inspection report.
+                        <<<END_BLOCK>>>
                         """);
 
         WorkspaceDraft draftV2 = hybridTemplateDraftService.populateAiNarrativeBlocks(

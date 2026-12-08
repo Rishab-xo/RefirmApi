@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Briefcase, Calendar, FileText, Plus, RotateCcw } from 'lucide-react';
+import { ArrowRight, Briefcase, FileText, Plus, RotateCcw } from 'lucide-react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   useCallback,
@@ -38,6 +38,7 @@ import {
   type TaskCard,
   type WorkspaceView,
 } from '@/lib/workspaces/view';
+import { HearingDiary } from './HearingDiary';
 import { ChatStudio } from './ChatStudio';
 import { MatterDashboard } from './MatterDashboard';
 import type { PromptState } from './PromptState';
@@ -397,9 +398,20 @@ export function WorkspaceApp() {
             onCardAction={handleCardAction}
           />
         );
-      case 'matter':
-      case 'case-tracking': {
-        const isTracking = view === 'case-tracking';
+      case 'case-tracking':
+        return (
+          <HearingDiary
+            key={workspaceId ?? 'all'}
+            matters={mattersOnly}
+            workspaceId={workspaceId}
+            loading={workspacesLoading}
+            error={workspacesError}
+            reload={reloadWorkspaces}
+            onCreate={() => openNewMatterDialog(null)}
+            onShowAll={() => go('case-tracking', null)}
+          />
+        );
+      case 'matter': {
         if (!workspaceId) {
           if (workspacesError && workspaces.length === 0) {
             return (
@@ -415,13 +427,8 @@ export function WorkspaceApp() {
           }
           return (
             <WorkspaceEmptyState
-              icon={isTracking ? <Calendar size={24} aria-hidden="true" /> : undefined}
-              title={isTracking ? 'Select a matter for case tracking' : 'Select or create a matter'}
-              text={
-                isTracking
-                  ? 'View linked CNR court records and upcoming hearing dates inside a matter.'
-                  : 'Matters keep the chats, files, drafts and authorities for one case together.'
-              }
+              title="Select or create a matter"
+              text="Matters keep the chats, files, drafts and authorities for one case together."
               actionLabel="Create new matter"
               onAction={() => openNewMatterDialog(null)}
               matters={mattersOnly.map((ws) => ({
@@ -619,14 +626,16 @@ export function WorkspaceApp() {
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-transparent text-[#111110]">
       <input ref={fileInputRef} type="file" accept={PDF_ACCEPT} hidden onChange={handleAttach} />
 
-      <WorkspaceContextBar
-        view={view}
-        workspaces={workspaces}
-        selectedWorkspaceId={workspaceId}
-        selectedWorkspaceTitle={selectedTitle}
-        onSelectWorkspace={(id) => go(view === 'home' ? 'matter' : view, id)}
-        onCreateMatter={() => openNewMatterDialog(null)}
-      />
+      {view !== 'case-tracking' && (
+        <WorkspaceContextBar
+          view={view}
+          workspaces={workspaces}
+          selectedWorkspaceId={workspaceId}
+          selectedWorkspaceTitle={selectedTitle}
+          onSelectWorkspace={(id) => go(view === 'home' ? 'matter' : view, id)}
+          onCreateMatter={() => openNewMatterDialog(null)}
+        />
+      )}
 
       {renderMain()}
     </div>

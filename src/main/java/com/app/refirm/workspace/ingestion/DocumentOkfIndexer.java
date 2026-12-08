@@ -7,7 +7,9 @@ import com.app.refirm.workspace.domain.DocumentType;
 import com.app.refirm.workspace.domain.ExtractedPage;
 import com.app.refirm.workspace.domain.StructuredDocumentSummary;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Strategy interface for extracting lightweight Page-OKF manifest, rich structured summaries,
@@ -19,8 +21,24 @@ public interface DocumentOkfIndexer {
             DocumentOkfManifest manifest,
             StructuredDocumentSummary summary,
             ExtractedFacts extractedFacts,
-            ExtractedFactsDTO ruleFacts
-    ) {}
+            ExtractedFactsDTO ruleFacts,
+            Map<String, Integer> fieldSourcePages,
+            Map<String, String> fieldExcerpts
+    ) {
+        public IndexingOutput {
+            fieldSourcePages = fieldSourcePages != null ? Collections.unmodifiableMap(fieldSourcePages) : Collections.emptyMap();
+            fieldExcerpts = fieldExcerpts != null ? Collections.unmodifiableMap(fieldExcerpts) : Collections.emptyMap();
+        }
+
+        public IndexingOutput(
+                DocumentOkfManifest manifest,
+                StructuredDocumentSummary summary,
+                ExtractedFacts extractedFacts,
+                ExtractedFactsDTO ruleFacts
+        ) {
+            this(manifest, summary, extractedFacts, ruleFacts, Collections.emptyMap(), Collections.emptyMap());
+        }
+    }
 
     /**
      * Analyzes and indexes document pages.

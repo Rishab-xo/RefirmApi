@@ -98,7 +98,26 @@ class StatefulHybridDraftLifecycleTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         when(chatClient.prompt().system(anyString()).user(anyString()).call().content())
-                .thenReturn("AI Generated Narrative Pleading Content Grounded In Statute.");
+                .thenReturn("""
+                        <<<BLOCK:synopsis_and_list_of_dates>>>
+                        Synopsis: Consumer complaint dates grounded in statutory record.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:facts_of_complaint>>>
+                        1. AI Generated Narrative Pleading Content Grounded In Statute.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:statutory_grounds>>>
+                        2. Grounds establishing deficiency in service under Consumer Protection Act, 2019.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:jurisdiction_and_limitation>>>
+                        3. Jurisdiction and limitation satisfied under Section 34 and Section 69 CPA 2019.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:itemized_prayer>>>
+                        4. Prayer for refund of ₹45,000 with interest and compensation.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:annexure_index>>>
+                        Annexure Index grounded in verified complaint schedule.
+                        <<<END_BLOCK>>>
+                        """);
     }
 
     @Test

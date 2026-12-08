@@ -15,16 +15,53 @@ public record ExtractedFacts(
         PartyEntity paymentInstrumentHolder,
         List<PartyEntity> oppositeParties,
         List<String> factualAnomalies,
-        Double estimatedFinancialLoss
+        Double estimatedFinancialLoss,
+        List<ChronologyEvent> chronology,
+        List<String> firOrCaseNumbers,
+        String courtForum,
+        String firNumber,
+        String policeStation,
+        String cnrNumber
 ) {
     // Canonical constructor with defensive null-checks for Jackson deserialization
     public ExtractedFacts {
         oppositeParties = oppositeParties != null ? List.copyOf(oppositeParties) : Collections.emptyList();
         factualAnomalies = factualAnomalies != null ? List.copyOf(factualAnomalies) : Collections.emptyList();
         estimatedFinancialLoss = estimatedFinancialLoss != null ? estimatedFinancialLoss : 0.0;
+        chronology = chronology != null ? List.copyOf(chronology) : Collections.emptyList();
+        firOrCaseNumbers = firOrCaseNumbers != null ? List.copyOf(firOrCaseNumbers) : Collections.emptyList();
+        courtForum = (courtForum != null && !courtForum.isBlank()) ? courtForum.trim() : null;
+        firNumber = (firNumber != null && !firNumber.isBlank()) ? firNumber.trim() : null;
+        policeStation = (policeStation != null && !policeStation.isBlank()) ? policeStation.trim() : null;
+        cnrNumber = (cnrNumber != null && !cnrNumber.isBlank()) ? cnrNumber.trim() : null;
     }
 
-    // BACKWARD-COMPATIBLE CONSTRUCTOR: Prevents existing unit tests from breaking
+    // BACKWARD-COMPATIBLE 6-ARG CONSTRUCTOR: Preserves existing callers without Pillar 2 metadata
+    public ExtractedFacts(
+            LegalDomain domain,
+            PartyEntity claimant,
+            PartyEntity paymentInstrumentHolder,
+            List<PartyEntity> oppositeParties,
+            List<String> factualAnomalies,
+            Double estimatedFinancialLoss
+    ) {
+        this(
+                domain,
+                claimant,
+                paymentInstrumentHolder,
+                oppositeParties,
+                factualAnomalies,
+                estimatedFinancialLoss,
+                Collections.emptyList(),
+                Collections.emptyList(),
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
+    // BACKWARD-COMPATIBLE 4-ARG CONSTRUCTOR: Prevents legacy unit tests from breaking
     public ExtractedFacts(LegalDomain domain, List<PartyEntity> parties, List<String> factualAnomalies, Double estimatedFinancialLoss) {
         this(
                 domain,
@@ -32,7 +69,13 @@ public record ExtractedFacts(
                 extractPaymentHolder(parties),
                 extractOppositeParties(parties),
                 factualAnomalies,
-                estimatedFinancialLoss
+                estimatedFinancialLoss,
+                Collections.emptyList(),
+                Collections.emptyList(),
+                null,
+                null,
+                null,
+                null
         );
     }
 
@@ -44,14 +87,33 @@ public record ExtractedFacts(
             @JsonProperty("oppositeParties") List<PartyEntity> oppositeParties,
             @JsonProperty("parties") List<PartyEntity> parties,
             @JsonProperty("factualAnomalies") List<String> factualAnomalies,
-            @JsonProperty("estimatedFinancialLoss") Double estimatedFinancialLoss
+            @JsonProperty("estimatedFinancialLoss") Double estimatedFinancialLoss,
+            @JsonProperty("chronology") List<ChronologyEvent> chronology,
+            @JsonProperty("firOrCaseNumbers") List<String> firOrCaseNumbers,
+            @JsonProperty("courtForum") String courtForum,
+            @JsonProperty("firNumber") String firNumber,
+            @JsonProperty("policeStation") String policeStation,
+            @JsonProperty("cnrNumber") String cnrNumber
     ) {
         if (parties != null && !parties.isEmpty()) {
             if (claimant == null) claimant = extractClaimant(parties);
             if (paymentInstrumentHolder == null) paymentInstrumentHolder = extractPaymentHolder(parties);
             if (oppositeParties == null || oppositeParties.isEmpty()) oppositeParties = extractOppositeParties(parties);
         }
-        return new ExtractedFacts(domain, claimant, paymentInstrumentHolder, oppositeParties, factualAnomalies, estimatedFinancialLoss);
+        return new ExtractedFacts(
+                domain,
+                claimant,
+                paymentInstrumentHolder,
+                oppositeParties,
+                factualAnomalies,
+                estimatedFinancialLoss,
+                chronology,
+                firOrCaseNumbers,
+                courtForum,
+                firNumber,
+                policeStation,
+                cnrNumber
+        );
     }
 
     // BACKWARD-COMPATIBLE METHOD: Keeps legacy pipeline iterations functional

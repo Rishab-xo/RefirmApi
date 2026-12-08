@@ -67,6 +67,11 @@ final class DocumentOkfBatchMerger {
             dto.extractedFacts.claimantName = sanitizeNullableString(dto.extractedFacts.claimantName);
             dto.extractedFacts.oppositeParties = sanitizeStringList(dto.extractedFacts.oppositeParties);
             dto.extractedFacts.location = sanitizeNullableString(dto.extractedFacts.location);
+            dto.extractedFacts.firNumber = sanitizeNullableString(dto.extractedFacts.firNumber);
+            dto.extractedFacts.policeStation = sanitizeNullableString(dto.extractedFacts.policeStation);
+            dto.extractedFacts.caseNumber = sanitizeNullableString(dto.extractedFacts.caseNumber);
+            dto.extractedFacts.courtForum = sanitizeNullableString(dto.extractedFacts.courtForum);
+            dto.extractedFacts.cnrNumber = sanitizeNullableString(dto.extractedFacts.cnrNumber);
         }
     }
 
@@ -215,12 +220,14 @@ final class DocumentOkfBatchMerger {
             return new DocumentOkfIndexer.IndexingOutput(sanitizedManifest, summary, null, null);
         }
 
-        MergedDisputeFacts mergedFacts = mergeExtractedFacts(batchDtos);
+        MergedDisputeFacts mergedFacts = mergeExtractedFacts(batchDtos, fileName, totalPages, sanitizedManifest.topicPagePins());
         return new DocumentOkfIndexer.IndexingOutput(
                 sanitizedManifest,
                 summary,
                 mergedFacts.extractedFacts(),
-                mergedFacts.ruleFacts()
+                mergedFacts.ruleFacts(),
+                mergedFacts.fieldSourcePages(),
+                Map.of()
         );
     }
 
@@ -395,15 +402,23 @@ final class DocumentOkfBatchMerger {
         return new IracBrief(facts, issuesFramed, provisionsCited, ratioDecidendi, finalOrderHeld);
     }
 
-    private static MergedDisputeFacts mergeExtractedFacts(List<DocumentAnalysisDto> batchDtos) {
+    private static MergedDisputeFacts mergeExtractedFacts(
+            List<DocumentAnalysisDto> batchDtos,
+            String fileName,
+            int totalPages,
+            Map<String, List<Integer>> topicPagePins
+    ) {
         List<FactDto> factDtos = batchDtos.stream()
                 .filter(Objects::nonNull)
                 .map(d -> d.extractedFacts)
                 .filter(Objects::nonNull)
                 .toList();
 
-        if (factDtos.isEmpty()) {
-            return new MergedDisputeFacts(null, null);
+        List<ChronologyEvent> chronology = buildChronologyEvents(batchDtos, fileName, totalPages, topicPagePins);
+        Map<String, Integer> fieldSourcePages = collectFieldSourcePages(batchDtos, totalPages);
+
+        if (factDtos.isEmpty() && chronology.isEmpty()) {
+            return new MergedDisputeFacts(null, null, fieldSourcePages);
         }
 
         String claimantName = factDtos.stream()
@@ -421,6 +436,16 @@ final class DocumentOkfBatchMerger {
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
+
+        String firNumber = firstNonNullSanitized(factDtos.stream().map(f -> f.firNumber).toList());
+        String policeStation = firstNonNullSanitized(factDtos.stream().map(f -> f.policeStation).toList());
+        String courtForum = firstNonNullSanitized(factDtos.stream().map(f -> f.courtForum).toList());
+        String cnrNumber = firstNonNullSanitized(factDtos.stream().map(f -> f.cnrNumber).toList());
+
+        List<String> firOrCaseNumbers = mergeDeduplicatedLists(List.of(
+                factDtos.stream().map(f -> sanitizeNullableString(f.firNumber)).filter(Objects::nonNull).toList(),
+                factDtos.stream().map(f -> sanitizeNullableString(f.caseNumber)).filter(Objects::nonNull).toList()
+        ));
 
         LegalDomain resolvedDomain = null;
         String rawDomainString = null;
@@ -463,7 +488,13 @@ final class DocumentOkfBatchMerger {
                 null,
                 oppParties,
                 List.of(),
-                maxLoss
+                maxLoss,
+                chronology,
+                firOrCaseNumbers,
+                courtForum,
+                firNumber,
+                policeStation,
+                cnrNumber
         );
 
         com.app.refirm.rules.model.LegalDomain ruleDomain = rawDomainString != null
@@ -478,8 +509,116 @@ final class DocumentOkfBatchMerger {
                 null
         );
 
-        return new MergedDisputeFacts(extractedFacts, ruleFacts);
+        return new MergedDisputeFacts(extractedFacts, ruleFacts, fieldSourcePages);
     }
 
-    private record MergedDisputeFacts(ExtractedFacts extractedFacts, ExtractedFactsDTO ruleFacts) {}
+    private static String firstNonNullSanitized(List<String> values) {
+        if (values == null) return null;
+        for (String v : values) {
+            String safe = sanitizeNullableString(v);
+            if (safe != null) return safe;
+        }
+        return null;
+    }
+
+    private static Map<String, Integer> collectFieldSourcePages(List<DocumentAnalysisDto> batchDtos, int totalPages) {
+        if (batchDtos == null || batchDtos.isEmpty() || totalPages < 1) {
+            return Map.of();
+        }
+        Map<String, Integer> pages = new LinkedHashMap<>();
+        for (DocumentAnalysisDto dto : batchDtos) {
+            if (dto == null || dto.extractedFacts == null) continue;
+            FactDto f = dto.extractedFacts;
+            if (f.fieldSourcePages != null) {
+                for (Map.Entry<String, Integer> entry : f.fieldSourcePages.entrySet()) {
+                    String key = entry.getKey() != null ? entry.getKey().trim() : null;
+                    Integer rawPage = entry.getValue();
+                    if (key != null && !key.isBlank() && rawPage != null && rawPage >= 1 && rawPage <= totalPages) {
+                        pages.putIfAbsent(key, rawPage);
+                    }
+                }
+            }
+            Integer singlePage = (dto.unambiguousSinglePage != null
+                    && dto.unambiguousSinglePage >= 1
+                    && dto.unambiguousSinglePage <= totalPages)
+                    ? dto.unambiguousSinglePage
+                    : null;
+            if (singlePage != null) {
+                if (sanitizeNullableString(f.claimantName) != null) pages.putIfAbsent("claimant", singlePage);
+                if (f.oppositeParties != null && !f.oppositeParties.isEmpty()) pages.putIfAbsent("oppositeParties", singlePage);
+                if (f.estimatedFinancialLoss != null && f.estimatedFinancialLoss > 0.0) pages.putIfAbsent("estimatedFinancialLoss", singlePage);
+                if (sanitizeNullableString(f.firNumber) != null) pages.putIfAbsent("firNumber", singlePage);
+                if (sanitizeNullableString(f.policeStation) != null) pages.putIfAbsent("policeStation", singlePage);
+                if (sanitizeNullableString(f.caseNumber) != null) pages.putIfAbsent("caseNumber", singlePage);
+                if (sanitizeNullableString(f.courtForum) != null) pages.putIfAbsent("courtForum", singlePage);
+                if (sanitizeNullableString(f.cnrNumber) != null) pages.putIfAbsent("cnrNumber", singlePage);
+            }
+        }
+        return pages.isEmpty() ? Map.of() : Collections.unmodifiableMap(pages);
+    }
+
+    private static List<ChronologyEvent> buildChronologyEvents(
+            List<DocumentAnalysisDto> batchDtos,
+            String fileName,
+            int totalPages,
+            Map<String, List<Integer>> topicPagePins
+    ) {
+        if (batchDtos == null || batchDtos.isEmpty()) {
+            return List.of();
+        }
+        Integer unambiguousTopicPage = resolveUnambiguousPinPage(topicPagePins, totalPages);
+        Map<String, ChronologyEvent> dedup = new LinkedHashMap<>();
+        for (DocumentAnalysisDto dto : batchDtos) {
+            if (dto == null || dto.chronologyOfEvents == null) continue;
+            Integer batchSinglePage = (dto.unambiguousSinglePage != null
+                    && dto.unambiguousSinglePage >= 1
+                    && dto.unambiguousSinglePage <= totalPages)
+                    ? dto.unambiguousSinglePage
+                    : unambiguousTopicPage;
+
+            for (String rawEntry : dto.chronologyOfEvents) {
+                String safe = sanitizeNullableString(rawEntry);
+                if (safe == null) continue;
+                ChronologyEvent parsed = parseChronologyString(safe, fileName, batchSinglePage);
+                String fp = ((parsed.date() != null ? parsed.date() : "") + "|" + parsed.event()).toLowerCase(Locale.ROOT);
+                dedup.putIfAbsent(fp, parsed);
+            }
+        }
+        return dedup.isEmpty() ? List.of() : List.copyOf(dedup.values());
+    }
+
+    private static Integer resolveUnambiguousPinPage(Map<String, List<Integer>> pins, int totalPages) {
+        if (pins == null || pins.isEmpty() || totalPages < 1) {
+            return null;
+        }
+        for (String key : List.of("chronology", "chronology_of_events", "important_dates")) {
+            List<Integer> pages = pins.get(key);
+            if (pages != null && pages.size() == 1) {
+                Integer p = pages.get(0);
+                if (p != null && p >= 1 && p <= totalPages) {
+                    return p;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static ChronologyEvent parseChronologyString(String text, String fileName, Integer sourcePage) {
+        String date = null;
+        String event = text;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("^(\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\s+[A-Za-z]{3,9}\\s+\\d{4})\\s*(?:[:\\-—–]+)\\s*(.+)$")
+                .matcher(text);
+        if (m.matches()) {
+            date = m.group(1).trim();
+            event = m.group(2).trim();
+        }
+        return new ChronologyEvent(date, event, null, fileName, sourcePage);
+    }
+
+    private record MergedDisputeFacts(
+            ExtractedFacts extractedFacts,
+            ExtractedFactsDTO ruleFacts,
+            Map<String, Integer> fieldSourcePages
+    ) {}
 }

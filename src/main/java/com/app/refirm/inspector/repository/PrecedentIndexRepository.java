@@ -297,7 +297,8 @@ public class PrecedentIndexRepository {
             FROM legal_precedent_index lpi
             CROSS JOIN params p
             WHERE
-                (p.topic_filter IS NULL OR p.topic_filter = ANY(lpi.topic_slugs))
+                UPPER(COALESCE(lpi.good_law_status, '')) NOT IN ('OVERRULED', 'PER_INCURIAM')
+                AND (p.topic_filter IS NULL OR p.topic_filter = ANY(lpi.topic_slugs))
                 AND (p.issue_filter IS NULL OR p.issue_filter = ANY(lpi.issue_tags))
                 AND (p.court_filter IS NULL OR lpi.court_code = p.court_filter)
                 AND (
@@ -460,6 +461,35 @@ public class PrecedentIndexRepository {
                 e -> {
                     log.warn("Notice querying precedent index by id {}: {}", authorityId, e.getMessage());
                     return Optional.empty();
+                }
+        );
+    }
+
+    /**
+     * Batch lookup for pinned matter authorities in a single SQL roundtrip.
+     */
+    public List<PrecedentIndexRecord> findByAuthorityIds(Collection<String> authorityIds) {
+        if (authorityIds == null || authorityIds.isEmpty()) {
+            return List.of();
+        }
+        List<String> cleanIds = authorityIds.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .distinct()
+                .toList();
+        if (cleanIds.isEmpty()) {
+            return List.of();
+        }
+
+        String sql = "SELECT * FROM legal_precedent_index WHERE authority_id IN (:authorityIds)";
+        MapSqlParameterSource params = new MapSqlParameterSource("authorityIds", cleanIds);
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(sql, params, rowMapper),
+                e -> {
+                    log.warn("Notice batch querying precedent index ({} ids): {}", cleanIds.size(), e.getMessage());
+                    return List.of();
                 }
         );
     }

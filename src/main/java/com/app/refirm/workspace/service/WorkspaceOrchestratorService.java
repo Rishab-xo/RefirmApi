@@ -1,6 +1,7 @@
 package com.app.refirm.workspace.service;
 
 import com.app.refirm.rules.evaluation.ExtractedFactsDTO;
+import com.app.refirm.triage.domain.ChronologyEvent;
 import com.app.refirm.triage.domain.EntityRole;
 import com.app.refirm.triage.domain.ExtractedFacts;
 import com.app.refirm.triage.domain.FinancialRole;
@@ -10,8 +11,10 @@ import com.app.refirm.triage.domain.RelationshipType;
 import com.app.refirm.triage.domain.TriagePipelineResult;
 import com.app.refirm.triage.entities.ConversationTurn;
 import com.app.refirm.triage.pipeline.TriagePipelineOrchestrator;
+import com.app.refirm.workspace.controller.dto.CreateCaseProjectRequest;
 import com.app.refirm.workspace.controller.dto.DocumentDetailSummaryResponse;
 import com.app.refirm.workspace.controller.dto.UpdateWorkspaceFactsRequest;
+import com.app.refirm.workspace.controller.dto.UpdateWorkspaceMetadataRequest;
 import com.app.refirm.workspace.controller.dto.WorkspaceDetailResponse;
 import com.app.refirm.workspace.controller.dto.WorkspaceDocumentSummary;
 import com.app.refirm.workspace.controller.dto.WorkspaceSummaryItemDTO;
@@ -47,6 +50,8 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -79,6 +84,9 @@ public class WorkspaceOrchestratorService {
     private final TransactionOperations transactionOperations;
     private final PageOcrProvider pageOcrProvider;
     private final StorageObjectDeleter storageObjectDeleter;
+    private final WorkspaceFactProposalService factProposalService;
+    private final com.app.refirm.workspace.repository.WorkspaceFactProposalRepository factProposalRepository;
+    private final com.app.refirm.workspace.repository.WorkspaceContextNoteRepository contextNoteRepository;
 
     @Autowired
     public WorkspaceOrchestratorService(
@@ -95,7 +103,10 @@ public class WorkspaceOrchestratorService {
             @Autowired(required = false) WorkspaceArgumentSheetRepository argumentSheetRepository,
             @Autowired(required = false) TransactionOperations transactionOperations,
             @Autowired(required = false) PageOcrProvider pageOcrProvider,
-            @Autowired(required = false) StorageObjectDeleter storageObjectDeleter
+            @Autowired(required = false) StorageObjectDeleter storageObjectDeleter,
+            @Autowired(required = false) WorkspaceFactProposalService factProposalService,
+            @Autowired(required = false) com.app.refirm.workspace.repository.WorkspaceFactProposalRepository factProposalRepository,
+            @Autowired(required = false) com.app.refirm.workspace.repository.WorkspaceContextNoteRepository contextNoteRepository
     ) {
         this.workspaceRepository = workspaceRepository;
         this.documentRepository = documentRepository;
@@ -111,6 +122,31 @@ public class WorkspaceOrchestratorService {
         this.transactionOperations = transactionOperations;
         this.pageOcrProvider = pageOcrProvider;
         this.storageObjectDeleter = storageObjectDeleter;
+        this.factProposalService = factProposalService;
+        this.factProposalRepository = factProposalRepository;
+        this.contextNoteRepository = contextNoteRepository;
+    }
+
+    public WorkspaceOrchestratorService(
+            LegalWorkspaceRepository workspaceRepository,
+            WorkspaceDocumentRepository documentRepository,
+            WorkspaceDocumentPageRepository pageRepository,
+            FactReconcilerService factReconcilerService,
+            TriagePipelineOrchestrator triagePipelineOrchestrator,
+            DocumentPageExtractor pageExtractor,
+            OcrQualityGate qualityGate,
+            DocumentOkfIndexer okfIndexer,
+            WorkspaceSavedAuthorityRepository savedAuthorityRepository,
+            WorkspaceDraftRepository draftRepository,
+            WorkspaceArgumentSheetRepository argumentSheetRepository,
+            TransactionOperations transactionOperations,
+            PageOcrProvider pageOcrProvider,
+            StorageObjectDeleter storageObjectDeleter
+    ) {
+        this(workspaceRepository, documentRepository, pageRepository, factReconcilerService,
+                triagePipelineOrchestrator, pageExtractor, qualityGate, okfIndexer,
+                savedAuthorityRepository, draftRepository, argumentSheetRepository,
+                transactionOperations, pageOcrProvider, storageObjectDeleter, null, null, null);
     }
 
     public WorkspaceOrchestratorService(
@@ -219,6 +255,14 @@ public class WorkspaceOrchestratorService {
         // 5. Delete courtroom argument sheets
         if (argumentSheetRepository != null) {
             argumentSheetRepository.deleteByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId);
+        }
+
+        // 5B. Delete Pillar 2 Diff Inbox proposals & Context Notes
+        if (factProposalRepository != null) {
+            factProposalRepository.deleteByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId);
+        }
+        if (contextNoteRepository != null) {
+            contextNoteRepository.deleteByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId);
         }
 
         // 6. Delete parent workspace
@@ -381,22 +425,143 @@ public class WorkspaceOrchestratorService {
      */
     @Transactional
     public LegalWorkspace createCaseProject(String clerkUserId, String caseTitle, String clientName, PartyPerspective perspective) {
+        return createCaseProject(clerkUserId, new CreateCaseProjectRequest(caseTitle, clientName, perspective));
+    }
+
+    /**
+     * Unified Matter creation supporting all Pillar 2 entry paths ({@code BULK_RECORD_DUMP},
+     * {@code MANUAL_METADATA}, {@code QUICK_FACTS_ONLY}, {@code EXISTING_MATTER_NEXT_STAGE})
+     * and optional structured metadata, initial narrative triage, and context notes.
+     */
+    @Transactional
+    public LegalWorkspace createCaseProject(String clerkUserId, CreateCaseProjectRequest request) {
         requireNonBlankUser(clerkUserId);
+        String caseTitle = request != null ? request.caseTitle() : null;
+        String clientName = request != null ? request.clientName() : null;
+        PartyPerspective perspective = request != null ? request.resolvedPerspective() : PartyPerspective.CLAIMANT_PETITIONER;
+
         log.info("Creating Case Project workspace '{}' for client '{}'", caseTitle, clientName);
 
+        Instant now = Instant.now();
         LegalWorkspace workspace = new LegalWorkspace();
         workspace.setWorkspaceId(UUID.randomUUID());
         workspace.setClerkUserId(clerkUserId);
         workspace.setMode(WorkspaceMode.CASE_PROJECT);
-        workspace.setTitle(caseTitle != null && !caseTitle.isBlank() ? caseTitle : "Untitled Case Matter");
-        workspace.setClientName(clientName);
-        workspace.setPartyPerspective(perspective != null ? perspective : PartyPerspective.CLAIMANT_PETITIONER);
+        workspace.setTitle(caseTitle != null && !caseTitle.isBlank() ? caseTitle.trim() : "Untitled Case Matter");
+        workspace.setClientName(clientName != null && !clientName.isBlank() ? clientName.trim() : null);
+        workspace.setPartyPerspective(perspective);
         workspace.setFactLedger(CaseFactLedger.empty());
-        workspace.setCreatedAt(Instant.now());
-        workspace.setUpdatedAt(Instant.now());
-        workspace.setPromotedAt(Instant.now());
+        workspace.setCreatedAt(now);
+        workspace.setUpdatedAt(now);
+        workspace.setPromotedAt(now);
 
+        if (request != null) {
+            workspace.setEntryPath(request.entryPath());
+            workspace.setOutputGoal(request.outputGoal());
+            boolean hasManualMeta = applyManualMetadataFields(
+                    workspace,
+                    request.cnrNumber(),
+                    request.courtName(),
+                    request.caseNumber(),
+                    request.nextHearingDate(),
+                    request.litigationStage()
+            );
+            if (hasManualMeta) {
+                workspace.setMetadataSource(com.app.refirm.workspace.domain.MatterMetadataSource.MANUAL);
+            }
+        }
+
+        LegalWorkspace saved = workspaceRepository.save(workspace);
+
+        if (request != null && request.initialContextNote() != null && !request.initialContextNote().isBlank()
+                && contextNoteRepository != null) {
+            com.app.refirm.workspace.entity.WorkspaceContextNote note = new com.app.refirm.workspace.entity.WorkspaceContextNote();
+            note.setNoteId(UUID.randomUUID());
+            note.setWorkspaceId(saved.getWorkspaceId());
+            note.setClerkUserId(clerkUserId);
+            note.setCategory(com.app.refirm.workspace.domain.ContextNoteCategory.GENERAL);
+            note.setContent(request.initialContextNote().trim());
+            note.setPinnedToDrafting(true);
+            note.setCreatedAt(now);
+            note.setUpdatedAt(now);
+            contextNoteRepository.save(note);
+        }
+
+        if (request != null && request.initialNarrative() != null && !request.initialNarrative().isBlank()
+                && triagePipelineOrchestrator != null) {
+            return runStrategicTriageInWorkspace(
+                    saved.getWorkspaceId(),
+                    clerkUserId,
+                    request.initialNarrative().trim(),
+                    ""
+            );
+        }
+
+        return saved;
+    }
+
+    /**
+     * Updates advocate-entered structured court/case metadata and marks {@code metadataSource = MANUAL}
+     * so automated PDF extraction never overwrites manual court entries.
+     */
+    @Transactional
+    public LegalWorkspace updateWorkspaceMetadata(
+            UUID workspaceId,
+            String clerkUserId,
+            UpdateWorkspaceMetadataRequest request
+    ) {
+        LegalWorkspace workspace = requireOwnedWorkspaceForUpdate(workspaceId, clerkUserId, null);
+        if (request != null) {
+            if (request.entryPath() != null) {
+                workspace.setEntryPath(request.entryPath());
+            }
+            if (request.outputGoal() != null) {
+                workspace.setOutputGoal(request.outputGoal());
+            }
+            applyManualMetadataFields(
+                    workspace,
+                    request.cnrNumber(),
+                    request.courtName(),
+                    request.caseNumber(),
+                    request.nextHearingDate(),
+                    request.litigationStage()
+            );
+            workspace.setMetadataSource(com.app.refirm.workspace.domain.MatterMetadataSource.MANUAL);
+            workspace.setUpdatedAt(Instant.now());
+        }
         return workspaceRepository.save(workspace);
+    }
+
+    private boolean applyManualMetadataFields(
+            LegalWorkspace workspace,
+            String cnrNumber,
+            String courtName,
+            String caseNumber,
+            java.time.LocalDate nextHearingDate,
+            String litigationStage
+    ) {
+        boolean any = false;
+        if (cnrNumber != null && !cnrNumber.isBlank()) {
+            workspace.setCnrNumber(cnrNumber.trim());
+            any = true;
+        }
+        if (courtName != null && !courtName.isBlank()) {
+            workspace.setCourtName(courtName.trim());
+            any = true;
+        }
+        if (caseNumber != null && !caseNumber.isBlank()) {
+            workspace.setCaseNumber(caseNumber.trim());
+            any = true;
+        }
+        if (nextHearingDate != null) {
+            workspace.setNextHearingDate(nextHearingDate);
+            any = true;
+        }
+        if (litigationStage != null && !litigationStage.isBlank()) {
+            workspace.setLitigationStage(litigationStage.trim());
+            any = true;
+        }
+        return any;
     }
 
     /**
@@ -471,23 +636,29 @@ public class WorkspaceOrchestratorService {
 
         // 3. Atomically reconcile and persist updated workspace state
         return executeInTransaction(() -> {
-            LegalWorkspace workspace = (transactionOperations != null)
-                    ? requireOwnedWorkspace(workspaceId, clerkUserId)
-                    : initialWorkspace;
+            LegalWorkspace workspace = requireOwnedWorkspaceForUpdate(workspaceId, clerkUserId, initialWorkspace);
 
-            CaseFactLedger reconciledLedger = factReconcilerService.reconcile(
-                    workspace.getFactLedger(),
-                    extractedFacts,
-                    ruleFacts
-            );
+            if (factProposalService != null) {
+                factProposalService.reconcileAndPersist(
+                        workspace,
+                        extractedFacts,
+                        ruleFacts,
+                        FactReconcilerService.FactSourceContext.empty()
+                );
+            } else {
+                CaseFactLedger reconciledLedger = factReconcilerService.reconcile(
+                        workspace.getFactLedger(),
+                        extractedFacts,
+                        ruleFacts
+                );
+                workspace.setFactLedger(reconciledLedger);
+                boolean isDomainLocked = reconciledLedger != null
+                        && reconciledLedger.lawyerLockedFields() != null
+                        && reconciledLedger.lawyerLockedFields().contains("domain");
 
-            workspace.setFactLedger(reconciledLedger);
-            boolean isDomainLocked = reconciledLedger != null
-                    && reconciledLedger.lawyerLockedFields() != null
-                    && reconciledLedger.lawyerLockedFields().contains("domain");
-
-            if (!isDomainLocked && extractedFacts != null && extractedFacts.domain() != null) {
-                workspace.setPrimaryDomain(extractedFacts.domain());
+                if (!isDomainLocked && extractedFacts != null && extractedFacts.domain() != null) {
+                    workspace.setPrimaryDomain(extractedFacts.domain());
+                }
             }
             workspace.setLatestDraftingContext(result.draftingContext());
             workspace.setLatestBriefMarkdown(result.briefMarkdown());
@@ -749,6 +920,14 @@ public class WorkspaceOrchestratorService {
                 ? indexingOutput.manifest()
                 : DocumentOkfManifest.empty());
         doc.setStructuredSummary(indexingOutput != null ? indexingOutput.summary() : null);
+        if (indexingOutput != null && (indexingOutput.extractedFacts() != null || indexingOutput.ruleFacts() != null)) {
+            doc.setExtractedFactsSnapshot(new com.app.refirm.workspace.domain.DocumentExtractedSnapshot(
+                    indexingOutput.extractedFacts(),
+                    indexingOutput.ruleFacts(),
+                    indexingOutput.fieldSourcePages(),
+                    indexingOutput.fieldExcerpts()
+            ));
+        }
         doc.setIngestionTelemetry(telemetry);
         doc.setCreatedAt(Instant.now());
 
@@ -772,7 +951,15 @@ public class WorkspaceOrchestratorService {
         // Safe Fact Reconciliation (strictly blocked for JUDGMENT_PRECEDENT to prevent contamination)
         if (effectiveType != DocumentType.JUDGMENT_PRECEDENT && indexingOutput != null
                 && (indexingOutput.extractedFacts() != null || indexingOutput.ruleFacts() != null)) {
-            reconcileFactLedgerForDocument(workspace, indexingOutput.extractedFacts(), indexingOutput.ruleFacts());
+            reconcileFactLedgerForDocument(
+                    workspace,
+                    savedDoc.getDocumentId(),
+                    savedDoc.getFileName(),
+                    indexingOutput.extractedFacts(),
+                    indexingOutput.ruleFacts(),
+                    indexingOutput.fieldSourcePages(),
+                    indexingOutput.fieldExcerpts()
+            );
         }
 
         return savedDoc;
@@ -988,6 +1175,7 @@ public class WorkspaceOrchestratorService {
         clonedDoc.setIncludedInCaseContext(true);
         clonedDoc.setOkfManifest(cachedDoc.getOkfManifest() != null ? cachedDoc.getOkfManifest() : DocumentOkfManifest.empty());
         clonedDoc.setStructuredSummary(cachedDoc.getStructuredSummary());
+        clonedDoc.setExtractedFactsSnapshot(cachedDoc.getExtractedFactsSnapshot());
         clonedDoc.setIngestionTelemetry(cachedDoc.getIngestionTelemetry());
         clonedDoc.setCreatedAt(Instant.now());
 
@@ -1013,7 +1201,7 @@ public class WorkspaceOrchestratorService {
 
         // Safe Fact Reconciliation on cache hit (strictly blocked for JUDGMENT_PRECEDENT)
         if (effectiveType != DocumentType.JUDGMENT_PRECEDENT) {
-            reconcileFromCachedMetadata(workspace, cachedDoc);
+            reconcileFromCachedMetadata(workspace, savedDoc, cachedDoc);
         }
 
         return savedDoc;
@@ -1021,9 +1209,22 @@ public class WorkspaceOrchestratorService {
 
     private void reconcileFactLedgerForDocument(
             LegalWorkspace workspace,
+            UUID documentId,
+            String fileName,
             ExtractedFacts extractedFacts,
-            ExtractedFactsDTO ruleFacts
+            ExtractedFactsDTO ruleFacts,
+            Map<String, Integer> fieldSourcePages,
+            Map<String, String> fieldExcerpts
     ) {
+        if (factProposalService != null) {
+            factProposalService.reconcileAndPersist(
+                    workspace,
+                    extractedFacts,
+                    ruleFacts,
+                    new FactReconcilerService.FactSourceContext(documentId, fileName, fieldSourcePages, fieldExcerpts)
+            );
+            return;
+        }
         CaseFactLedger reconciledLedger = factReconcilerService.reconcile(
                 workspace.getFactLedger(),
                 extractedFacts,
@@ -1034,38 +1235,59 @@ public class WorkspaceOrchestratorService {
         workspaceRepository.save(workspace);
     }
 
-    private void reconcileFromCachedMetadata(LegalWorkspace workspace, WorkspaceDocument cachedDoc) {
-        DocumentOkfManifest manifest = cachedDoc.getOkfManifest();
-        if (manifest == null || manifest.keyEntities() == null || manifest.keyEntities().isEmpty()) {
+    private void reconcileFromCachedMetadata(LegalWorkspace workspace, WorkspaceDocument savedDoc, WorkspaceDocument cachedDoc) {
+        com.app.refirm.workspace.domain.DocumentExtractedSnapshot snapshot = cachedDoc.getExtractedFactsSnapshot();
+        if (snapshot != null && (snapshot.extractedFacts() != null || snapshot.ruleEvaluationFacts() != null)) {
+            reconcileFactLedgerForDocument(
+                    workspace,
+                    savedDoc.getDocumentId(),
+                    savedDoc.getFileName(),
+                    snapshot.extractedFacts(),
+                    snapshot.ruleEvaluationFacts(),
+                    snapshot.fieldSourcePages(),
+                    snapshot.fieldExcerpts()
+            );
             return;
         }
 
-        List<PartyEntity> entities = manifest.keyEntities().stream()
-                .filter(e -> e != null && !e.isBlank())
-                .map(e -> new PartyEntity(e.trim(), EntityRole.OPPOSITE_PARTY, RelationshipType.OPPOSING_ENTITY, FinancialRole.NONE))
+        // Fallback for pre-V3 cached documents: extract chronology safely from structuredSummary ONLY,
+        // NEVER converting okfManifest.keyEntities() into EntityRole.OPPOSITE_PARTY.
+        StructuredDocumentSummary summary = cachedDoc.getStructuredSummary();
+        if (summary == null || summary.chronologyOfEvents() == null || summary.chronologyOfEvents().isEmpty()) {
+            return;
+        }
+        List<ChronologyEvent> chronology = summary.chronologyOfEvents().stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .map(s -> new ChronologyEvent(null, s, savedDoc.getDocumentId(), savedDoc.getFileName(), null))
                 .toList();
-
-        if (entities.isEmpty()) {
+        if (chronology.isEmpty()) {
             return;
         }
-
-        ExtractedFacts cachedFacts = new ExtractedFacts(
+        ExtractedFacts legacyFallbackFacts = new ExtractedFacts(
                 workspace.getPrimaryDomain() != null ? workspace.getPrimaryDomain() : LegalDomain.UNKNOWN,
                 null,
                 null,
-                entities,
                 List.of(),
-                0.0
-        );
-        ExtractedFactsDTO cachedRuleFacts = new ExtractedFactsDTO(
+                List.of(),
+                0.0,
+                chronology,
+                List.of(),
                 null,
                 null,
                 null,
-                entities.get(0).name(),
                 null
         );
-
-        reconcileFactLedgerForDocument(workspace, cachedFacts, cachedRuleFacts);
+        reconcileFactLedgerForDocument(
+                workspace,
+                savedDoc.getDocumentId(),
+                savedDoc.getFileName(),
+                legacyFallbackFacts,
+                null,
+                Map.of(),
+                Map.of()
+        );
     }
 
     private String computeSha256Hex(byte[] fileBytes) {

@@ -7,6 +7,7 @@ import com.app.refirm.workspace.controller.dto.*;
 import com.app.refirm.workspace.domain.CaseFactLedger;
 import com.app.refirm.workspace.domain.DocumentType;
 import com.app.refirm.workspace.domain.PartyPerspective;
+import com.app.refirm.workspace.domain.ProposalStatus;
 import com.app.refirm.workspace.domain.WorkspaceChatResponse;
 import com.app.refirm.workspace.domain.WorkspaceMode;
 import com.app.refirm.workspace.entity.LegalWorkspace;
@@ -14,9 +15,12 @@ import com.app.refirm.workspace.entity.WorkspaceDocument;
 import com.app.refirm.workspace.ingestion.OcrProviderUnavailableException;
 import com.app.refirm.workspace.repository.LegalWorkspaceRepository;
 import com.app.refirm.workspace.repository.WorkspaceDocumentRepository;
+import com.app.refirm.workspace.service.CaseReadinessService;
 import com.app.refirm.workspace.service.FactReconcilerService;
 import com.app.refirm.workspace.service.WorkspaceAssistantService;
 import com.app.refirm.workspace.service.WorkspaceAsyncIngestionService;
+import com.app.refirm.workspace.service.WorkspaceContextNoteService;
+import com.app.refirm.workspace.service.WorkspaceFactProposalService;
 import com.app.refirm.workspace.service.WorkspaceOrchestratorService;
 import com.app.refirm.workspace.service.WorkspacePromptRouterService;
 import org.slf4j.Logger;
@@ -48,6 +52,9 @@ public class WorkspaceController {
     private final WorkspacePromptRouterService promptRouterService;
     private final MatterDashboardService dashboardService;
     private final WorkspaceAsyncIngestionService asyncIngestionService;
+    private final WorkspaceFactProposalService factProposalService;
+    private final WorkspaceContextNoteService contextNoteService;
+    private final CaseReadinessService readinessService;
 
     @Autowired
     public WorkspaceController(
@@ -59,13 +66,35 @@ public class WorkspaceController {
             @Autowired(required = false) WorkspacePromptRouterService promptRouterService,
             @Autowired(required = false) MatterDashboardService dashboardService,
             @Autowired(required = false) WorkspaceArgumentSheetRepository argumentSheetRepository,
-            @Autowired(required = false) WorkspaceAsyncIngestionService asyncIngestionService
+            @Autowired(required = false) WorkspaceAsyncIngestionService asyncIngestionService,
+            @Autowired(required = false) WorkspaceFactProposalService factProposalService,
+            @Autowired(required = false) WorkspaceContextNoteService contextNoteService,
+            @Autowired(required = false) CaseReadinessService readinessService
     ) {
         this.orchestratorService = orchestratorService;
         this.assistantService = assistantService;
         this.promptRouterService = promptRouterService;
         this.dashboardService = dashboardService;
         this.asyncIngestionService = asyncIngestionService;
+        this.factProposalService = factProposalService;
+        this.contextNoteService = contextNoteService;
+        this.readinessService = readinessService;
+    }
+
+    public WorkspaceController(
+            WorkspaceOrchestratorService orchestratorService,
+            LegalWorkspaceRepository workspaceRepository,
+            WorkspaceDocumentRepository documentRepository,
+            FactReconcilerService factReconcilerService,
+            WorkspaceAssistantService assistantService,
+            WorkspacePromptRouterService promptRouterService,
+            MatterDashboardService dashboardService,
+            WorkspaceArgumentSheetRepository argumentSheetRepository,
+            WorkspaceAsyncIngestionService asyncIngestionService
+    ) {
+        this(orchestratorService, workspaceRepository, documentRepository, factReconcilerService,
+                assistantService, promptRouterService, dashboardService, argumentSheetRepository,
+                asyncIngestionService, null, null, null);
     }
 
     public WorkspaceController(
@@ -75,7 +104,7 @@ public class WorkspaceController {
             FactReconcilerService factReconcilerService
     ) {
         this(orchestratorService, workspaceRepository, documentRepository, factReconcilerService,
-                null, null, null, null, null);
+                null, null, null, null, null, null, null, null);
     }
 
     /**
@@ -101,17 +130,117 @@ public class WorkspaceController {
      */
     @PostMapping("/case-projects")
     public ResponseEntity<LegalWorkspace> createCaseProject(
-            @RequestBody CreateCaseProjectRequest request
+            @RequestBody(required = false) CreateCaseProjectRequest request
     ) {
         String clerkUserId = getAuthenticatedUserId();
-        String title = request != null ? request.caseTitle() : "Untitled Case Matter";
-        String client = request != null ? request.clientName() : null;
-        PartyPerspective perspective = request != null && request.perspective() != null
-                ? request.perspective()
-                : PartyPerspective.CLAIMANT_PETITIONER;
-
-        LegalWorkspace workspace = orchestratorService.createCaseProject(clerkUserId, title, client, perspective);
+        LegalWorkspace workspace = orchestratorService.createCaseProject(clerkUserId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(workspace);
+    }
+
+    /**
+     * PATCH /api/v1.0/workspaces/{workspaceId}/metadata
+     * Updates advocate-entered court/CNR/case metadata and sets metadataSource = MANUAL.
+     */
+    @PatchMapping("/{workspaceId}/metadata")
+    public ResponseEntity<LegalWorkspace> updateMetadata(
+            @PathVariable UUID workspaceId,
+            @RequestBody UpdateWorkspaceMetadataRequest request
+    ) {
+        String clerkUserId = getAuthenticatedUserId();
+        return ResponseEntity.ok(orchestratorService.updateWorkspaceMetadata(workspaceId, clerkUserId, request));
+    }
+
+    /**
+     * GET /api/v1.0/workspaces/{workspaceId}/readiness
+     * Computes 0-token case readiness and [FILL] missing particulars across 0-doc and populated matters.
+     */
+    @GetMapping("/{workspaceId}/readiness")
+    public ResponseEntity<CaseReadinessResponse> getCaseReadiness(
+            @PathVariable UUID workspaceId,
+            @RequestParam(required = false) String templateId
+    ) {
+        if (readinessService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Case readiness service not configured");
+        }
+        String clerkUserId = getAuthenticatedUserId();
+        return ResponseEntity.ok(readinessService.evaluateReadiness(workspaceId, clerkUserId, templateId));
+    }
+
+    /**
+     * GET /api/v1.0/workspaces/{workspaceId}/fact-proposals?status=PENDING
+     * Lists Diff Inbox proposals for advocate review.
+     */
+    @GetMapping("/{workspaceId}/fact-proposals")
+    public ResponseEntity<List<FactProposalDTO>> listFactProposals(
+            @PathVariable UUID workspaceId,
+            @RequestParam(required = false) ProposalStatus status
+    ) {
+        if (factProposalService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Fact proposal service not configured");
+        }
+        String clerkUserId = getAuthenticatedUserId();
+        return ResponseEntity.ok(factProposalService.listProposals(workspaceId, clerkUserId, status));
+    }
+
+    /**
+     * POST /api/v1.0/workspaces/{workspaceId}/fact-proposals/{proposalId}/resolve
+     * Accepts, merges, or ignores a Diff Inbox proposal atomically under FOR UPDATE workspace locking.
+     */
+    @PostMapping("/{workspaceId}/fact-proposals/{proposalId}/resolve")
+    public ResponseEntity<FactProposalResolutionResponse> resolveFactProposal(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID proposalId,
+            @RequestBody ResolveFactProposalRequest request
+    ) {
+        if (factProposalService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Fact proposal service not configured");
+        }
+        String clerkUserId = getAuthenticatedUserId();
+        return ResponseEntity.ok(factProposalService.resolveProposal(workspaceId, proposalId, clerkUserId, request));
+    }
+
+    @GetMapping("/{workspaceId}/context-notes")
+    public ResponseEntity<List<ContextNoteDTO>> listContextNotes(@PathVariable UUID workspaceId) {
+        if (contextNoteService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Context note service not configured");
+        }
+        return ResponseEntity.ok(contextNoteService.listNotes(workspaceId, getAuthenticatedUserId()));
+    }
+
+    @PostMapping("/{workspaceId}/context-notes")
+    public ResponseEntity<ContextNoteDTO> createContextNote(
+            @PathVariable UUID workspaceId,
+            @RequestBody CreateContextNoteRequest request
+    ) {
+        if (contextNoteService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Context note service not configured");
+        }
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(contextNoteService.createNote(workspaceId, getAuthenticatedUserId(), request));
+    }
+
+    @PatchMapping("/{workspaceId}/context-notes/{noteId}")
+    public ResponseEntity<ContextNoteDTO> updateContextNote(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID noteId,
+            @RequestBody UpdateContextNoteRequest request
+    ) {
+        if (contextNoteService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Context note service not configured");
+        }
+        return ResponseEntity.ok(contextNoteService.updateNote(workspaceId, noteId, getAuthenticatedUserId(), request));
+    }
+
+    @DeleteMapping("/{workspaceId}/context-notes/{noteId}")
+    public ResponseEntity<Void> deleteContextNote(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID noteId
+    ) {
+        if (contextNoteService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Context note service not configured");
+        }
+        contextNoteService.deleteNote(workspaceId, noteId, getAuthenticatedUserId());
+        return ResponseEntity.noContent().build();
     }
 
     /**

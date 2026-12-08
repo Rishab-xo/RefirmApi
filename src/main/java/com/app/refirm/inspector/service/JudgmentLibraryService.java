@@ -52,7 +52,7 @@ public class JudgmentLibraryService {
         this.corpusRegistry = corpusRegistry;
         this.namedJdbcTemplate = namedJdbcTemplate;
         this.precedentHybridSearchService = precedentHybridSearchService;
-    }
+        }
 
     /**
      * GET /api/judgments/topics:

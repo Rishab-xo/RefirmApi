@@ -44,6 +44,11 @@ public class TemplateFactResolver {
             "primaryStatuteCited",
             "perspectiveClient.name",
             "perspectiveOpposite.name",
+            "firNumber",
+            "policeStation",
+            "caseNumber",
+            "cnrNumber",
+            "courtName",
             "currentDate",
             "MANUAL"
     );
@@ -217,6 +222,58 @@ public class TemplateFactResolver {
                     } else if (pin.sectionNumber() != null) {
                         yield pin.sectionNumber();
                     }
+                }
+                yield null;
+            }
+
+            case "courtName" -> {
+                if (workspace.getCourtName() != null && !workspace.getCourtName().isBlank()) {
+                    yield workspace.getCourtName().trim();
+                }
+                if (facts != null && facts.courtForum() != null && !facts.courtForum().isBlank()) {
+                    yield facts.courtForum().trim();
+                }
+                if (draftingContext != null && draftingContext.targetForum() != null
+                        && draftingContext.targetForum().forumName() != null
+                        && !draftingContext.targetForum().forumName().isBlank()) {
+                    yield draftingContext.targetForum().forumName().trim();
+                }
+                yield null;
+            }
+
+            case "firNumber" -> {
+                if (facts != null && facts.firNumber() != null && !facts.firNumber().isBlank()) {
+                    yield facts.firNumber().trim();
+                }
+                yield null;
+            }
+
+            case "policeStation" -> {
+                if (facts != null && facts.policeStation() != null && !facts.policeStation().isBlank()) {
+                    yield facts.policeStation().trim();
+                }
+                yield null;
+            }
+
+            case "caseNumber" -> {
+                if (workspace.getCaseNumber() != null && !workspace.getCaseNumber().isBlank()) {
+                    yield workspace.getCaseNumber().trim();
+                }
+                if (facts != null && facts.firOrCaseNumbers() != null && !facts.firOrCaseNumbers().isEmpty()) {
+                    yield facts.firOrCaseNumbers().get(0);
+                }
+                if (facts != null && facts.firNumber() != null && !facts.firNumber().isBlank()) {
+                    yield facts.firNumber().trim();
+                }
+                yield null;
+            }
+
+            case "cnrNumber" -> {
+                if (workspace.getCnrNumber() != null && !workspace.getCnrNumber().isBlank()) {
+                    yield workspace.getCnrNumber().trim();
+                }
+                if (facts != null && facts.cnrNumber() != null && !facts.cnrNumber().isBlank()) {
+                    yield facts.cnrNumber().trim();
                 }
                 yield null;
             }

@@ -21,7 +21,12 @@ public record WorkspaceSummaryItemDTO(
         LegalDomain primaryDomain,
         PartyPerspective partyPerspective,
         Instant updatedAt,
-        Boolean hasArgumentSheet
+        Boolean hasArgumentSheet,
+        String cnrNumber,
+        String courtName,
+        String caseNumber,
+        java.time.LocalDate nextHearingDate,
+        String litigationStage
 ) {
     public WorkspaceSummaryItemDTO(
             UUID workspaceId,
@@ -33,7 +38,7 @@ public record WorkspaceSummaryItemDTO(
             PartyPerspective partyPerspective,
             Instant updatedAt
     ) {
-        this(workspaceId, mode, title, linkedMatterTitle, clientName, primaryDomain, partyPerspective, updatedAt, false);
+        this(workspaceId, mode, title, linkedMatterTitle, clientName, primaryDomain, partyPerspective, updatedAt, false, null, null, null, null, null);
     }
 
     public static WorkspaceSummaryItemDTO from(LegalWorkspace ws, String linkedMatterTitle) {
@@ -50,7 +55,12 @@ public record WorkspaceSummaryItemDTO(
                 ws.getPrimaryDomain(),
                 ws.getPartyPerspective(),
                 ws.getUpdatedAt(),
-                hasArgumentSheet
+                hasArgumentSheet,
+                ws.getCnrNumber(),
+                ws.getCourtName(),
+                ws.getCaseNumber(),
+                ws.getNextHearingDate(),
+                ws.getLitigationStage()
         );
     }
 }

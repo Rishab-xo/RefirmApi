@@ -33,4 +33,8 @@ public interface WorkspaceStoragePort {
     byte[] downloadBytes(String key);
 
     void deleteObject(String key);
+
+    default void putObjectBytes(String key, String contentType, byte[] bytes) {
+        throw new UnsupportedOperationException("putObjectBytes is not implemented by this WorkspaceStoragePort");
+    }
 }

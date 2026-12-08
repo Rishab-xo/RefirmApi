@@ -1,11 +1,14 @@
 package com.app.refirm.templates;
 
+import com.app.refirm.templates.domain.DocumentBlock;
 import com.app.refirm.templates.domain.TemplateAiBlockSpec;
 import com.app.refirm.templates.domain.TemplateManifest;
 import com.app.refirm.templates.domain.TemplateParticular;
+import com.app.refirm.templates.service.DocumentBlockRenderer;
 import com.app.refirm.templates.service.TemplateFactResolver;
 import com.app.refirm.templates.service.TemplateRegistryService;
 import com.app.refirm.templates.service.TemplateRenderer;
+import com.app.refirm.templates.service.TemplateToBlockParser;
 import com.app.refirm.triage.domain.LegalDomain;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -274,6 +277,50 @@ class TemplateCorpusIntegrityTest {
                     .collect(Collectors.toSet());
             assertFalse(sourceKeys.contains("perspectiveClient.name") && sourceKeys.contains("oppositeParties.primary"),
                     () -> "Template " + manifest.templateId() + " uses BOTH perspectiveClient.name and oppositeParties.primary, causing Client-vs-Client duplication when workspace is OPPOSITE_PARTY_RESPONDENT");
+        }
+    }
+
+    @Test
+    @DisplayName("Gate 9: All templates (46+) parse cleanly into DocumentBlock[] without losing FACT or AI_BLOCK placeholders")
+    void testAllTemplatesParseCleanlyIntoDocumentBlocks() {
+        List<TemplateManifest> allTemplates = registryService.getAllTemplates();
+        assertTrue(allTemplates.size() >= 46,
+                () -> "Expected >= 46 templates (including bnss_sec483_regular_bail), found: " + allTemplates.size());
+
+        TemplateToBlockParser parser = new TemplateToBlockParser();
+        DocumentBlockRenderer blockRenderer = new DocumentBlockRenderer();
+
+        for (TemplateManifest manifest : allTemplates) {
+            String tid = manifest.templateId();
+            List<DocumentBlock> blocks = parser.parseSkeleton(manifest);
+            assertNotNull(blocks, () -> "Blocks null for " + tid);
+            assertFalse(blocks.isEmpty(), () -> "Blocks empty for " + tid);
+
+            String combinedRaw = blocks.stream()
+                    .map(DocumentBlock::rawContent)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.joining("\n"));
+
+            Set<String> expectedFacts = manifest.particulars().stream().map(TemplateParticular::key).collect(Collectors.toSet());
+            for (String key : expectedFacts) {
+                assertTrue(combinedRaw.contains("{{FACT:" + key + "}}"),
+                        () -> "Template " + tid + " lost {{FACT:" + key + "}} during DocumentBlock parsing");
+            }
+
+            Set<String> parsedAiKeys = blocks.stream()
+                    .filter(b -> b.type() == DocumentBlock.BlockType.AI_SECTION)
+                    .map(DocumentBlock::aiBlockKey)
+                    .collect(Collectors.toSet());
+            Set<String> expectedAiKeys = manifest.aiBlocks().stream().map(TemplateAiBlockSpec::blockKey).collect(Collectors.toSet());
+            assertEquals(expectedAiKeys, parsedAiKeys,
+                    () -> "Template " + tid + " AI_SECTION keys mismatch after DocumentBlock parsing");
+
+            DocumentBlockRenderer.RenderedBlocksResult rendered = blockRenderer.resolveAndRenderMarkdown(blocks, Map.of(), manifest);
+            assertNotNull(rendered.renderedMarkdown());
+            assertFalse(rendered.renderedMarkdown().isBlank(),
+                    () -> "Rendered markdown from blocks is blank for " + tid);
+            assertFalse(rendered.renderedMarkdown().contains("{{FACT:"),
+                    () -> "Leaked raw {{FACT: after DocumentBlockRenderer on " + tid);
         }
     }
 }

@@ -1,0 +1,102 @@
+{
+  "templateId": "bnss_sec483_regular_bail",
+  "title": "Regular Bail Application before Court of Session / High Court under Section 483 of the Bharatiya Nagarik Suraksha Sanhita, 2023 (BNSS)",
+  "category": "PLEADINGS_COMPLAINTS",
+  "primaryDomain": "CRIMINAL",
+  "targetPerspective": "OPPOSITE_PARTY_RESPONDENT",
+  "stage": "ORIGINAL_FILING",
+  "whenToUse": "Use after arrest/remand when seeking Regular Bail specifically before the Court of Session or the Hon'ble High Court under Section 483 BNSS, 2023 (especially in Sessions-triable offences or after rejection by the Magistrate under Section 480 BNSS).",
+  "variantComparisonNote": "Special-powers Regular Bail petition before Sessions Court or High Court under Section 483 BNSS (equivalent to erstwhile Section 439 CrPC). Distinct from Magistrate-court bail under Section 480 BNSS and pre-arrest bail under Section 482 BNSS.",
+  "youWillNeed": "Copy of FIR, Magistrate bail rejection order (if any), remand/custody certificate, chargesheet or case diary extracts, and local solvent surety particulars.",
+  "legalBasis": "Section 483 Bharatiya Nagarik Suraksha Sanhita, 2023 (BNSS); Section 531 BNSS transitional savings; Sanjay Chandra v. CBI (2012) 1 SCC 40; P. Chidambaram v. CBI (2019).",
+  "triggerKeywords": [
+    "bnss 483",
+    "regular bail",
+    "sessions court bail",
+    "high court bail",
+    "section 439 crpc",
+    "judicial custody",
+    "magistrate rejected bail"
+  ],
+  "mandatoryStatutoryIngredients": [
+    "Accused is in judicial custody pursuant to arrest/remand in connection with the registered FIR",
+    "Jurisdiction invoked before Court of Session / High Court under Section 483 BNSS, including status of prior bail rejection by Magistrate if applicable",
+    "Triple test satisfied: deep roots in society (no flight risk), no propensity to tamper with evidence, and no witness intimidation",
+    "Custodial interrogation completed or further incarceration unwarranted on settled principle that bail is the rule and jail is the exception"
+  ],
+  "particulars": [
+    {
+      "key": "court_name",
+      "label": "Sessions / High Court Designation",
+      "description": "Court of Session or Hon'ble High Court",
+      "required": true,
+      "ledgerSourceKey": "courtName"
+    },
+    {
+      "key": "place",
+      "label": "Place / Seat",
+      "description": "City or bench seat of the Sessions/High Court",
+      "required": true,
+      "ledgerSourceKey": "location"
+    },
+    {
+      "key": "applicant_accused_name",
+      "label": "Applicant / Accused Name",
+      "description": "Full name of applicant in judicial custody",
+      "required": true,
+      "ledgerSourceKey": "perspectiveClient.name"
+    },
+    {
+      "key": "respondent_state",
+      "label": "Prosecuting State",
+      "description": "State / Investigating Agency",
+      "required": true,
+      "ledgerSourceKey": "perspectiveOpposite.name"
+    },
+    {
+      "key": "fir_number",
+      "label": "FIR Number",
+      "description": "Registered FIR number",
+      "required": true,
+      "ledgerSourceKey": "firNumber"
+    },
+    {
+      "key": "police_station",
+      "label": "Police Station",
+      "description": "Police Station where FIR is registered",
+      "required": true,
+      "ledgerSourceKey": "policeStation"
+    },
+    {
+      "key": "arrest_date",
+      "label": "Date of Arrest / Judicial Custody",
+      "description": "Date from which applicant has remained in custody",
+      "required": true,
+      "ledgerSourceKey": "MANUAL"
+    },
+    {
+      "key": "application_date",
+      "label": "Filing Date",
+      "description": "Date of presentation before Court of Session / High Court",
+      "required": true,
+      "ledgerSourceKey": "currentDate"
+    }
+  ],
+  "aiBlocks": [
+    {
+      "blockKey": "procedural_history_and_prior_orders",
+      "title": "Factual Background, Custody Timeline & Prior Rejection Orders",
+      "draftingInstruction": "Set out the FIR allegations concisely, date of arrest ({{FACT:arrest_date}}), period spent in judicial custody, status of investigation/chargesheet, and any prior Magistrate bail rejection order under Section 480 BNSS."
+    },
+    {
+      "blockKey": "grounds_under_sec483_bnss",
+      "title": "Substantive Grounds for Bail under Section 483 BNSS",
+      "draftingInstruction": "Plead lack of necessity for further incarceration, completion of recovery/investigation, triple test compliance (no flight risk, no evidence tampering, no witness influence), parity if applicable, and constitutional liberty under Article 21."
+    },
+    {
+      "blockKey": "undertakings_and_prayer_sec483",
+      "title": "Statutory Undertakings & Prayer for Regular Bail",
+      "draftingInstruction": "State explicit undertakings to furnish bail bonds/sureties and abide by all conditions under Section 483(3) BNSS, followed by a numbered Prayer seeking enlargement on Regular Bail in FIR No. {{FACT:fir_number}} (PS {{FACT:police_station}})."
+    }
+  ]
+}

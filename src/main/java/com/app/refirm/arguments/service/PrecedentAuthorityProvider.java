@@ -1,6 +1,8 @@
 package com.app.refirm.arguments.service;
 
+import com.app.refirm.arguments.domain.DraftingFilingPosture;
 import com.app.refirm.arguments.domain.VerifiedPrecedentAuthority;
+import com.app.refirm.triage.domain.LegalDomain;
 import com.app.refirm.workspace.entity.LegalWorkspace;
 
 import java.util.Collection;
@@ -21,5 +23,19 @@ public interface PrecedentAuthorityProvider {
             boolean isStandaloneQuery
     ) {
         return resolveVerifiedPrecedents(workspace);
+    }
+
+    /**
+     * Resolves verified precedents specifically for court drafting using post-filter domain statutes,
+     * typed filing posture, and Priority 0–2 grounding (never Priority 3 corpus fallback).
+     */
+    default List<VerifiedPrecedentAuthority> resolveVerifiedPrecedentsForDrafting(
+            LegalWorkspace workspace,
+            LegalDomain effectiveDomain,
+            List<String> postFilterStatutes,
+            String queryText,
+            DraftingFilingPosture filingPosture
+    ) {
+        return resolveVerifiedPrecedents(workspace, queryText, postFilterStatutes, false);
     }
 }

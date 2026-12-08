@@ -84,7 +84,26 @@ class Step3HardeningTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         when(chatClient.prompt().system(anyString()).user(anyString()).call().content())
-                .thenReturn("Synthesized Statutory Narrative Content Grounded In Law.");
+                .thenReturn("""
+                        <<<BLOCK:synopsis_and_list_of_dates>>>
+                        Synthesized Statutory Narrative Content Grounded In Law.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:facts_of_complaint>>>
+                        Synthesized Statutory Narrative Content Grounded In Law.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:statutory_grounds>>>
+                        Synthesized Statutory Narrative Content Grounded In Law.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:jurisdiction_and_limitation>>>
+                        Synthesized Statutory Narrative Content Grounded In Law.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:itemized_prayer>>>
+                        Synthesized Statutory Narrative Content Grounded In Law.
+                        <<<END_BLOCK>>>
+                        <<<BLOCK:annexure_index>>>
+                        Synthesized Statutory Narrative Content Grounded In Law.
+                        <<<END_BLOCK>>>
+                        """);
     }
 
     @Test
@@ -346,23 +365,35 @@ class Step3HardeningTest {
         when(reqSpec.system(systemPromptCaptor.capture())).thenReturn(reqSpec);
         when(reqSpec.user(userPromptCaptor.capture())).thenReturn(reqSpec);
         when(reqSpec.call()).thenReturn(callSpec);
-        when(callSpec.content()).thenReturn("Submitted on behalf of Applicant seeking pre-arrest protection.");
+        when(callSpec.content()).thenReturn("""
+                <<<BLOCK:apprehension_of_arrest_and_fir_facts>>>
+                1. Submitted on behalf of Applicant seeking pre-arrest protection.
+                <<<END_BLOCK>>>
+                <<<BLOCK:grounds_for_anticipatory_bail>>>
+                2. Grounds seeking pre-arrest protection under Section 482 BNSS.
+                <<<END_BLOCK>>>
+                <<<BLOCK:interim_protection_prayer>>>
+                3. Prayer for interim protection during pendency.
+                <<<END_BLOCK>>>
+                """);
 
         WorkspaceDraft populated = draftService.populateAiNarrativeBlocks(bailWsId, draft.getDraftId(), clerkUserId, "");
 
-        assertFalse(systemPromptCaptor.getAllValues().isEmpty());
-        for (String capturedSystemPrompt : systemPromptCaptor.getAllValues()) {
-            assertTrue(capturedSystemPrompt.contains("MOVING APPLICANT / PETITIONER"),
-                    "Anticipatory Bail must draft from Applicant/Petitioner posture, not Opposite Party defense");
-            assertFalse(capturedSystemPrompt.contains("para-wise denials"),
-                    "Anticipatory Bail must NOT instruct para-wise denials against the Applicant");
-        }
-        assertTrue(userPromptCaptor.getAllValues().get(1).contains("ALREADY DRAFTED SIBLING SECTIONS"),
-                "Subsequent blocks should receive sibling summary guard to prevent repetition");
+        assertEquals(1, systemPromptCaptor.getAllValues().size(), "Unified drafting uses a single LLM call");
+        assertEquals(HybridTemplateDraftService.STATIC_DRAFTING_SYSTEM_PROMPT, systemPromptCaptor.getAllValues().get(0),
+                "System prompt must be static STATIC_DRAFTING_SYSTEM_PROMPT for prompt-cache alignment");
+
+        String singlePassUserPrompt = userPromptCaptor.getAllValues().get(0);
+        assertTrue(singlePassUserPrompt.contains("MOVING APPLICANT / PETITIONER"),
+                "Anticipatory Bail Block 2 must enforce MOVING APPLICANT / PETITIONER posture");
+        assertFalse(singlePassUserPrompt.contains("para-wise denials"),
+                "Anticipatory Bail must NOT instruct para-wise denials against the Applicant");
+        assertTrue(singlePassUserPrompt.contains("COMPLETE INSTRUMENT SHELL"),
+                "Single-pass prompt must supply complete skeleton layout for continuous coherence");
 
         draftService.refineSingleAiBlock(bailWsId, populated.getDraftId(), clerkUserId, "grounds_for_anticipatory_bail", "Highlight no custodial interrogation required", false);
-        String refineSystem = systemPromptCaptor.getValue();
-        assertTrue(refineSystem.contains("MOVING APPLICANT / PETITIONER"));
+        assertEquals(HybridTemplateDraftService.STATIC_DRAFTING_SYSTEM_PROMPT, systemPromptCaptor.getValue());
+        assertTrue(userPromptCaptor.getValue().contains("MOVING APPLICANT / PETITIONER"));
     }
 
     @Test
@@ -391,16 +422,31 @@ class Step3HardeningTest {
                 .thenReturn(Optional.of(draft));
 
         org.mockito.ArgumentCaptor<String> systemPromptCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<String> userPromptCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
         ChatClient.ChatClientRequestSpec reqSpec = mock(ChatClient.ChatClientRequestSpec.class, Answers.RETURNS_DEEP_STUBS);
         ChatClient.CallResponseSpec callSpec = mock(ChatClient.CallResponseSpec.class);
         when(chatClient.prompt()).thenReturn(reqSpec);
         when(reqSpec.system(systemPromptCaptor.capture())).thenReturn(reqSpec);
-        when(reqSpec.user(anyString())).thenReturn(reqSpec);
+        when(reqSpec.user(userPromptCaptor.capture())).thenReturn(reqSpec);
         when(reqSpec.call()).thenReturn(callSpec);
-        when(callSpec.content()).thenReturn("Para-wise reply denying baseless allegations.");
+        when(callSpec.content()).thenReturn("""
+                <<<BLOCK:preliminary_objections>>>
+                Preliminary objections challenging maintainability.
+                <<<END_BLOCK>>>
+                <<<BLOCK:parawise_reply>>>
+                Para-wise reply denying baseless allegations.
+                <<<END_BLOCK>>>
+                <<<BLOCK:defense_and_counter_narrative>>>
+                Defense narrative refuting deficiency claim.
+                <<<END_BLOCK>>>
+                <<<BLOCK:prayer_dismissal>>>
+                Prayer for dismissal of complaint with costs.
+                <<<END_BLOCK>>>
+                """);
 
         draftService.populateAiNarrativeBlocks(defWsId, draft.getDraftId(), clerkUserId, "");
-        assertTrue(systemPromptCaptor.getValue().contains("DEFENSE / RESPONDENT POSTURE"),
-                "Written Statement must use DEFENSE / RESPONDENT POSTURE");
+        assertEquals(HybridTemplateDraftService.STATIC_DRAFTING_SYSTEM_PROMPT, systemPromptCaptor.getValue());
+        assertTrue(userPromptCaptor.getValue().contains("DEFENSE / RESPONDENT POSTURE"),
+                "Written Statement must use DEFENSE / RESPONDENT POSTURE in Block 2");
     }
 }
