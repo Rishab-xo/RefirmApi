@@ -1,6 +1,7 @@
 import { SignIn } from '@clerk/nextjs';
-import { Briefcase, Scale, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
+import { MatterDossierIcon, PrecedentScaleIcon } from '@/components/ui/RefirmIcons';
 import { RefirmLogo } from '@/components/ui/RefirmLogo';
 
 export const metadata: Metadata = {
@@ -30,11 +31,19 @@ export default function SignInPage() {
           </p>
           <ul className="mt-2 flex list-none flex-col gap-3 border-t border-white/10 pt-5 text-base text-gray-200">
             <li className="flex items-center gap-2.5">
-              <Briefcase size={16} className="shrink-0 text-accent-500" aria-hidden="true" />
+              <MatterDossierIcon
+                size={16}
+                className="shrink-0 text-accent-500"
+                aria-hidden="true"
+              />
               <span>Matter-first case files with persistent facts &amp; drafts</span>
             </li>
             <li className="flex items-center gap-2.5">
-              <Scale size={16} className="shrink-0 text-accent-500" aria-hidden="true" />
+              <PrecedentScaleIcon
+                size={16}
+                className="shrink-0 text-accent-500"
+                aria-hidden="true"
+              />
               <span>Verified Supreme Court precedents &amp; Bare Act citations</span>
             </li>
             <li className="flex items-center gap-2.5">

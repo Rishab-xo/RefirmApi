@@ -5,12 +5,10 @@ import {
   Braces,
   FileCheck2,
   FileText,
-  Landmark,
   ListPlus,
   ListTree,
   MessageSquareText,
   PenLine,
-  Scale,
   SeparatorHorizontal,
   Sparkles,
   Superscript,
@@ -26,6 +24,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { PrecedentScaleIcon, StatutePillarIcon } from '@/components/ui/RefirmIcons';
 import { cn } from '@/lib/cn';
 import type { SlashCommandDefinition, SlashCommandId } from '../lib/slashCommands';
 
@@ -42,12 +41,12 @@ const COMMAND_ICONS: Record<SlashCommandId, ReactNode> = {
   strengthen: <Sparkles size={15} aria-hidden="true" />,
   'make-plain': <Wand2 size={15} aria-hidden="true" />,
   'add-detail': <ListPlus size={15} aria-hidden="true" />,
-  'add-precedent': <Scale size={15} aria-hidden="true" />,
+  'add-precedent': <PrecedentScaleIcon size={15} aria-hidden="true" />,
   draft: <PenLine size={15} aria-hidden="true" />,
   summarize: <MessageSquareText size={15} aria-hidden="true" />,
   review: <FileCheck2 size={15} aria-hidden="true" />,
   table: <TableIcon size={15} aria-hidden="true" />,
-  'cause-title': <Landmark size={15} aria-hidden="true" />,
+  'cause-title': <StatutePillarIcon size={15} aria-hidden="true" />,
   footnote: <Superscript size={15} aria-hidden="true" />,
   'table-of-contents': <ListTree size={15} aria-hidden="true" />,
   'insert-clause': <BookOpen size={15} aria-hidden="true" />,

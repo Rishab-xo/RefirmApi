@@ -2,7 +2,6 @@
 
 import {
   ArrowLeft,
-  Briefcase,
   Check,
   ChevronDown,
   Download,
@@ -25,6 +24,7 @@ import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/DropdownMenu';
+import { MatterDossierIcon } from '@/components/ui/RefirmIcons';
 import { cn } from '@/lib/cn';
 import type {
   CollaborationActiveUser,
@@ -403,7 +403,7 @@ export function TopActionBar({
               title="Matter Fields & Case Bundle"
               onClick={() => onToggleRightPanel('bundle')}
             >
-              <Briefcase size={14} aria-hidden="true" />
+              <MatterDossierIcon size={14} aria-hidden="true" />
               <span className="hidden lg:inline">Case Bundle</span>
               {caseBundleCount > 0 && (
                 <span

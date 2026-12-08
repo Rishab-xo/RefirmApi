@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, ChevronDown, FileText, Scale } from 'lucide-react';
+import { ArrowRight, ChevronDown, FileText } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/Card';
 import { Dialog, DialogBody, DialogCard, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
 import { SearchInput } from '@/components/ui/Field';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { StatutePillarIcon } from '@/components/ui/RefirmIcons';
 import { StateView } from '@/components/ui/StateView';
 import {
   IPC_SECTIONS,
@@ -134,7 +135,7 @@ export function ActsBrowser() {
             <Card>
               <StateView
                 kind="empty"
-                icon={<Scale size={24} aria-hidden="true" />}
+                icon={<StatutePillarIcon size={24} aria-hidden="true" />}
                 title="No matching sections"
                 text={`No sections match “${trimmedQuery}”. Try a section number such as 302 or a BNS reference such as BNS 103.`}
                 action={

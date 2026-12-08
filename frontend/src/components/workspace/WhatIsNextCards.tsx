@@ -1,5 +1,6 @@
-import { ArrowRight, BookOpen, FileText, MessageSquare, Scale, Sparkles } from 'lucide-react';
+import { ArrowRight, BookOpen, FileText, MessageSquare, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { AdvocacyIcon } from '@/components/ui/RefirmIcons';
 import type { NextStepSuggestionCard } from '@/lib/workspaces/types';
 
 function CardIcon({ type }: { type: NextStepSuggestionCard['iconType'] }) {
@@ -7,7 +8,7 @@ function CardIcon({ type }: { type: NextStepSuggestionCard['iconType'] }) {
     case 'DRAFT':
       return <FileText size={16} className="text-accent-600" aria-hidden="true" />;
     case 'ARGS':
-      return <Scale size={16} className="text-warning-700" aria-hidden="true" />;
+      return <AdvocacyIcon size={16} className="text-warning-700" aria-hidden="true" />;
     case 'BOOK_RESEARCH':
       return <BookOpen size={16} className="text-success-700" aria-hidden="true" />;
     default:

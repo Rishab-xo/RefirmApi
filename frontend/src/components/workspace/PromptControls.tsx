@@ -1,7 +1,8 @@
 'use client';
 
-import { Briefcase, ChevronDown, ChevronUp, Globe, Lock } from 'lucide-react';
+import { ChevronDown, ChevronUp, Globe, Lock } from 'lucide-react';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
+import { MatterDossierIcon } from '@/components/ui/RefirmIcons';
 import { cn } from '@/lib/cn';
 import type { PromptExecutionMode, WorkspaceSummaryItem } from '@/lib/workspaces/types';
 import { PROMPT_MODES, promptModeLabel } from '@/lib/workspaces/view';
@@ -89,7 +90,7 @@ export function MatterMenu({
       wrapperClassName="relative"
       trigger={
         <>
-          <Briefcase size={12} className="text-[#3A3A3A]/70" aria-hidden="true" />
+          <MatterDossierIcon size={12} className="text-[#3A3A3A]/70" aria-hidden="true" />
           <span className="max-w-[105px] truncate sm:max-w-[140px]">{label}</span>
           <Chevron size={12} className="text-[#3A3A3A]/65" aria-hidden="true" />
         </>

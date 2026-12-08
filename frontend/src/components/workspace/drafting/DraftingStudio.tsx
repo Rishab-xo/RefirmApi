@@ -9,7 +9,6 @@ import {
   Loader2,
   Plus,
   RefreshCw,
-  Scale,
   Search,
   Trash2,
 } from 'lucide-react';
@@ -19,6 +18,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Dialog, DialogBody, DialogCard, DialogHeader } from '@/components/ui/Dialog';
 import { Input, Select } from '@/components/ui/Field';
+import { MatterDossierIcon } from '@/components/ui/RefirmIcons';
 import { StateView } from '@/components/ui/StateView';
 import { useToast } from '@/components/ui/Toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -746,7 +746,7 @@ function TemplateCatalog({
               <StateView
                 kind="empty"
                 compact
-                icon={<Scale size={20} aria-hidden="true" />}
+                icon={<MatterDossierIcon size={20} aria-hidden="true" />}
                 title="No matters yet"
                 text="Create a matter first so Refirm can fill your template particulars."
                 action={
@@ -766,7 +766,7 @@ function TemplateCatalog({
                     className="flex items-center justify-between gap-3 rounded-xl border border-[#E7E7E4] bg-white px-4 py-3 text-left transition-colors hover:border-[#963417]/35 hover:bg-[#FAF9F6] disabled:opacity-50"
                   >
                     <span className="flex items-center gap-2.5 text-sm font-medium text-[#111110]">
-                      <Scale size={15} className="text-[#963417]" aria-hidden="true" />
+                      <MatterDossierIcon size={15} className="text-[#963417]" aria-hidden="true" />
                       <span>{matter.title}</span>
                     </span>
                     {creatingTemplateId ? (

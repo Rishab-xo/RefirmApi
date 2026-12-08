@@ -1,8 +1,9 @@
 'use client';
 
-import { ArrowRight, BookOpen, Briefcase, FileText, PenLine, Scale, Sparkles } from 'lucide-react';
+import { ArrowRight, BookOpen, FileText, PenLine, Sparkles } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ComponentType } from 'react';
+import { MatterDossierIcon, StatutePillarIcon } from '@/components/ui/RefirmIcons';
 import { cn } from '@/lib/cn';
 
 type PreviewTabId = 'matters' | 'research' | 'drafting' | 'review';
@@ -16,7 +17,12 @@ interface PreviewTab {
   promptExample: string;
   ctaLabel: string;
   ctaHref: string;
-  icon: typeof Briefcase;
+  icon: ComponentType<{
+    size?: number;
+    strokeWidth?: number;
+    className?: string;
+    'aria-hidden'?: boolean | 'true' | 'false';
+  }>;
 }
 
 const MATTERS_TAB: PreviewTab = {
@@ -29,7 +35,7 @@ const MATTERS_TAB: PreviewTab = {
   promptExample: 'When is our next hearing and does interim relief hold?',
   ctaLabel: 'Open Matters Hub',
   ctaHref: '/workspaces?tab=hub',
-  icon: Briefcase,
+  icon: MatterDossierIcon,
 };
 
 const PREVIEW_TABS: readonly PreviewTab[] = [
@@ -230,7 +236,7 @@ function PreviewCanvas({ tabId }: { tabId: PreviewTabId }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="rounded-xl border border-white/90 bg-white/75 p-3.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[#111110]">
-            <Scale size={13} className="text-[#A83814]" aria-hidden="true" />
+            <StatutePillarIcon size={13} className="text-[#A83814]" aria-hidden="true" />
             <span>§ 61 · Sale of Goods Act</span>
           </div>
           <p className="mt-1 text-[11.5px] text-[#3A3A3A]/75">
@@ -239,7 +245,7 @@ function PreviewCanvas({ tabId }: { tabId: PreviewTabId }) {
         </div>
         <div className="rounded-xl border border-white/90 bg-white/75 p-3.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[#111110]">
-            <Scale size={13} className="text-[#A83814]" aria-hidden="true" />
+            <StatutePillarIcon size={13} className="text-[#A83814]" aria-hidden="true" />
             <span>§ 3 · Interest Act, 1978</span>
           </div>
           <p className="mt-1 text-[11.5px] text-[#3A3A3A]/75">

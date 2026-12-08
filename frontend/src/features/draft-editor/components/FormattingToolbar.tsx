@@ -2,6 +2,7 @@
 
 import { computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { useEditorState, type Editor } from '@tiptap/react';
+import { StatutePillarIcon } from '@/components/ui/RefirmIcons';
 import {
   AlignCenter,
   AlignJustify,
@@ -13,7 +14,6 @@ import {
   ChevronDown,
   Highlighter,
   Italic,
-  Landmark,
   List,
   ListOrdered,
   ListTree,
@@ -743,7 +743,7 @@ export function FormattingToolbar({
                 }}
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs font-medium text-[#111110] hover:bg-[#FAF6F2]"
               >
-                <Landmark size={14} aria-hidden="true" />
+                <StatutePillarIcon size={14} aria-hidden="true" />
                 <span>Insert Cause Title</span>
               </button>
 

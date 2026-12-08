@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Briefcase, FileText, Plus, RotateCcw } from 'lucide-react';
+import { ArrowRight, FileText, Plus, RotateCcw } from 'lucide-react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   useCallback,
@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { useWorkspaceShell } from '@/components/layout/WorkspaceShellContext';
 import { Button } from '@/components/ui/Button';
+import { MatterDossierIcon } from '@/components/ui/RefirmIcons';
 import { StateView } from '@/components/ui/StateView';
 import { useToast } from '@/components/ui/Toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -32,6 +33,7 @@ import type {
 } from '@/lib/workspaces/types';
 import { PDF_ACCEPT, validatePdfUpload } from '@/lib/workspaces/upload';
 import {
+  formatDateShort,
   parseWorkspaceView,
   promptModeLabel,
   workspaceHref,
@@ -42,7 +44,6 @@ import { HearingDiary } from './HearingDiary';
 import { ChatStudio } from './ChatStudio';
 import { MatterDashboard } from './MatterDashboard';
 import type { PromptState } from './PromptState';
-import { WorkspaceContextBar } from './WorkspaceContextBar';
 import { WorkspaceHome } from './WorkspaceHome';
 import { WorkspaceLoading } from './WorkspaceLoading';
 import { ArgumentsStudio } from './arguments/ArgumentsStudio';
@@ -426,17 +427,82 @@ export function WorkspaceApp() {
             return <WorkspaceLoading />;
           }
           return (
-            <WorkspaceEmptyState
-              title="Select or create a matter"
-              text="Matters keep the chats, files, drafts and authorities for one case together."
-              actionLabel="Create new matter"
-              onAction={() => openNewMatterDialog(null)}
-              matters={mattersOnly.map((ws) => ({
-                id: ws.workspaceId,
-                title: ws.title || 'Untitled Matter',
-                onOpen: () => go(view, ws.workspaceId),
-              }))}
-            />
+            <div className="h-full flex-1 overflow-y-auto">
+              <div className="w-full px-4 pt-4 pb-10 sm:px-6 lg:px-8 xl:px-10">
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <h1 className="font-display text-2xl font-semibold tracking-tight text-[#111110] sm:text-[28px]">
+                      Matters
+                    </h1>
+                    <p className="mt-1 text-sm text-[#3A3A3A]/75">
+                      Matters keep the chats, files, drafts and authorities for one case together.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openNewMatterDialog(null)}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#111110] px-4 py-2 text-[13.5px] font-medium text-white shadow-sm transition-colors hover:bg-[#232323]"
+                  >
+                    <Plus size={15} aria-hidden="true" />
+                    <span>New matter</span>
+                  </button>
+                </div>
+
+                {mattersOnly.length === 0 ? (
+                  <div className="rounded-2xl border border-white/85 bg-white/75 p-2 shadow-[0_10px_30px_rgba(150,52,23,0.05)] backdrop-blur-md">
+                    <StateView
+                      kind="empty"
+                      accentIcon
+                      icon={<MatterDossierIcon size={24} aria-hidden="true" />}
+                      title="No matters yet"
+                      text="Create a matter to keep its chats, files, drafts and authorities in one place."
+                      action={
+                        <button
+                          type="button"
+                          onClick={() => openNewMatterDialog(null)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111110] px-4 py-2 text-[13.5px] font-medium text-white shadow-sm transition-colors hover:bg-[#232323]"
+                        >
+                          <Plus size={15} aria-hidden="true" />
+                          <span>New matter</span>
+                        </button>
+                      }
+                    />
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {mattersOnly.map((ws) => (
+                      <button
+                        key={ws.workspaceId}
+                        type="button"
+                        onClick={() => go(view, ws.workspaceId)}
+                        className="group flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-white/85 bg-white/75 p-4 text-left shadow-[0_8px_24px_rgba(150,52,23,0.05)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-[#963417]/25 hover:bg-white/90"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FBE4D6]/85 text-[#963417]">
+                            <MatterDossierIcon size={18} aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-semibold text-[#111110]">
+                              {ws.title || 'Untitled Matter'}
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-[#3A3A3A]/70">
+                              {ws.primaryDomain && <span>{ws.primaryDomain}</span>}
+                              {ws.updatedAt && <span>Updated {formatDateShort(ws.updatedAt)}</span>}
+                            </div>
+                          </div>
+                        </div>
+                        <ArrowRight
+                          size={15}
+                          className="shrink-0 text-[#3A3A3A]/45 transition-transform group-hover:translate-x-0.5 group-hover:text-[#963417]"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           );
         }
         if (detail.error) {
@@ -626,17 +692,6 @@ export function WorkspaceApp() {
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-transparent text-[#111110]">
       <input ref={fileInputRef} type="file" accept={PDF_ACCEPT} hidden onChange={handleAttach} />
 
-      {view !== 'case-tracking' && (
-        <WorkspaceContextBar
-          view={view}
-          workspaces={workspaces}
-          selectedWorkspaceId={workspaceId}
-          selectedWorkspaceTitle={selectedTitle}
-          onSelectWorkspace={(id) => go(view === 'home' ? 'matter' : view, id)}
-          onCreateMatter={() => openNewMatterDialog(null)}
-        />
-      )}
-
       {renderMain()}
     </div>
   );
@@ -670,7 +725,7 @@ function WorkspaceEmptyState({
           <StateView
             kind="empty"
             accentIcon
-            icon={icon ?? <Briefcase size={24} aria-hidden="true" />}
+            icon={icon ?? <MatterDossierIcon size={24} aria-hidden="true" />}
             title={title}
             text={text}
             action={

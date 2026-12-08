@@ -1,16 +1,17 @@
 'use client';
 
-import { Bell, ChevronDown, ChevronRight, Lock, Menu, X } from 'lucide-react';
+import { Bell, Check, ChevronDown, ChevronRight, Lock, Menu, Plus, X } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button, buttonClassName } from '@/components/ui/Button';
+import { MatterDossierIcon } from '@/components/ui/RefirmIcons';
 import { RioMascotAvatar } from '@/components/workspace/RioMascotAvatar';
 import { cn } from '@/lib/cn';
-import { parseWorkspaceView } from '@/lib/workspaces/view';
+import { parseWorkspaceView, workspaceHref, type WorkspaceView } from '@/lib/workspaces/view';
 import { useWorkspaceShell } from './WorkspaceShellContext';
 
-type OpenMenu = 'credits' | 'upgrade' | 'help' | null;
+type OpenMenu = 'credits' | 'upgrade' | 'help' | 'matter' | null;
 
 interface AppTopbarProps {
   mobileSidebarOpen: boolean;
@@ -19,20 +20,25 @@ interface AppTopbarProps {
 
 export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopbarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const {
     isSignedIn,
+    workspaces,
+    activeWorkspaceId,
     activeMatterTitle,
     temporaryBanner,
     assistantOpen,
     setAssistantOpen,
     upgradeOpen,
     setUpgradeOpen,
+    openNewMatterDialog,
   } = useWorkspaceShell();
 
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const creditsMenuId = useId();
+  const matterMenuId = useId();
 
   useEffect(() => {
     if (!openMenu && !upgradeOpen) return;
@@ -60,7 +66,30 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
     ? parseWorkspaceView(searchParams.get('tab'))
     : null;
 
-  const breadcrumb = useMemo<{ section: string; page: string; context?: string | null }>(() => {
+  const resolvedMatterTitle = useMemo(
+    () =>
+      activeMatterTitle ??
+      workspaces.find((ws) => ws.workspaceId === activeWorkspaceId)?.title ??
+      null,
+    [activeMatterTitle, activeWorkspaceId, workspaces],
+  );
+
+  const switcherMatters = useMemo(() => {
+    const matters = workspaces.filter((ws) => ws.mode === 'CASE_PROJECT');
+    if (activeView === 'chat') return workspaces;
+    if (activeWorkspaceId && !matters.some((ws) => ws.workspaceId === activeWorkspaceId)) {
+      const current = workspaces.find((ws) => ws.workspaceId === activeWorkspaceId);
+      return current ? [current, ...matters] : matters;
+    }
+    return matters;
+  }, [activeView, activeWorkspaceId, workspaces]);
+
+  const breadcrumb = useMemo<{
+    section: string;
+    page: string;
+    overviewView?: WorkspaceView;
+    showMatterSwitcher?: boolean;
+  }>(() => {
     if (pathname === '/judgments') {
       return { section: 'Research', page: 'Judgments' };
     }
@@ -76,27 +105,58 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
 
     switch (activeView) {
       case 'matter':
-        return { section: 'Workspace', page: 'Matters', context: activeMatterTitle };
+        return {
+          section: 'Workspace',
+          page: 'Matters',
+          overviewView: 'matter',
+          showMatterSwitcher: true,
+        };
       case 'case-tracking':
-        return { section: 'Workspace', page: 'Case Tracking', context: activeMatterTitle };
+        return {
+          section: 'Workspace',
+          page: 'Case Tracking',
+          overviewView: 'case-tracking',
+          showMatterSwitcher: true,
+        };
       case 'documents':
-        return { section: 'Workspace', page: 'Documents', context: activeMatterTitle };
+        return {
+          section: 'Workspace',
+          page: 'Documents',
+          overviewView: 'documents',
+          showMatterSwitcher: true,
+        };
       case 'review':
-        return { section: 'Workspace', page: 'Document Review', context: activeMatterTitle };
+        return {
+          section: 'Workspace',
+          page: 'Document Review',
+          overviewView: 'documents',
+          showMatterSwitcher: true,
+        };
       case 'drafting':
-        return { section: 'Workspace', page: 'Draft', context: activeMatterTitle };
+        return {
+          section: 'Workspace',
+          page: 'Draft',
+          overviewView: 'drafting',
+          showMatterSwitcher: true,
+        };
       case 'free-arguments':
         return {
           section: 'Studio',
           page: 'Courtroom Arguments',
-          context: activeMatterTitle,
+          overviewView: 'free-arguments',
+          showMatterSwitcher: true,
         };
       case 'chat':
-        return { section: 'Workspace', page: 'Consultations', context: activeMatterTitle };
+        return {
+          section: 'Workspace',
+          page: 'Consultations',
+          overviewView: 'chat',
+          showMatterSwitcher: true,
+        };
       default:
         return { section: 'Workspace', page: 'Home' };
     }
-  }, [pathname, activeView, activeMatterTitle]);
+  }, [pathname, activeView]);
 
   return (
     <div ref={wrapRef} className="z-40 flex shrink-0 flex-col">
@@ -120,25 +180,167 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
             )}
           </Button>
 
-          <div className="flex min-w-0 items-center gap-1.5 text-sm" aria-label="Current location">
-            <span className="font-medium text-[#3A3A3A]/70">{breadcrumb.section}</span>
-            <ChevronRight size={14} className="shrink-0 text-[#3A3A3A]/45" aria-hidden="true" />
-            <span className="font-display truncate font-semibold text-[#111110]">
-              {breadcrumb.page}
+          <nav className="flex min-w-0 items-center gap-1.5 text-sm" aria-label="Current location">
+            <span
+              className={cn(
+                'shrink-0 font-medium text-[#3A3A3A]/70',
+                breadcrumb.showMatterSwitcher && 'hidden sm:inline',
+              )}
+            >
+              {breadcrumb.section}
             </span>
-            {breadcrumb.context && (
+            <ChevronRight
+              size={14}
+              className={cn(
+                'shrink-0 text-[#3A3A3A]/45',
+                breadcrumb.showMatterSwitcher && 'hidden sm:inline',
+              )}
+              aria-hidden="true"
+            />
+            {breadcrumb.overviewView ? (
+              <Link
+                href={workspaceHref(null, breadcrumb.overviewView)}
+                onClick={() => setOpenMenu(null)}
+                className="font-display shrink-0 truncate font-semibold text-[#111110] transition-colors hover:text-[#963417]"
+              >
+                {breadcrumb.page}
+              </Link>
+            ) : (
+              <span className="font-display truncate font-semibold text-[#111110]">
+                {breadcrumb.page}
+              </span>
+            )}
+            {breadcrumb.showMatterSwitcher && activeView && (
               <>
-                <ChevronRight
-                  size={14}
-                  className="hidden shrink-0 text-[#3A3A3A]/45 md:inline"
-                  aria-hidden="true"
-                />
-                <span className="hidden max-w-[220px] truncate text-xs font-medium text-[#963417] md:inline">
-                  {breadcrumb.context}
-                </span>
+                <ChevronRight size={14} className="shrink-0 text-[#3A3A3A]/45" aria-hidden="true" />
+                <div className="relative min-w-0">
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={openMenu === 'matter'}
+                    aria-controls={matterMenuId}
+                    aria-label={
+                      resolvedMatterTitle
+                        ? `Active matter: ${resolvedMatterTitle}. Switch matter`
+                        : 'Select matter'
+                    }
+                    onClick={() => {
+                      setUpgradeOpen(false);
+                      setOpenMenu((m) => (m === 'matter' ? null : 'matter'));
+                    }}
+                    className="inline-flex h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-white/85 bg-white/65 px-3 text-[13.5px] font-medium text-[#111110] shadow-xs backdrop-blur-md transition-all hover:bg-white/85"
+                  >
+                    <MatterDossierIcon
+                      size={13}
+                      className="shrink-0 text-[#963417]"
+                      aria-hidden="true"
+                    />
+                    <span className="max-w-[115px] truncate sm:max-w-[180px] md:max-w-[230px]">
+                      {resolvedMatterTitle || 'Select matter'}
+                    </span>
+                    <ChevronDown
+                      size={13}
+                      className={cn(
+                        'shrink-0 text-[#3A3A3A]/70 transition-transform duration-150',
+                        openMenu === 'matter' && 'rotate-180',
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  {openMenu === 'matter' && (
+                    <div
+                      id={matterMenuId}
+                      role="menu"
+                      aria-label="Switch matter"
+                      className="absolute top-full left-0 z-100 mt-1.5 min-w-[240px] max-w-[min(320px,calc(100vw-2rem))] rounded-2xl border border-white/90 bg-[#FCF8F5]/95 p-1.5 shadow-[0_16px_40px_rgba(150,52,23,0.12)] backdrop-blur-xl"
+                    >
+                      {activeWorkspaceId && breadcrumb.overviewView && (
+                        <>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenu(null);
+                              router.push(workspaceHref(null, breadcrumb.overviewView!));
+                            }}
+                            className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-[#3A3A3A] transition-colors hover:bg-white/80 hover:text-[#111110]"
+                          >
+                            <span>All matters / Overview</span>
+                          </button>
+                          <div className="my-1 h-px bg-[#111110]/8" />
+                        </>
+                      )}
+
+                      <div className="flex max-h-[250px] flex-col gap-0.5 overflow-y-auto">
+                        {switcherMatters.length === 0 ? (
+                          <div className="px-2.5 py-2 text-xs text-[#3A3A3A]/65">
+                            No matters created yet.
+                          </div>
+                        ) : (
+                          switcherMatters.map((ws) => {
+                            const isSelected = ws.workspaceId === activeWorkspaceId;
+                            const targetView = activeView === 'review' ? 'documents' : activeView;
+                            return (
+                              <button
+                                key={ws.workspaceId}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={isSelected}
+                                onClick={() => {
+                                  setOpenMenu(null);
+                                  router.push(workspaceHref(ws.workspaceId, targetView));
+                                }}
+                                className={cn(
+                                  'flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] transition-colors',
+                                  isSelected
+                                    ? 'bg-[#FBE4D6]/80 font-semibold text-[#963417]'
+                                    : 'font-medium text-[#111110] hover:bg-white/80',
+                                )}
+                              >
+                                <span className="flex min-w-0 items-center gap-2">
+                                  <MatterDossierIcon
+                                    size={13}
+                                    className={cn(
+                                      'shrink-0',
+                                      isSelected ? 'text-[#963417]' : 'text-[#3A3A3A]/55',
+                                    )}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="truncate">{ws.title || 'Untitled Matter'}</span>
+                                </span>
+                                {isSelected && (
+                                  <Check
+                                    size={14}
+                                    className="shrink-0 text-[#963417]"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      <div className="my-1.5 h-px bg-[#111110]/8" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOpenMenu(null);
+                          openNewMatterDialog(null);
+                        }}
+                        className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] font-semibold text-[#963417] transition-colors hover:bg-[#FBE4D6]/55"
+                      >
+                        <Plus size={14} className="shrink-0" aria-hidden="true" />
+                        <span>New matter</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               </>
             )}
-          </div>
+          </nav>
         </div>
 
         {/* Right: Credits left, Upgrade to Pro, Bell, Sign In (when guest), Rio at far right */}

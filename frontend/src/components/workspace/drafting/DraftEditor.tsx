@@ -1,11 +1,12 @@
 'use client';
 
-import { Copy, Lock, Scale, Send, Sparkles, Unlock } from 'lucide-react';
+import { Copy, Lock, Send, Sparkles, Unlock } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AiProgress } from '@/components/ui/AiProgress';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Field';
+import { PrecedentScaleIcon } from '@/components/ui/RefirmIcons';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
 import { StateView } from '@/components/ui/StateView';
 import { Tab, TabList } from '@/components/ui/Tabs';
@@ -485,7 +486,7 @@ export function DraftEditor({
                     setMobilePane('DETAILS');
                   }}
                 >
-                  <Scale size={14} aria-hidden="true" />
+                  <PrecedentScaleIcon size={14} aria-hidden="true" />
                   <span>Authorities</span>
                 </Button>
                 <Button

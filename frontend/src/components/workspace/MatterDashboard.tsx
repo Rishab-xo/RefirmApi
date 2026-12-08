@@ -1,11 +1,12 @@
 'use client';
 
-import { Calendar, RefreshCw, Scale } from 'lucide-react';
+import { Calendar, RefreshCw } from 'lucide-react';
 import { useCallback, useRef, useState, type ChangeEvent } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, SectionHeader } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { AdvocacyIcon } from '@/components/ui/RefirmIcons';
 import { StateView } from '@/components/ui/StateView';
 import { useToast } from '@/components/ui/Toast';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -297,7 +298,7 @@ export function MatterDashboard({
           headingId="sheets-heading"
           title={
             <span className="inline-flex items-center gap-2">
-              <Scale size={16} className="text-accent-600" aria-hidden="true" />
+              <AdvocacyIcon size={16} className="text-accent-600" aria-hidden="true" />
               <span>Courtroom argument sheets</span>
             </span>
           }
