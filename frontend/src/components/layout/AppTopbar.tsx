@@ -89,7 +89,24 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
     page: string;
     overviewView?: WorkspaceView;
     showMatterSwitcher?: boolean;
+    detailLabel?: string | null;
   }>(() => {
+    if (pathname.startsWith('/case-tracking/')) {
+      const rawSlug = pathname.slice('/case-tracking/'.length).split('/')[0] ?? '';
+      let decodedSlug = rawSlug;
+      try {
+        decodedSlug = decodeURIComponent(rawSlug);
+      } catch {
+        decodedSlug = rawSlug;
+      }
+      return {
+        section: 'Workspace',
+        page: 'Case Tracking',
+        overviewView: 'case-tracking',
+        showMatterSwitcher: false,
+        detailLabel: decodedSlug || 'Case Details',
+      };
+    }
     if (pathname === '/judgments') {
       return { section: 'Research', page: 'Judgments' };
     }
@@ -184,7 +201,7 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
             <span
               className={cn(
                 'shrink-0 font-medium text-[#3A3A3A]/70',
-                breadcrumb.showMatterSwitcher && 'hidden sm:inline',
+                (breadcrumb.showMatterSwitcher || breadcrumb.detailLabel) && 'hidden sm:inline',
               )}
             >
               {breadcrumb.section}
@@ -193,7 +210,7 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
               size={14}
               className={cn(
                 'shrink-0 text-[#3A3A3A]/45',
-                breadcrumb.showMatterSwitcher && 'hidden sm:inline',
+                (breadcrumb.showMatterSwitcher || breadcrumb.detailLabel) && 'hidden sm:inline',
               )}
               aria-hidden="true"
             />
@@ -210,6 +227,17 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
                 {breadcrumb.page}
               </span>
             )}
+            {breadcrumb.detailLabel && (
+              <>
+                <ChevronRight size={14} className="shrink-0 text-[#3A3A3A]/45" aria-hidden="true" />
+                <span
+                  className="max-w-[160px] truncate font-mono text-xs font-medium text-[#963417] sm:max-w-[260px]"
+                  title={breadcrumb.detailLabel}
+                >
+                  {breadcrumb.detailLabel}
+                </span>
+              </>
+            )}
             {breadcrumb.showMatterSwitcher && activeView && (
               <>
                 <ChevronRight size={14} className="shrink-0 text-[#3A3A3A]/45" aria-hidden="true" />
@@ -222,7 +250,9 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
                     aria-label={
                       resolvedMatterTitle
                         ? `Active matter: ${resolvedMatterTitle}. Switch matter`
-                        : 'Select matter'
+                        : activeView === 'case-tracking'
+                          ? 'All matters. Filter by matter'
+                          : 'Select matter'
                     }
                     onClick={() => {
                       setUpgradeOpen(false);
@@ -236,7 +266,8 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
                       aria-hidden="true"
                     />
                     <span className="max-w-[115px] truncate sm:max-w-[180px] md:max-w-[230px]">
-                      {resolvedMatterTitle || 'Select matter'}
+                      {resolvedMatterTitle ||
+                        (activeView === 'case-tracking' ? 'All matters' : 'Select matter')}
                     </span>
                     <ChevronDown
                       size={13}
