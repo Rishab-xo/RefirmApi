@@ -40,7 +40,7 @@ import {
   type TaskCard,
   type WorkspaceView,
 } from '@/lib/workspaces/view';
-import { HearingDiary } from './HearingDiary';
+import { CaseTrackingDashboard } from './CaseTrackingDashboard';
 import { ChatStudio } from './ChatStudio';
 import { MatterDashboard } from './MatterDashboard';
 import type { PromptState } from './PromptState';
@@ -71,6 +71,8 @@ export function WorkspaceApp() {
     workspacesLoading,
     workspacesError,
     reloadWorkspaces,
+    trackedCasesByWorkspaceId,
+    trackedCasesLoading,
     openNewMatterDialog,
     setActiveMatterTitle,
     setTemporaryBanner,
@@ -399,19 +401,31 @@ export function WorkspaceApp() {
             onCardAction={handleCardAction}
           />
         );
-      case 'case-tracking':
+      case 'case-tracking': {
+        if (workspacesError && workspaces.length === 0) {
+          return (
+            <WorkspaceErrorState
+              title="Matters could not be loaded"
+              text={workspacesError}
+              onRetry={reloadWorkspaces}
+            />
+          );
+        }
+        if (workspacesLoading && workspaces.length === 0) {
+          return <WorkspaceLoading />;
+        }
         return (
-          <HearingDiary
-            key={workspaceId ?? 'all'}
+          <CaseTrackingDashboard
             matters={mattersOnly}
-            workspaceId={workspaceId}
-            loading={workspacesLoading}
-            error={workspacesError}
-            reload={reloadWorkspaces}
-            onCreate={() => openNewMatterDialog(null)}
-            onShowAll={() => go('case-tracking', null)}
+            selectedWorkspaceId={workspaceId}
+            trackedCasesByWorkspaceId={trackedCasesByWorkspaceId}
+            loadingCases={trackedCasesLoading}
+            onShowAllMatters={() => go('case-tracking', null)}
+            onOpenMatterOverview={(id) => go('matter', id)}
+            onCreateMatter={() => openNewMatterDialog(null)}
           />
         );
+      }
       case 'matter': {
         if (!workspaceId) {
           if (workspacesError && workspaces.length === 0) {

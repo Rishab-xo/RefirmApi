@@ -118,6 +118,9 @@ export function AppSidebar({
     if (pathname === '/judgments' || pathname.startsWith('/judgments/')) return 'judgments';
     if (pathname === '/acts' || pathname.startsWith('/acts/')) return 'acts';
     if (pathname === '/intake' || pathname.startsWith('/intake/')) return 'intake';
+    if (pathname === '/case-tracking' || pathname.startsWith('/case-tracking/')) {
+      return 'case-tracking';
+    }
     if (!activeView) return null;
     switch (activeView) {
       case 'home':

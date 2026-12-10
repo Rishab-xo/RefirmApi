@@ -17,7 +17,7 @@ import { MatterFormDialog } from '@/components/workspace/MatterFormDialog';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useApiClient } from '@/lib/api';
 import { getMatterDashboard, listWorkspaces } from '@/lib/workspaces/api';
-import type { WorkspaceSummaryItem } from '@/lib/workspaces/types';
+import type { CourtCaseTracked, WorkspaceSummaryItem } from '@/lib/workspaces/types';
 import { workspaceHref } from '@/lib/workspaces/view';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,6 +42,8 @@ interface WorkspaceShellContextValue {
   workspacesError: string | null;
   reloadWorkspaces: () => void;
   glanceMetrics: WorkspaceGlanceMetrics;
+  trackedCasesByWorkspaceId: Record<string, CourtCaseTracked[]>;
+  trackedCasesLoading: boolean;
   isSignedIn: boolean;
   activeWorkspaceId: string | null;
   activeMatterTitle: string | null;
@@ -105,6 +107,7 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
     documentsCount: number;
     upcomingHearingsCount: number;
     nextHearingDate: string | null;
+    courtCasesByWorkspaceId: Record<string, CourtCaseTracked[]>;
   } | null>(null);
 
   useEffect(() => {
@@ -121,12 +124,14 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
       let hearings = 0;
       let earliestTime = Number.POSITIVE_INFINITY;
       let earliestDate: string | null = null;
+      const courtCasesByWorkspaceId: Record<string, CourtCaseTracked[]> = {};
       const startOfToday = new Date();
       startOfToday.setHours(0, 0, 0, 0);
 
       for (const res of results) {
         if (res.status !== 'fulfilled') continue;
         const dash = res.value;
+        courtCasesByWorkspaceId[dash.workspaceId] = dash.courtCasesTracked ?? [];
         docs += dash.statsSubtitle?.filesCount ?? dash.files.length;
         for (const courtCase of dash.courtCasesTracked) {
           if (!courtCase.nextHearingDate) continue;
@@ -147,11 +152,21 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
         documentsCount: docs,
         upcomingHearingsCount: hearings,
         nextHearingDate: earliestDate,
+        courtCasesByWorkspaceId,
       });
     });
 
     return () => controller.abort();
   }, [client, isLoaded, isSignedIn, matterIdsKey]);
+
+  const syncedDashboardStats = Boolean(matterIdsKey) && dashboardStats?.key === matterIdsKey;
+  const trackedCasesByWorkspaceId = useMemo(
+    () => (syncedDashboardStats ? (dashboardStats?.courtCasesByWorkspaceId ?? {}) : {}),
+    [dashboardStats, syncedDashboardStats],
+  );
+  const trackedCasesLoading =
+    Boolean(isLoaded && isSignedIn) &&
+    (workspaceList.loading || (Boolean(matterIdsKey) && !syncedDashboardStats));
 
   const glanceMetrics = useMemo<WorkspaceGlanceMetrics>(() => {
     const now = new Date();
@@ -220,6 +235,8 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
       workspacesError: isLoaded && isSignedIn ? workspaceList.error : null,
       reloadWorkspaces: workspaceList.reload,
       glanceMetrics,
+      trackedCasesByWorkspaceId,
+      trackedCasesLoading,
       isSignedIn: Boolean(isLoaded && isSignedIn),
       activeWorkspaceId,
       activeMatterTitle,
@@ -246,6 +263,8 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
       workspaceList.error,
       workspaceList.reload,
       glanceMetrics,
+      trackedCasesByWorkspaceId,
+      trackedCasesLoading,
       activeWorkspaceId,
       activeMatterTitle,
       temporaryBanner,
