@@ -198,7 +198,10 @@ public class HybridTemplateDraftService {
         TemplateManifest manifest = registryService.getTemplateOrThrow(draft.getTemplateId());
 
         List<WorkspaceDocument> documents = documentRepository
-                .findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(workspaceId, clerkUserId);
+                .findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(workspaceId, clerkUserId)
+                .stream()
+                .filter(WorkspaceDocument::isActive)
+                .toList();
 
         String annexuresList = buildAnnexureSummary(documents);
         String integrityHeader = integrityFormatter != null ? integrityFormatter.formatIntegrityHeader(documents) : "";
@@ -271,7 +274,10 @@ public class HybridTemplateDraftService {
                 .orElseThrow(() -> new IllegalArgumentException("Block key '" + blockKey + "' not found in template manifest: " + manifest.templateId()));
 
         List<WorkspaceDocument> documents = documentRepository
-                .findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(workspaceId, clerkUserId);
+                .findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(workspaceId, clerkUserId)
+                .stream()
+                .filter(WorkspaceDocument::isActive)
+                .toList();
         String annexuresList = buildAnnexureSummary(documents);
         String integrityHeader = integrityFormatter != null ? integrityFormatter.formatIntegrityHeader(documents) : "";
 

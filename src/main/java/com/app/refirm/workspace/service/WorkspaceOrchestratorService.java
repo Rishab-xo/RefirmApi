@@ -189,7 +189,7 @@ public class WorkspaceOrchestratorService {
 
         Set<String> candidateBlobKeys = new LinkedHashSet<>();
         if (storageObjectDeleter != null && documentRepository != null) {
-            for (WorkspaceDocument doc : documentRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(workspaceId, clerkUserId)) {
+            for (WorkspaceDocument doc : documentRepository.findAllByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(workspaceId, clerkUserId)) {
                 if (doc.getStorageObjectKey() != null && !doc.getStorageObjectKey().isBlank()) {
                     candidateBlobKeys.add(doc.getStorageObjectKey());
                 }
@@ -293,6 +293,7 @@ public class WorkspaceOrchestratorService {
                 .findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(workspaceId, clerkUserId);
 
         List<WorkspaceDocumentSummary> docSummaries = docs.stream()
+                .filter(WorkspaceDocument::isActive)
                 .map(WorkspaceDocumentSummary::fromEntity)
                 .toList();
 
@@ -334,7 +335,8 @@ public class WorkspaceOrchestratorService {
     @Transactional(readOnly = true)
     public DocumentDetailSummaryResponse getDocumentSummary(UUID workspaceId, UUID documentId, String clerkUserId) {
         WorkspaceDocument doc = documentRepository
-                .findByDocumentIdAndWorkspaceIdAndClerkUserId(documentId, workspaceId, clerkUserId)
+                .findByDocumentIdAndWorkspaceIdAndClerkUserIdAndDeletedAtIsNull(documentId, workspaceId, clerkUserId)
+                .filter(WorkspaceDocument::isActive)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found: " + documentId));
 
         return new DocumentDetailSummaryResponse(
@@ -435,7 +437,7 @@ public class WorkspaceOrchestratorService {
         if (excludedDocumentIds != null && !excludedDocumentIds.isEmpty()) {
             List<WorkspaceDocument> docs = documentRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(workspaceId, clerkUserId);
             for (WorkspaceDocument doc : docs) {
-                if (excludedDocumentIds.contains(doc.getDocumentId())) {
+                if (doc.isActive() && excludedDocumentIds.contains(doc.getDocumentId())) {
                     doc.setIncludedInCaseContext(false);
                     documentRepository.save(doc);
                     log.info("Document {} excluded from case context in workspace {}", doc.getDocumentId(), workspaceId);
@@ -574,7 +576,8 @@ public class WorkspaceOrchestratorService {
                                 clerkUserId,
                                 sha256Hash,
                                 USABLE_INGESTION_STATUSES
-                        );
+                        )
+                        .filter(d -> d.getDeletedAt() == null && !d.isStorageDeletePending());
                 if (sameWorkspaceOpt.isPresent()) {
                     log.info("Same-workspace SHA-256 idempotent hit (workspace={}, docId={})",
                             workspaceId, sameWorkspaceOpt.get().getDocumentId());
@@ -586,7 +589,8 @@ public class WorkspaceOrchestratorService {
                                 clerkUserId,
                                 sha256Hash,
                                 USABLE_INGESTION_STATUSES
-                        );
+                        )
+                        .filter(d -> d.getDeletedAt() == null && !d.isStorageDeletePending());
                 if (cachedOpt.isPresent()) {
                     WorkspaceDocument cloned = cloneFromCachedDocument(
                             workspace, workspaceId, clerkUserId, fileName, effectiveType, sha256Hash, cachedOpt.get()
@@ -790,6 +794,7 @@ public class WorkspaceOrchestratorService {
         int ledgerVersion = getFactLedgerVersion(workspaceId, clerkUserId);
         return documentRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(workspaceId, clerkUserId)
                 .stream()
+                .filter(WorkspaceDocument::isActive)
                 .map(doc -> com.app.refirm.workspace.controller.dto.WorkspaceDocumentDTO.from(doc, ledgerVersion))
                 .toList();
     }

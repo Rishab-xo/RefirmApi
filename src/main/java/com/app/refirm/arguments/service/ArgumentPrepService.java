@@ -191,7 +191,10 @@ public class ArgumentPrepService {
                 .findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(workspaceId, clerkUserId);
 
         List<WorkspaceDocument> activeEvidenceDocs = (allDocs != null)
-                ? allDocs.stream().filter(d -> d.getDocumentType() != DocumentType.JUDGMENT_PRECEDENT).toList()
+                ? allDocs.stream()
+                        .filter(WorkspaceDocument::isActive)
+                        .filter(d -> d.getDocumentType() != DocumentType.JUDGMENT_PRECEDENT)
+                        .toList()
                 : List.of();
 
         // Look up latest existing sheet for stateful versioning & prompt cache alignment.
@@ -412,7 +415,10 @@ public class ArgumentPrepService {
         List<WorkspaceDocument> allDocs = documentRepository
                 .findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(workspaceId, clerkUserId);
         List<WorkspaceDocument> activeEvidenceDocs = (allDocs != null)
-                ? allDocs.stream().filter(d -> d.getDocumentType() != DocumentType.JUDGMENT_PRECEDENT).toList()
+                ? allDocs.stream()
+                        .filter(WorkspaceDocument::isActive)
+                        .filter(d -> d.getDocumentType() != DocumentType.JUDGMENT_PRECEDENT)
+                        .toList()
                 : List.of();
 
         List<RebuttalMatrixItem> existingRebuttals = new ArrayList<>(

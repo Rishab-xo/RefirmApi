@@ -75,8 +75,12 @@ public class MatterDashboardService {
 
         int ledgerVersion = workspace.getFactLedger() != null ? workspace.getFactLedger().version() : 1;
 
-        // 1. Files
-        List<WorkspaceDocument> docs = documentRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(workspaceId, clerkUserId);
+        // 1. Files (active only)
+        List<WorkspaceDocument> docs = documentRepository
+                .findByWorkspaceIdAndClerkUserIdAndDeletedAtIsNullOrderByCreatedAtAsc(workspaceId, clerkUserId)
+                .stream()
+                .filter(WorkspaceDocument::isActive)
+                .toList();
         List<WorkspaceDocumentDTO> fileDTOs = docs.stream()
                 .map(d -> WorkspaceDocumentDTO.from(d, ledgerVersion))
                 .toList();
@@ -230,8 +234,12 @@ public class MatterDashboardService {
         targetMatter.setUpdatedAt(Instant.now());
         workspaceRepository.save(targetMatter);
 
-        // 3. Move documents from source into target matter
-        List<WorkspaceDocument> sourceDocs = documentRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(sourceQuickConsultWorkspaceId, clerkUserId);
+        // 3. Move active documents from source into target matter
+        List<WorkspaceDocument> sourceDocs = documentRepository
+                .findByWorkspaceIdAndClerkUserIdAndDeletedAtIsNullOrderByCreatedAtAsc(sourceQuickConsultWorkspaceId, clerkUserId)
+                .stream()
+                .filter(WorkspaceDocument::isActive)
+                .toList();
         for (WorkspaceDocument doc : sourceDocs) {
             doc.setWorkspaceId(targetMatterWorkspaceId);
             documentRepository.save(doc);

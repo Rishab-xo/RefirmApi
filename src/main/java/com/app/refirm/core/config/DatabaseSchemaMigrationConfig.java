@@ -32,27 +32,49 @@ public class DatabaseSchemaMigrationConfig {
             // 1. Ensure legal_workspaces.is_temporary exists with default false so NOT NULL never fails on existing rows
             stmt.execute("ALTER TABLE IF EXISTS legal_workspaces ADD COLUMN IF NOT EXISTS is_temporary BOOLEAN NOT NULL DEFAULT FALSE");
 
-            // 1b. Ensure workspace_documents & workspace_document_pages ingestion tracking / dedup columns & indexes exist
+            // 1b. Ensure workspace_documents & workspace_document_pages ingestion tracking / dedup / S3 storage columns & indexes exist
             stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS sha256_hash VARCHAR(64)");
             stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS processed_pages INTEGER NOT NULL DEFAULT 0");
             stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS failure_reason TEXT");
             stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS storage_object_key VARCHAR(512)");
             stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS ingestion_telemetry JSONB");
+            stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS mime_type VARCHAR(150)");
+            stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS file_size_bytes BIGINT");
+            stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS storage_bucket VARCHAR(255)");
+            stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ");
+            stmt.execute("ALTER TABLE IF EXISTS workspace_documents ADD COLUMN IF NOT EXISTS storage_delete_pending BOOLEAN NOT NULL DEFAULT FALSE");
             stmt.execute("ALTER TABLE IF EXISTS workspace_document_pages ADD COLUMN IF NOT EXISTS extraction_source VARCHAR(32) NOT NULL DEFAULT 'TEXT'");
             stmt.execute("ALTER TABLE IF EXISTS workspace_document_pages ADD COLUMN IF NOT EXISTS illegible BOOLEAN NOT NULL DEFAULT FALSE");
             stmt.execute("""
                 DO $$
+                DECLARE
+                    constraint_rec RECORD;
                 BEGIN
                     IF to_regclass('workspace_documents') IS NOT NULL THEN
-                        ALTER TABLE workspace_documents DROP CONSTRAINT IF EXISTS workspace_documents_ingestion_status_check;
-                        ALTER TABLE workspace_documents ADD CONSTRAINT workspace_documents_ingestion_status_check
+                        ALTER TABLE workspace_documents ALTER COLUMN workspace_id DROP NOT NULL;
+
+                        FOR constraint_rec IN
+                            SELECT conname
+                            FROM pg_constraint
+                            WHERE conrelid = 'workspace_documents'::regclass
+                              AND contype = 'c'
+                              AND pg_get_constraintdef(oid) ILIKE '%ingestion_status%'
+                        LOOP
+                            EXECUTE format('ALTER TABLE workspace_documents DROP CONSTRAINT IF EXISTS %I', constraint_rec.conname);
+                        END LOOP;
+
+                        ALTER TABLE workspace_documents ADD CONSTRAINT chk_workspace_documents_ingestion_status
                             CHECK (ingestion_status IN (
-                                'PENDING', 'PROCESSING', 'READY', 'READY_WITH_WARNINGS', 'FAILED_LOW_QUALITY',
-                                'FAILED_EMPTY_FILE', 'FAILED_PASSWORD_PROTECTED',
-                                'FAILED_CORRUPTED', 'FAILED_UNSUPPORTED_FORMAT'
+                                'UPLOADING', 'PENDING', 'PROCESSING', 'READY', 'READY_WITH_WARNINGS',
+                                'FAILED', 'FAILED_LOW_QUALITY', 'FAILED_EMPTY_FILE',
+                                'FAILED_PASSWORD_PROTECTED', 'FAILED_CORRUPTED',
+                                'FAILED_UNSUPPORTED_FORMAT', 'DELETED'
                             ));
                         CREATE INDEX IF NOT EXISTS idx_doc_user_sha256 ON workspace_documents (clerk_user_id, sha256_hash);
                         CREATE INDEX IF NOT EXISTS idx_doc_storage_object_key ON workspace_documents (storage_object_key);
+                        CREATE INDEX IF NOT EXISTS idx_doc_user_active_created ON workspace_documents (clerk_user_id, deleted_at, created_at DESC);
+                        CREATE INDEX IF NOT EXISTS idx_doc_workspace_user_active ON workspace_documents (workspace_id, clerk_user_id, deleted_at);
+                        CREATE INDEX IF NOT EXISTS idx_doc_storage_delete_pending ON workspace_documents (storage_delete_pending) WHERE storage_delete_pending = TRUE;
                     END IF;
                 END
                 $$;

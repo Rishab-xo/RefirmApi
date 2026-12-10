@@ -277,6 +277,17 @@ public class WorkspaceAsyncIngestionService {
     }
 
     /**
+     * Enqueues a confirmed workspace-linked document (already transitioned to {@code PENDING})
+     * onto the existing async OCR/OKF/embedding executor.
+     */
+    public void enqueueConfirmedDocument(UUID workspaceId, UUID documentId, String clerkUserId) {
+        if (workspaceId == null || documentId == null || clerkUserId == null || clerkUserId.isBlank()) {
+            throw new IllegalArgumentException("workspaceId, documentId, and clerkUserId are required for async ingestion");
+        }
+        ingestionExecutor.submit(() -> processAsyncDocument(workspaceId, documentId, clerkUserId));
+    }
+
+    /**
      * Executes full async OCR/indexing/embedding outside DB transactions, then commits atomically
      * under a {@code SELECT ... FOR UPDATE} row lock on {@link LegalWorkspace}.
      */
@@ -287,10 +298,17 @@ public class WorkspaceAsyncIngestionService {
                 WorkspaceDocument doc = documentRepository
                         .findByDocumentIdAndWorkspaceIdAndClerkUserId(documentId, workspaceId, clerkUserId)
                         .orElseThrow(() -> new IllegalStateException("Document missing: " + documentId));
+                if (!doc.isActive()) {
+                    log.info("Skipping async ingestion for deleted/inactive document {} in workspace {}", documentId, workspaceId);
+                    return null;
+                }
                 doc.setIngestionStatus(IngestionStatus.PROCESSING);
                 doc.setUpdatedAt(Instant.now());
                 return documentRepository.save(doc);
             });
+            if (processingDoc == null) {
+                return;
+            }
 
             String storageKey = processingDoc.getStorageObjectKey();
             String fileName = processingDoc.getFileName();
@@ -306,7 +324,10 @@ public class WorkspaceAsyncIngestionService {
                         .findFirstByClerkUserIdAndSha256HashAndIngestionStatusInOrderByCreatedAtDesc(
                                 clerkUserId, sha256, USABLE_STATUSES
                         )
-                        .filter(d -> !d.getDocumentId().equals(documentId));
+                        .filter(d -> !d.getDocumentId().equals(documentId))
+                        .filter(d -> d.getDeletedAt() == null
+                                && !d.isStorageDeletePending()
+                                && d.getIngestionStatus() != IngestionStatus.DELETED);
                 if (cachedOpt.isPresent()) {
                     completeFromSha256CacheHit(workspaceId, documentId, clerkUserId, effectiveType, sha256, storageKey, cachedOpt.get());
                     return;
@@ -365,9 +386,18 @@ public class WorkspaceAsyncIngestionService {
 
             List<WorkspaceDocumentPage> savedPages = executeInTransaction(() -> {
                 LegalWorkspace workspace = lockWorkspaceForUpdate(workspaceId, clerkUserId);
+                if (storageKey != null && !storageKey.isBlank()) {
+                    documentRepository.lockActiveDocumentsByStorageObjectKey(storageKey);
+                }
                 WorkspaceDocument doc = documentRepository
                         .findByDocumentIdAndWorkspaceIdAndClerkUserId(documentId, workspaceId, clerkUserId)
                         .orElseThrow(() -> new IllegalStateException("Document missing during commit: " + documentId));
+
+                if (!doc.isActive()) {
+                    log.info("Skipping OCR completion commit for deleted/inactive document {} in workspace {}",
+                            documentId, workspaceId);
+                    return List.<WorkspaceDocumentPage>of();
+                }
 
                 doc.setTotalPages(sanitizedPages.size());
                 doc.setProcessedPages(sanitizedPages.size());
@@ -459,11 +489,33 @@ public class WorkspaceAsyncIngestionService {
                 ? pageRepository.findByDocumentIdOrderByPageNumberAsc(cachedDoc.getDocumentId())
                 : List.of();
 
-        executeInTransaction(() -> {
+        String reusedStorageKey = executeInTransaction(() -> {
             LegalWorkspace workspace = lockWorkspaceForUpdate(workspaceId, clerkUserId);
+            if (tempUploadedKey != null && !tempUploadedKey.isBlank()) {
+                documentRepository.lockActiveDocumentsByStorageObjectKey(tempUploadedKey);
+            }
+            String candidateKey = cachedDoc.getStorageObjectKey();
+            if (candidateKey != null && !candidateKey.isBlank()) {
+                documentRepository.lockActiveDocumentsByStorageObjectKey(candidateKey);
+            }
+
+            WorkspaceDocument freshCached = documentRepository.findById(cachedDoc.getDocumentId()).orElse(cachedDoc);
+            boolean cachedStillActive = freshCached.getDeletedAt() == null
+                    && !freshCached.isStorageDeletePending()
+                    && freshCached.getIngestionStatus() != null
+                    && freshCached.getIngestionStatus().isUsable();
+            String effectiveStorageKey = (cachedStillActive && candidateKey != null && !candidateKey.isBlank())
+                    ? candidateKey
+                    : tempUploadedKey;
+
             WorkspaceDocument doc = documentRepository
                     .findByDocumentIdAndWorkspaceIdAndClerkUserId(documentId, workspaceId, clerkUserId)
                     .orElseThrow(() -> new IllegalStateException("Document missing on cache hit: " + documentId));
+            if (!doc.isActive()) {
+                log.info("Skipping SHA-256 cache-hit commit for deleted/inactive document {} in workspace {}",
+                        documentId, workspaceId);
+                return null;
+            }
 
             IngestionStatus clonedStatus = (cachedDoc.getIngestionStatus() != null && cachedDoc.getIngestionStatus().isUsable())
                     ? cachedDoc.getIngestionStatus()
@@ -471,7 +523,7 @@ public class WorkspaceAsyncIngestionService {
             doc.setTotalPages(cachedDoc.getTotalPages());
             doc.setProcessedPages(cachedDoc.getTotalPages());
             doc.setSha256Hash(sha256);
-            doc.setStorageObjectKey(cachedDoc.getStorageObjectKey() != null ? cachedDoc.getStorageObjectKey() : tempUploadedKey);
+            doc.setStorageObjectKey(effectiveStorageKey);
             doc.setIngestionStatus(clonedStatus);
             doc.setFailureReason(clonedStatus == IngestionStatus.READY_WITH_WARNINGS ? cachedDoc.getFailureReason() : null);
             doc.setIncludedInCaseContext(true);
@@ -512,12 +564,12 @@ public class WorkspaceAsyncIngestionService {
                     reconcileLockedWorkspace(workspace, ef, rf);
                 }
             }
-            return null;
+            return effectiveStorageKey;
         });
 
         if (storageObjectDeleter != null && tempUploadedKey != null
-                && cachedDoc.getStorageObjectKey() != null
-                && !tempUploadedKey.equals(cachedDoc.getStorageObjectKey())) {
+                && reusedStorageKey != null
+                && !tempUploadedKey.equals(reusedStorageKey)) {
             storageObjectDeleter.deleteObject(tempUploadedKey);
         }
     }
@@ -535,6 +587,9 @@ public class WorkspaceAsyncIngestionService {
         executeInTransaction(() -> {
             documentRepository.findByDocumentIdAndWorkspaceIdAndClerkUserId(documentId, workspaceId, clerkUserId)
                     .ifPresent(doc -> {
+                        if (!doc.isActive()) {
+                            return;
+                        }
                         doc.setTotalPages(totalPages);
                         doc.setProcessedPages(0);
                         if (sha256 != null) doc.setSha256Hash(sha256);

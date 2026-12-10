@@ -14,7 +14,8 @@ public enum IngestionStatus {
     FAILED_EMPTY_FILE,
     FAILED_PASSWORD_PROTECTED,
     FAILED_CORRUPTED,
-    FAILED_UNSUPPORTED_FORMAT;
+    FAILED_UNSUPPORTED_FORMAT,
+    DELETED;
 
     /**
      * Returns true when the document passed ingestion quality gates and is usable

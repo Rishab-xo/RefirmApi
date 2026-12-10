@@ -2,7 +2,9 @@ package com.app.refirm.workspace.repository;
 
 import com.app.refirm.workspace.domain.IngestionStatus;
 import com.app.refirm.workspace.entity.WorkspaceDocument;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.stereotype.Repository;
 
 import org.springframework.data.jpa.repository.Modifying;
@@ -24,9 +26,18 @@ public interface WorkspaceDocumentRepository extends JpaRepository<WorkspaceDocu
             @Param("cutoff") Instant cutoff
     );
 
+    @Query("""
+            SELECT d FROM WorkspaceDocument d
+            WHERE d.workspaceId = :workspaceId
+              AND d.clerkUserId = :clerkUserId
+              AND d.includedInCaseContext = true
+              AND d.deletedAt IS NULL
+              AND d.ingestionStatus <> com.app.refirm.workspace.domain.IngestionStatus.DELETED
+            ORDER BY d.createdAt ASC
+            """)
     List<WorkspaceDocument> findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(
-            UUID workspaceId,
-            String clerkUserId
+            @Param("workspaceId") UUID workspaceId,
+            @Param("clerkUserId") String clerkUserId
     );
 
     Optional<WorkspaceDocument> findByDocumentIdAndWorkspaceIdAndClerkUserId(
@@ -65,14 +76,82 @@ public interface WorkspaceDocumentRepository extends JpaRepository<WorkspaceDocu
 
     long countByStorageObjectKey(String storageObjectKey);
 
+    @Query("""
+            SELECT d FROM WorkspaceDocument d
+            WHERE d.workspaceId = :workspaceId
+              AND d.clerkUserId = :clerkUserId
+              AND d.deletedAt IS NULL
+              AND d.ingestionStatus <> com.app.refirm.workspace.domain.IngestionStatus.DELETED
+            ORDER BY d.createdAt ASC
+            """)
     List<WorkspaceDocument> findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(
-            UUID workspaceId,
-            String clerkUserId
+            @Param("workspaceId") UUID workspaceId,
+            @Param("clerkUserId") String clerkUserId
+    );
+
+    /**
+     * Lifecycle/purge query: includes soft-deleted rows so full-workspace purge can collect all storage keys.
+     */
+    @Query("""
+            SELECT d FROM WorkspaceDocument d
+            WHERE d.workspaceId = :workspaceId
+              AND d.clerkUserId = :clerkUserId
+            ORDER BY d.createdAt ASC
+            """)
+    List<WorkspaceDocument> findAllByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(
+            @Param("workspaceId") UUID workspaceId,
+            @Param("clerkUserId") String clerkUserId
     );
 
     long countByWorkspaceId(UUID workspaceId);
 
+    @Query("""
+            SELECT COUNT(d) FROM WorkspaceDocument d
+            WHERE d.workspaceId = :workspaceId
+              AND d.deletedAt IS NULL
+              AND d.ingestionStatus <> com.app.refirm.workspace.domain.IngestionStatus.DELETED
+            """)
+    long countByWorkspaceIdAndDeletedAtIsNull(@Param("workspaceId") UUID workspaceId);
+
     @Modifying
     @Query("DELETE FROM WorkspaceDocument d WHERE d.workspaceId = :workspaceId AND d.clerkUserId = :clerkUserId")
     void deleteByWorkspaceIdAndClerkUserId(@Param("workspaceId") UUID workspaceId, @Param("clerkUserId") String clerkUserId);
+
+    // ─── USER DOCUMENT LIFECYCLE & SOFT-DELETE QUERIES ───
+
+    List<WorkspaceDocument> findByClerkUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(String clerkUserId);
+
+    List<WorkspaceDocument> findByWorkspaceIdAndClerkUserIdAndDeletedAtIsNullOrderByCreatedAtAsc(
+            UUID workspaceId,
+            String clerkUserId
+    );
+
+    List<WorkspaceDocument> findByWorkspaceIdAndClerkUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(
+            UUID workspaceId,
+            String clerkUserId
+    );
+
+    List<WorkspaceDocument> findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueAndDeletedAtIsNullOrderByCreatedAtAsc(
+            UUID workspaceId,
+            String clerkUserId
+    );
+
+    Optional<WorkspaceDocument> findByDocumentIdAndClerkUserIdAndDeletedAtIsNull(
+            UUID documentId,
+            String clerkUserId
+    );
+
+    Optional<WorkspaceDocument> findByDocumentIdAndWorkspaceIdAndClerkUserIdAndDeletedAtIsNull(
+            UUID documentId,
+            UUID workspaceId,
+            String clerkUserId
+    );
+
+    List<WorkspaceDocument> findByStorageDeletePendingTrueOrderByDeletedAtAsc();
+
+    long countByStorageObjectKeyAndDeletedAtIsNull(String storageObjectKey);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT d FROM WorkspaceDocument d WHERE d.storageObjectKey = :storageObjectKey AND d.deletedAt IS NULL")
+    List<WorkspaceDocument> lockActiveDocumentsByStorageObjectKey(@Param("storageObjectKey") String storageObjectKey);
 }

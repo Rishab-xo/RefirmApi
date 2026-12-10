@@ -38,7 +38,6 @@ public record PrecedentIndexRecord(
         IracBrief iracBrief,
         boolean hasFullText,
         String r2ObjectKey,
-        String r2Url,
         String parserVersion,
         int citedByCount,
         Integer benchCount,
@@ -71,7 +70,6 @@ public record PrecedentIndexRecord(
         triggerKeywords = triggerKeywords != null ? List.copyOf(triggerKeywords) : Collections.emptyList();
         iracBrief = iracBrief != null ? iracBrief : new IracBrief("", List.of(), List.of(), "", "");
         r2ObjectKey = r2ObjectKey != null ? r2ObjectKey : "";
-        r2Url = r2Url != null ? r2Url : "";
         parserVersion = (parserVersion != null && !parserVersion.isBlank()) ? parserVersion : "sc-v1.0";
         citedByCount = Math.max(citedByCount, 0);
         hcCitedByCount = Math.max(hcCitedByCount, 0);
@@ -105,7 +103,6 @@ public record PrecedentIndexRecord(
             IracBrief iracBrief,
             boolean hasFullText,
             String r2ObjectKey,
-            String r2Url,
             String parserVersion,
             int citedByCount
     ) {
@@ -114,7 +111,7 @@ public record PrecedentIndexRecord(
              primaryCitation, equivalentCitations, primaryDomain, secondaryDomains,
              actSectionTuples, topicSlugs, issueTags, supportingPosture, disposalNature,
              twoLineRatio, legalPropositions, triggerKeywords, iracBrief,
-             hasFullText, r2ObjectKey, r2Url, parserVersion, citedByCount,
+             hasFullText, r2ObjectKey, parserVersion, citedByCount,
              null, 0, "GOOD_LAW", null);
     }
 
@@ -145,7 +142,6 @@ public record PrecedentIndexRecord(
             IracBrief iracBrief,
             boolean hasFullText,
             String r2ObjectKey,
-            String r2Url,
             String parserVersion
     ) {
         this(authorityId, canonicalDedupKey, parquetDocId, parquetShard, enrichmentStatus,
@@ -153,7 +149,7 @@ public record PrecedentIndexRecord(
              primaryCitation, equivalentCitations, primaryDomain, secondaryDomains,
              actSectionTuples, topicSlugs, issueTags, supportingPosture, disposalNature,
              twoLineRatio, legalPropositions, triggerKeywords, iracBrief,
-             hasFullText, r2ObjectKey, r2Url, parserVersion, 0);
+             hasFullText, r2ObjectKey, parserVersion, 0);
     }
 
     public PrecedentIndexRecord(
@@ -182,15 +178,14 @@ public record PrecedentIndexRecord(
             List<String> triggerKeywords,
             IracBrief iracBrief,
             boolean hasFullText,
-            String r2ObjectKey,
-            String r2Url
+            String r2ObjectKey
     ) {
         this(authorityId, canonicalDedupKey, parquetDocId, parquetShard, enrichmentStatus,
              caseTitle, courtCode, courtName, courtTierWeight, judgmentDate, decisionYear,
              primaryCitation, equivalentCitations, primaryDomain, secondaryDomains,
              actSectionTuples, topicSlugs, issueTags, supportingPosture, disposalNature,
              twoLineRatio, legalPropositions, triggerKeywords, iracBrief,
-             hasFullText, r2ObjectKey, r2Url, "sc-v1.0", 0);
+             hasFullText, r2ObjectKey, "sc-v1.0", 0);
     }
 
     public PrecedentIndexRecord(
@@ -223,7 +218,7 @@ public record PrecedentIndexRecord(
              caseTitle, courtCode, courtName, courtTierWeight, judgmentDate, decisionYear,
              primaryCitation, equivalentCitations, primaryDomain, secondaryDomains,
              actSectionTuples, topicSlugs, issueTags, supportingPosture, disposalNature,
-             twoLineRatio, legalPropositions, triggerKeywords, iracBrief, false, "", "", "sc-v1.0", 0);
+             twoLineRatio, legalPropositions, triggerKeywords, iracBrief, false, "", "sc-v1.0", 0);
     }
 
     /**

@@ -121,6 +121,7 @@ public class WorkspacePageSearchService {
                 FROM workspace_document_pages wdp
                 JOIN workspace_documents wd ON wd.document_id = wdp.document_id
                 WHERE wdp.workspace_id = :workspaceId
+                  AND wd.deleted_at IS NULL
                   AND wd.included_in_case_context = true
                   AND wd.ingestion_status IN ('READY', 'READY_WITH_WARNINGS')
                   AND wdp.search_vector @@ websearch_to_tsquery('english', :query)
@@ -161,6 +162,7 @@ public class WorkspacePageSearchService {
                 FROM workspace_document_pages wdp
                 JOIN workspace_documents wd ON wd.document_id = wdp.document_id
                 WHERE wdp.workspace_id = :workspaceId
+                  AND wd.deleted_at IS NULL
                   AND wd.included_in_case_context = true
                   AND wd.ingestion_status IN ('READY', 'READY_WITH_WARNINGS')
                   AND wdp.embedding IS NOT NULL
