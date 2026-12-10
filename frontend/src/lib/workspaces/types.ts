@@ -87,6 +87,11 @@ export interface WorkspaceSummaryItem {
   partyPerspective: PartyPerspective;
   updatedAt: string | null;
   hasArgumentSheet: boolean | null;
+  cnrNumber?: string | null;
+  caseNumber?: string | null;
+  courtName?: string | null;
+  litigationStage?: string | null;
+  nextHearingDate?: string | null;
 }
 
 export interface DocumentOkfManifest {

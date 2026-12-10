@@ -1,5 +1,6 @@
 package com.app.refirm.arguments.domain;
 
+import com.app.refirm.dashboard.service.MatterDashboardService;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.util.List;
@@ -14,7 +15,9 @@ public record VerifiedPrecedentAuthority(
         String caseTitleAndCitation,
         List<String> propositionsSupported,
         String ratioSummary,
-        String sourceType
+        String sourceType,
+        String goodLawStatus,
+        Integer priorityTier
 ) {
     public VerifiedPrecedentAuthority {
         authorityId = authorityId != null ? authorityId : "";
@@ -22,5 +25,18 @@ public record VerifiedPrecedentAuthority(
         propositionsSupported = propositionsSupported != null ? List.copyOf(propositionsSupported) : List.of();
         ratioSummary = ratioSummary != null ? ratioSummary : "";
         sourceType = sourceType != null ? sourceType : "VERIFIED_CORPUS";
+        goodLawStatus = goodLawStatus != null
+                ? MatterDashboardService.sanitizeTreatmentStatusForUi(goodLawStatus)
+                : null;
+    }
+
+    public VerifiedPrecedentAuthority(
+            String authorityId,
+            String caseTitleAndCitation,
+            List<String> propositionsSupported,
+            String ratioSummary,
+            String sourceType
+    ) {
+        this(authorityId, caseTitleAndCitation, propositionsSupported, ratioSummary, sourceType, null, null);
     }
 }

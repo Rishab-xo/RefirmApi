@@ -15,6 +15,7 @@ import { WorkspaceShellProvider } from './WorkspaceShellContext';
 function isAppShellRoute(pathname: string): boolean {
   return (
     pathname.startsWith('/workspace') ||
+    pathname.startsWith('/case-tracking') ||
     pathname === '/input' ||
     pathname === '/judgments' ||
     pathname.startsWith('/judgments/') ||
@@ -27,7 +28,11 @@ function isAppShellRoute(pathname: string): boolean {
 
 /** Routes whose content fills full height with fixed internal scroll panes (studios/chat). */
 function isWorkspaceStudioRoute(pathname: string): boolean {
-  return pathname.startsWith('/workspace') || pathname === '/input';
+  return (
+    pathname.startsWith('/workspace') ||
+    pathname.startsWith('/case-tracking') ||
+    pathname === '/input'
+  );
 }
 
 function AppShellInner({ children }: { children: ReactNode }) {

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.ResponseBytes;
+import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
@@ -197,6 +198,21 @@ public class R2WorkspaceStorageService implements WorkspaceStoragePort {
                 .bucket(bucketName)
                 .key(key)
                 .build());
+    }
+
+    @Override
+    public void putObjectBytes(String key, String contentType, byte[] bytes) {
+        requireConfigured();
+        validateWorkspaceKey(key);
+        String effectiveContentType = (contentType != null && !contentType.isBlank())
+                ? contentType.trim()
+                : "application/octet-stream";
+        PutObjectRequest putRequest = PutObjectRequest.builder()
+                .bucket(bucketName)
+                .key(key)
+                .contentType(effectiveContentType)
+                .build();
+        s3Client.putObject(putRequest, RequestBody.fromBytes(bytes != null ? bytes : new byte[0]));
     }
 
     private void requireConfigured() {

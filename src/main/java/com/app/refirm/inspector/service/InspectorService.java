@@ -15,10 +15,12 @@ import com.app.refirm.inspector.domain.PrecedentSearchCriteria;
 import com.app.refirm.inspector.dto.InspectorDTOs.*;
 import com.app.refirm.inspector.repository.PrecedentIndexRepository;
 import com.app.refirm.templates.controller.dto.WorkspaceDraftDTO;
+import com.app.refirm.templates.domain.DocumentBlock;
 import com.app.refirm.templates.domain.TemplateManifest;
 import com.app.refirm.templates.domain.TemplateParticular;
 import com.app.refirm.templates.entity.WorkspaceDraft;
 import com.app.refirm.templates.repository.WorkspaceDraftRepository;
+import com.app.refirm.templates.service.DocumentBlockRenderer;
 import com.app.refirm.templates.service.TemplateRegistryService;
 import com.app.refirm.triage.domain.StatutePin;
 import com.app.refirm.workspace.domain.CaseFactLedger;
@@ -62,6 +64,7 @@ public class InspectorService {
     private final ArgumentMarkdownRenderer markdownRenderer;
     private final PrecedentIndexRepository precedentIndexRepository;
     private final PariMateriaCrosswalkService crosswalkService;
+    private final DocumentBlockRenderer documentBlockRenderer = new DocumentBlockRenderer();
 
     @Autowired
     public InspectorService(
@@ -795,8 +798,11 @@ public class InspectorService {
             String clerkUserId,
             MutateDraftCitationRequest request
     ) {
-        WorkspaceDraft draft = draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserId(draftId, workspaceId, clerkUserId)
-                .orElseThrow(() -> new IllegalArgumentException("Draft not found: " + draftId));
+        Optional<WorkspaceDraft> lockedOpt = draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserIdForUpdate(draftId, workspaceId, clerkUserId);
+        WorkspaceDraft draft = (lockedOpt != null && lockedOpt.isPresent())
+                ? lockedOpt.get()
+                : draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserId(draftId, workspaceId, clerkUserId)
+                        .orElseThrow(() -> new IllegalArgumentException("Draft not found: " + draftId));
 
         if (request == null || request.action() == null) {
             throw new IllegalArgumentException("Mutation action is required");
@@ -805,36 +811,97 @@ public class InspectorService {
         String action = request.action().toUpperCase();
         String currentMarkdown = draft.getRenderedMarkdown() != null ? draft.getRenderedMarkdown() : "";
         String changeSummary = "v" + (draft.getVersion() + 1);
+        List<DocumentBlock> blocks = draft.getDocumentBlocks();
+        boolean hasBlocks = blocks != null && !blocks.isEmpty();
+        List<DocumentBlock> updatedBlocks = hasBlocks ? new ArrayList<>(blocks) : null;
 
         switch (action) {
             case "USE_IN_DRAFT" -> {
                 InAppJudgmentDrawerResponse drawer = requireDrawer(workspaceId, clerkUserId, request.targetAuthorityId());
                 String title = safeText(drawer.caseTitle());
                 String ratio = safeRatioDecidendi(drawer);
-                String citationSentence = "\n\n> **Authority Pinned:** The Complainant additionally places reliance on *"
+                String citationSentence = "\n\n> **Authority Pinned:** Counsel additionally places reliance on *"
                         + title + "*" + formatCitationSuffix(drawer)
                         + (!ratio.isEmpty() ? " where it was held:\n> *" + ratio + "*\n" : ".\n");
 
-                currentMarkdown = currentMarkdown + citationSentence;
+                if (hasBlocks) {
+                    int targetIdx = resolveTargetBlockIndexForCitation(updatedBlocks, request.targetBlockKey());
+                    DocumentBlock tb = updatedBlocks.get(targetIdx);
+                    String baseRaw = tb.rawContent() != null ? tb.rawContent() : "";
+                    String nextRaw = baseRaw.isBlank() ? citationSentence.trim() : baseRaw + citationSentence;
+                    List<String> nextCitations = new ArrayList<>(tb.citationsUsed());
+                    if (!title.isBlank() && !nextCitations.contains(title)) {
+                        nextCitations.add(title);
+                    }
+                    updatedBlocks.set(targetIdx, tb.withCitations(nextCitations, nextRaw));
+                } else {
+                    currentMarkdown = currentMarkdown + citationSentence;
+                }
                 changeSummary += " · Added citation '" + title + "'";
             }
             case "REPLACE" -> {
                 if (request.replacementAuthorityId() != null) {
                     InAppJudgmentDrawerResponse replDrawer = requireDrawer(workspaceId, clerkUserId, request.replacementAuthorityId());
                     InAppJudgmentDrawerResponse targetDrawer = requireDrawer(workspaceId, clerkUserId, request.targetAuthorityId());
-                    currentMarkdown = replaceAuthorityTokens(currentMarkdown, targetDrawer, replDrawer);
-                    changeSummary += " · Replaced '" + safeText(targetDrawer.caseTitle()) + "' with '" + safeText(replDrawer.caseTitle()) + "'";
+                    String oldTitle = safeText(targetDrawer.caseTitle());
+                    String newTitle = safeText(replDrawer.caseTitle());
+                    if (hasBlocks) {
+                        for (int i = 0; i < updatedBlocks.size(); i++) {
+                            DocumentBlock b = updatedBlocks.get(i);
+                            String nextRaw = replaceAuthorityTokens(b.rawContent() != null ? b.rawContent() : "", targetDrawer, replDrawer);
+                            List<String> nextCitations = b.citationsUsed().stream()
+                                    .map(c -> c.equalsIgnoreCase(oldTitle) ? newTitle : c)
+                                    .distinct()
+                                    .toList();
+                            if (!nextRaw.equals(b.rawContent()) || !nextCitations.equals(b.citationsUsed())) {
+                                updatedBlocks.set(i, b.withCitations(nextCitations, nextRaw));
+                            }
+                        }
+                    } else {
+                        currentMarkdown = replaceAuthorityTokens(currentMarkdown, targetDrawer, replDrawer);
+                    }
+                    changeSummary += " · Replaced '" + oldTitle + "' with '" + newTitle + "'";
                 }
             }
             case "REMOVE" -> {
                 InAppJudgmentDrawerResponse targetDrawer = requireDrawer(workspaceId, clerkUserId, request.targetAuthorityId());
-                currentMarkdown = replaceAuthorityTokens(currentMarkdown, targetDrawer, null);
-                changeSummary += " · Removed citation '" + safeText(targetDrawer.caseTitle()) + "'";
+                String oldTitle = safeText(targetDrawer.caseTitle());
+                if (hasBlocks) {
+                    for (int i = 0; i < updatedBlocks.size(); i++) {
+                        DocumentBlock b = updatedBlocks.get(i);
+                        String nextRaw = replaceAuthorityTokens(b.rawContent() != null ? b.rawContent() : "", targetDrawer, null);
+                        List<String> nextCitations = b.citationsUsed().stream()
+                                .filter(c -> !c.equalsIgnoreCase(oldTitle))
+                                .toList();
+                        if (!nextRaw.equals(b.rawContent()) || !nextCitations.equals(b.citationsUsed())) {
+                            updatedBlocks.set(i, b.withCitations(nextCitations, nextRaw));
+                        }
+                    }
+                } else {
+                    currentMarkdown = replaceAuthorityTokens(currentMarkdown, targetDrawer, null);
+                }
+                changeSummary += " · Removed citation '" + oldTitle + "'";
             }
             default -> throw new IllegalArgumentException("Unknown citation action: " + action);
         }
 
-        draft.setRenderedMarkdown(currentMarkdown);
+        if (hasBlocks) {
+            TemplateManifest manifest = (registryService != null && draft.getTemplateId() != null)
+                    ? registryService.findTemplate(draft.getTemplateId()).orElse(null)
+                    : null;
+            DocumentBlockRenderer.RenderedBlocksResult rendered = documentBlockRenderer.resolveAndRenderMarkdown(
+                    updatedBlocks, draft.getFilledParticulars(), manifest
+            );
+            draft.setDocumentBlocks(rendered.resolvedBlocks());
+            if (!rendered.generatedAiBlocks().isEmpty()) {
+                draft.getGeneratedAiBlocks().putAll(rendered.generatedAiBlocks());
+            }
+            draft.setMissingParticularKeys(rendered.missingParticularKeys());
+            draft.setRenderedMarkdown(rendered.renderedMarkdown());
+        } else {
+            draft.setRenderedMarkdown(currentMarkdown);
+        }
+
         draft.setVersion(draft.getVersion() + 1);
         draft.setUpdatedAt(Instant.now());
         WorkspaceDraft savedDraft = draftRepository.save(draft);
@@ -846,6 +913,29 @@ public class InspectorService {
                 "draft", draftDTO,
                 "inspector", inspector
         );
+    }
+
+    private int resolveTargetBlockIndexForCitation(List<DocumentBlock> blocks, String targetBlockKey) {
+        if (targetBlockKey != null && !targetBlockKey.isBlank()) {
+            for (int i = 0; i < blocks.size(); i++) {
+                DocumentBlock b = blocks.get(i);
+                if (targetBlockKey.equals(b.blockId()) || targetBlockKey.equals(b.aiBlockKey())) {
+                    return i;
+                }
+            }
+        }
+        int lastAi = -1;
+        for (int i = 0; i < blocks.size(); i++) {
+            DocumentBlock b = blocks.get(i);
+            if (b.type() == DocumentBlock.BlockType.AI_SECTION) {
+                lastAi = i;
+                String key = b.aiBlockKey() != null ? b.aiBlockKey().toLowerCase() : "";
+                if (key.contains("ground") || key.contains("submission") || key.contains("legal")) {
+                    return i;
+                }
+            }
+        }
+        return lastAi >= 0 ? lastAi : blocks.size() - 1;
     }
 
     @Transactional

@@ -15,7 +15,11 @@ import com.app.refirm.workspace.entity.WorkspaceDocument;
 import com.app.refirm.workspace.repository.LegalWorkspaceRepository;
 import com.app.refirm.workspace.repository.WorkspaceDocumentRepository;
 import com.app.refirm.workspace.service.DocumentIntegrityPromptFormatter;
+import com.app.refirm.core.service.DomainStatuteFilter;
 import com.app.refirm.core.service.LegalRetrievalService;
+import com.app.refirm.workspace.entity.WorkspaceContextNote;
+import com.app.refirm.workspace.repository.WorkspaceContextNoteRepository;
+import com.app.refirm.workspace.service.WorkspacePageSearchService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,6 +56,9 @@ public class ArgumentPrepService {
     private final ObjectMapper objectMapper;
     private final LegalRetrievalService legalRetrievalService;
     private final DocumentIntegrityPromptFormatter integrityFormatter;
+    private final WorkspacePageSearchService pageSearchService;
+    private final WorkspaceContextNoteRepository contextNoteRepository;
+    private final DomainStatuteFilter domainStatuteFilter;
 
     @Autowired
     public ArgumentPrepService(
@@ -64,7 +71,10 @@ public class ArgumentPrepService {
             @Qualifier("reasoningChatClient") ChatClient chatClient,
             ObjectMapper objectMapper,
             @Autowired(required = false) LegalRetrievalService legalRetrievalService,
-            @Autowired(required = false) DocumentIntegrityPromptFormatter integrityFormatter
+            @Autowired(required = false) DocumentIntegrityPromptFormatter integrityFormatter,
+            @Autowired(required = false) WorkspacePageSearchService pageSearchService,
+            @Autowired(required = false) WorkspaceContextNoteRepository contextNoteRepository,
+            @Autowired(required = false) DomainStatuteFilter domainStatuteFilter
     ) {
         this.workspaceRepository = workspaceRepository;
         this.documentRepository = documentRepository;
@@ -76,6 +86,26 @@ public class ArgumentPrepService {
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
         this.legalRetrievalService = legalRetrievalService;
         this.integrityFormatter = integrityFormatter != null ? integrityFormatter : new DocumentIntegrityPromptFormatter();
+        this.pageSearchService = pageSearchService;
+        this.contextNoteRepository = contextNoteRepository;
+        this.domainStatuteFilter = domainStatuteFilter != null ? domainStatuteFilter : new DomainStatuteFilter();
+    }
+
+    public ArgumentPrepService(
+            LegalWorkspaceRepository workspaceRepository,
+            WorkspaceDocumentRepository documentRepository,
+            WorkspaceArgumentSheetRepository argumentSheetRepository,
+            PrecedentAuthorityProvider precedentProvider,
+            AuthorityFirewallSanitizer firewallSanitizer,
+            ArgumentMarkdownRenderer markdownRenderer,
+            ChatClient chatClient,
+            ObjectMapper objectMapper,
+            LegalRetrievalService legalRetrievalService,
+            DocumentIntegrityPromptFormatter integrityFormatter
+    ) {
+        this(workspaceRepository, documentRepository, argumentSheetRepository,
+                precedentProvider, firewallSanitizer, markdownRenderer, chatClient, objectMapper,
+                legalRetrievalService, integrityFormatter, null, null, null);
     }
 
     public ArgumentPrepService(
@@ -185,6 +215,14 @@ public class ArgumentPrepService {
                     triggeredBarDirectives.addAll(retrievalResult.triggeredBarDirectives());
                 }
             }
+        }
+
+        if (domainStatuteFilter != null) {
+            allowedStatutes = new ArrayList<>(domainStatuteFilter.filterByDomain(
+                    allowedStatutes,
+                    workspace.getPrimaryDomain(),
+                    effectiveQuery
+            ));
         }
 
         List<WorkspaceDocument> allDocs = documentRepository
@@ -402,6 +440,15 @@ public class ArgumentPrepService {
             } catch (Exception e) {
                 log.warn("Dynamic cross-statute lookup failed for contention '{}': {}", oppositePartyContention, e.getMessage());
             }
+        }
+        if (domainStatuteFilter != null) {
+            String rebuttalContextText = (oppositePartyContention != null ? oppositePartyContention : "") + " "
+                    + (context != null && context.userNarrative() != null ? context.userNarrative() : "");
+            allowedStatutes = new ArrayList<>(domainStatuteFilter.filterByDomain(
+                    allowedStatutes,
+                    workspace.getPrimaryDomain(),
+                    rebuttalContextText
+            ));
         }
         List<String> rebuttalTuples = new ArrayList<>();
         for (StatutePin pin : allowedStatutes) {
@@ -1285,6 +1332,25 @@ public class ArgumentPrepService {
         }
         sb.append("\n");
 
+        if (!standaloneNewScenario && workspace.getWorkspaceId() != null && workspace.getClerkUserId() != null
+                && contextNoteRepository != null) {
+            List<WorkspaceContextNote> notes = contextNoteRepository
+                    .findByWorkspaceIdAndClerkUserIdOrderByCreatedAtDesc(workspace.getWorkspaceId(), workspace.getClerkUserId());
+            if (notes != null) {
+                List<WorkspaceContextNote> pinned = notes.stream()
+                        .filter(n -> n != null && n.isPinnedToDrafting() && n.getContent() != null && !n.getContent().isBlank())
+                        .toList();
+                if (!pinned.isEmpty()) {
+                    sb.append("### PINNED LAWYER CONTEXT NOTES (Counsel Instructions — High Priority)\n");
+                    for (WorkspaceContextNote note : pinned) {
+                        sb.append("- [").append(note.getCategory() != null ? note.getCategory().name() : "GENERAL").append("] ")
+                                .append(note.getContent().trim()).append("\n");
+                    }
+                    sb.append("\n");
+                }
+            }
+        }
+
         // Available Bare Act Reference Library (3-Bucket OKF pack)
         if (allowedStatutes != null && !allowedStatutes.isEmpty()) {
             sb.append("### OPTIONAL BARE ACT REFERENCE LIBRARY (Use ONLY provisions directly relevant to the user's specific motion; ignore tangential sections):\n");
@@ -1384,6 +1450,8 @@ public class ArgumentPrepService {
                 }
                 sb.append("\n");
             }
+
+            appendGroundedDocumentPagesOrSummaries(sb, workspace, activeEvidenceDocs, customFocusInstruction);
         }
 
         // Advocate's Current Instruction
@@ -1396,6 +1464,60 @@ public class ArgumentPrepService {
         sb.append("\n");
 
         return sb;
+    }
+
+    private void appendGroundedDocumentPagesOrSummaries(
+            StringBuilder sb,
+            LegalWorkspace workspace,
+            List<WorkspaceDocument> activeEvidenceDocs,
+            String customFocusInstruction
+    ) {
+        if (workspace == null || workspace.getWorkspaceId() == null) {
+            return;
+        }
+        List<WorkspacePageSearchService.WorkspacePageHit> pageHits = List.of();
+        if (pageSearchService != null) {
+            String searchQuery = (customFocusInstruction != null && !customFocusInstruction.isBlank())
+                    ? customFocusInstruction.trim()
+                    : (workspace.getTitle() != null ? workspace.getTitle().trim() : "");
+            if (!searchQuery.isBlank()) {
+                try {
+                    pageHits = pageSearchService.searchWorkspacePages(workspace.getWorkspaceId(), searchQuery, 5);
+                } catch (Exception e) {
+                    log.warn("WorkspacePageSearchService failed for workspace {}: {}", workspace.getWorkspaceId(), e.getMessage());
+                }
+            }
+        }
+
+        if (pageHits != null && !pageHits.isEmpty()) {
+            sb.append("### RELEVANT UPLOADED DOCUMENT PAGES (Pillar 1 Grounded Excerpts)\n");
+            for (WorkspacePageSearchService.WorkspacePageHit hit : pageHits) {
+                String snippetText = (hit.snippet() != null && !hit.snippet().isBlank())
+                        ? hit.snippet()
+                        : (hit.pageMarkdown() != null ? hit.pageMarkdown() : "");
+                if (snippetText.length() > 500) {
+                    snippetText = snippetText.substring(0, 500) + "...";
+                }
+                sb.append("- [").append(hit.fileName() != null ? hit.fileName() : "Document")
+                        .append(" | Page ").append(hit.pageNumber()).append("] ")
+                        .append(snippetText.replace("\r", " ").replace("\n", " ").trim())
+                        .append("\n");
+            }
+            sb.append("\n");
+        } else if (activeEvidenceDocs != null && !activeEvidenceDocs.isEmpty()) {
+            List<String> gists = new ArrayList<>();
+            for (WorkspaceDocument doc : activeEvidenceDocs) {
+                if (doc.getStructuredSummary() != null && doc.getStructuredSummary().executiveGist() != null
+                        && !doc.getStructuredSummary().executiveGist().isBlank()) {
+                    gists.add("- [" + doc.getFileName() + "] " + doc.getStructuredSummary().executiveGist().trim());
+                }
+            }
+            if (!gists.isEmpty()) {
+                sb.append("### RELEVANT UPLOADED DOCUMENT SUMMARIES\n");
+                gists.forEach(g -> sb.append(g).append("\n"));
+                sb.append("\n");
+            }
+        }
     }
 
     /**

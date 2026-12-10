@@ -4,6 +4,9 @@ import com.app.refirm.inspector.dto.InspectorDTOs.JudgmentAuthorityCard;
 import com.app.refirm.triage.domain.LegalDomain;
 import com.app.refirm.workspace.controller.dto.WorkspaceDocumentDTO;
 import com.app.refirm.workspace.domain.CaseFactLedger;
+import com.app.refirm.workspace.domain.MatterEntryPath;
+import com.app.refirm.workspace.domain.MatterMetadataSource;
+import com.app.refirm.workspace.domain.MatterOutputGoal;
 import com.app.refirm.workspace.domain.PartyPerspective;
 
 import java.time.Instant;
@@ -40,8 +43,19 @@ public final class MatterDashboardDTOs {
             String cnrNumber,
             String courtName,
             String nextHearingDate,
-            String status
-    ) {}
+            String status,
+            String caseNumber,
+            MatterMetadataSource metadataSource
+    ) {
+        public CourtCaseTrackedDTO(
+                String cnrNumber,
+                String courtName,
+                String nextHearingDate,
+                String status
+        ) {
+            this(cnrNumber, courtName, nextHearingDate, status, null, null);
+        }
+    }
 
     public record MatterChatThreadDTO(
             UUID chatThreadId,
@@ -82,8 +96,32 @@ public final class MatterDashboardDTOs {
             List<WorkspaceDocumentDTO> files,
             List<MatterDraftSummaryDTO> drafts,
             List<MatterArgumentSheetSummaryDTO> argumentSheets,
-            List<JudgmentAuthorityCard> authorities
+            List<JudgmentAuthorityCard> authorities,
+            long pendingProposalsCount,
+            long contextNotesCount,
+            MatterEntryPath entryPath,
+            MatterOutputGoal outputGoal
     ) {
+        public MatterDashboardResponse(
+                UUID workspaceId,
+                String title,
+                String clientName,
+                LegalDomain primaryDomain,
+                PartyPerspective partyPerspective,
+                MatterStatsSubtitle statsSubtitle,
+                CaseFactLedger factLedger,
+                List<CourtCaseTrackedDTO> courtCasesTracked,
+                List<MatterChatThreadDTO> chats,
+                List<WorkspaceDocumentDTO> files,
+                List<MatterDraftSummaryDTO> drafts,
+                List<MatterArgumentSheetSummaryDTO> argumentSheets,
+                List<JudgmentAuthorityCard> authorities
+        ) {
+            this(workspaceId, title, clientName, primaryDomain, partyPerspective, statsSubtitle,
+                    factLedger, courtCasesTracked, chats, files, drafts, argumentSheets, authorities,
+                    0L, 0L, null, null);
+        }
+
         public MatterDashboardResponse {
             courtCasesTracked = courtCasesTracked != null ? courtCasesTracked : Collections.emptyList();
             chats = chats != null ? chats : Collections.emptyList();

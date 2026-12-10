@@ -188,6 +188,14 @@ public class OpenAiDocumentOkfIndexer implements DocumentOkfIndexer {
             if (parsed == null) {
                 return BatchResult.failed(batchIdx);
             }
+            List<Integer> activePageNums = batchPages.stream()
+                    .filter(p -> !ExtractedPage.SOURCE_BLANK_SKIPPED.equals(p.extractionSource()))
+                    .map(ExtractedPage::pageNumber)
+                    .filter(n -> n >= 1 && n <= totalPages)
+                    .toList();
+            if (activePageNums.size() == 1) {
+                parsed.unambiguousSinglePage = activePageNums.get(0);
+            }
             DocumentOkfBatchMerger.sanitizeAnalysisDto(parsed);
             return BatchResult.success(batchIdx, parsed);
         } catch (Exception e) {
@@ -249,7 +257,8 @@ public class OpenAiDocumentOkfIndexer implements DocumentOkfIndexer {
                - Canonical `domain` values ONLY: BANKING, CIVIL_PROPERTY, CONSTITUTIONAL, CONSUMER, CORPORATE, CRIMINAL, CYBER, EMPLOYMENT, ENVIRONMENTAL, FAMILY, IP, REAL_ESTATE, TAXATION, TENANCY, UNKNOWN.
                - Domain Disambiguation: Classify dishonoured cheques, NI Act S.138 complaints/summonses, cheque bounce recovery, bank passbooks/statements, loan recovery, and postal/banking notices as BANKING (or CORPORATE for commercial entity/IBC insolvency disputes). Use TENANCY for lease deeds, leave-and-licence, rent arrears, or eviction disputes. Reserve CIVIL_PROPERTY strictly for immovable property title, partition, easements, or non-commercial land suits.
                - ACTIVE DISPUTE vs. STANDALONE NON-DISPUTE DOCUMENTS: Populate `claimantName`, `oppositeParties`, and `estimatedFinancialLoss` ONLY when the document itself evidences an active legal dispute, breach/default claim, unpaid demand, dishonoured cheque/payment, court summons/plaint, legal notice, or impugned order. If the document is a standalone neutral contract/lease or routine bank passbook/receipt showing NO breach, default, demand, or litigation claim, list contracting or transacting parties neutrally ONLY inside `keyEntities` and `keyPartiesAndRoles` (e.g., "Lessor", "Lessee", "Account Holder", "Remitter"), keep `extractedFacts.domain` accurate, and set `claimantName: null`, `oppositeParties: []`, and `estimatedFinancialLoss: null` (NEVER place contracting parties or routine payees into `oppositeParties`).
-               Format: {"domain": "...", "claimantName": <string or null>, "oppositeParties": [...], "estimatedFinancialLoss": <numeric INR value or null>, "location": <string or null>}.
+               - OPTIONAL PROCEDURAL & PAGE PROVENANCE METADATA: Populate `firNumber`, `policeStation`, `caseNumber`, `courtForum`, and `cnrNumber` ONLY if explicitly stated in this window (else JSON `null`). In `fieldSourcePages`, map field keys (`claimant`, `oppositeParties`, `estimatedFinancialLoss`, `firNumber`, `policeStation`, `caseNumber`, `courtForum`, `cnrNumber`) ONLY to the exact 1-based page number (`1..%d`) where clearly observed; omit unknown pages rather than guessing `1`.
+               Format: {"domain": "...", "claimantName": <string or null>, "oppositeParties": [...], "estimatedFinancialLoss": <numeric INR value or null>, "location": <string or null>, "firNumber": <string or null>, "policeStation": <string or null>, "caseNumber": <string or null>, "courtForum": <string or null>, "cnrNumber": <string or null>, "fieldSourcePages": {"claimant": 1}}.
             10. Output pure JSON matching the requested schema. Do not output markdown code fences.
                 Use FLAT strings for text fields and FLAT string arrays (["..."]) for list fields — NEVER return arrays for executiveGist and NEVER return nested objects inside string arrays.
                 Example shape:
@@ -263,9 +272,9 @@ public class OpenAiDocumentOkfIndexer implements DocumentOkfIndexer {
                   "keyPartiesAndRoles": ["Ram Kumar — Complainant / वादी"],
                   "financialAndReliefFigures": ["Rs. 50,000 compensation sought"],
                   "iracBrief": {"facts": "...", "issuesFramed": ["..."], "provisionsCited": ["..."], "ratioDecidendi": "...", "finalOrderHeld": "..."},
-                  "extractedFacts": {"domain": "...", "claimantName": null, "oppositeParties": ["..."], "estimatedFinancialLoss": 166050, "location": "..."}
+                  "extractedFacts": {"domain": "...", "claimantName": null, "oppositeParties": ["..."], "estimatedFinancialLoss": 166050, "location": "...", "firNumber": null, "policeStation": null, "caseNumber": null, "courtForum": null, "cnrNumber": null, "fieldSourcePages": {}}
                 }
-            """.formatted(requestedType.name(), totalPages, batchNumber, totalBatches, firstPage, lastPage, totalPages);
+            """.formatted(requestedType.name(), totalPages, batchNumber, totalBatches, firstPage, lastPage, totalPages, totalPages);
     }
 
     /**
@@ -331,6 +340,9 @@ public class OpenAiDocumentOkfIndexer implements DocumentOkfIndexer {
 
         public IracDto iracBrief;
         public FactDto extractedFacts;
+
+        @com.fasterxml.jackson.annotation.JsonIgnore
+        public Integer unambiguousSinglePage;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -366,5 +378,22 @@ public class OpenAiDocumentOkfIndexer implements DocumentOkfIndexer {
 
         @JsonDeserialize(using = CoercingStringDeserializer.class)
         public String location;
+
+        @JsonDeserialize(using = CoercingStringDeserializer.class)
+        public String firNumber;
+
+        @JsonDeserialize(using = CoercingStringDeserializer.class)
+        public String policeStation;
+
+        @JsonDeserialize(using = CoercingStringDeserializer.class)
+        public String caseNumber;
+
+        @JsonDeserialize(using = CoercingStringDeserializer.class)
+        public String courtForum;
+
+        @JsonDeserialize(using = CoercingStringDeserializer.class)
+        public String cnrNumber;
+
+        public Map<String, Integer> fieldSourcePages;
     }
 }

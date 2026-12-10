@@ -93,7 +93,7 @@ public class AiConfig {
         org.springframework.http.client.SimpleClientHttpRequestFactory requestFactory =
                 new org.springframework.http.client.SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(java.time.Duration.ofSeconds(30));
-        requestFactory.setReadTimeout(java.time.Duration.ofSeconds(90));
+        requestFactory.setReadTimeout(java.time.Duration.ofSeconds(180));
 
         org.springframework.web.client.RestClient.Builder restClientBuilder =
                 org.springframework.web.client.RestClient.builder().requestFactory(requestFactory);
@@ -106,6 +106,7 @@ public class AiConfig {
 
         return org.springframework.ai.openai.OpenAiChatModel.builder()
                 .openAiApi(openAiApi)
+                .retryTemplate(org.springframework.retry.support.RetryTemplate.builder().maxAttempts(1).build())
                 .defaultOptions(org.springframework.ai.openai.OpenAiChatOptions.builder()
                         .model(reasoningModel)
                         .build())

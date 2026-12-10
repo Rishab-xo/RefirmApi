@@ -76,6 +76,54 @@ public record PrecedentIndexRecord(
         goodLawStatus = (goodLawStatus != null && !goodLawStatus.isBlank()) ? goodLawStatus : "GOOD_LAW";
     }
 
+    /**
+     * Backward-compatible constructor accepting legacy {@code r2Url} (ignored) for callers/tests
+     * written prior to {@code r2Url} removal.
+     */
+    public PrecedentIndexRecord(
+            String authorityId,
+            String canonicalDedupKey,
+            String parquetDocId,
+            String parquetShard,
+            String enrichmentStatus,
+            String caseTitle,
+            String courtCode,
+            String courtName,
+            int courtTierWeight,
+            String judgmentDate,
+            int decisionYear,
+            String primaryCitation,
+            List<String> equivalentCitations,
+            LegalDomain primaryDomain,
+            List<String> secondaryDomains,
+            List<String> actSectionTuples,
+            List<String> topicSlugs,
+            List<String> issueTags,
+            String supportingPosture,
+            String disposalNature,
+            String twoLineRatio,
+            List<String> legalPropositions,
+            List<String> triggerKeywords,
+            IracBrief iracBrief,
+            boolean hasFullText,
+            String r2ObjectKey,
+            String legacyR2Url,
+            String parserVersion,
+            int citedByCount,
+            Integer benchCount,
+            int hcCitedByCount,
+            String goodLawStatus,
+            String overruledByAuthorityId
+    ) {
+        this(authorityId, canonicalDedupKey, parquetDocId, parquetShard, enrichmentStatus,
+             caseTitle, courtCode, courtName, courtTierWeight, judgmentDate, decisionYear,
+             primaryCitation, equivalentCitations, primaryDomain, secondaryDomains,
+             actSectionTuples, topicSlugs, issueTags, supportingPosture, disposalNature,
+             twoLineRatio, legalPropositions, triggerKeywords, iracBrief,
+             hasFullText, r2ObjectKey, parserVersion, citedByCount,
+             benchCount, hcCitedByCount, goodLawStatus, overruledByAuthorityId);
+    }
+
     public PrecedentIndexRecord(
             String authorityId,
             String canonicalDedupKey,

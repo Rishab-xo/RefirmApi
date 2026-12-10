@@ -496,7 +496,7 @@ class Phase8SecurityAndE2EVerificationTest {
     @Test
     @DisplayName("V4 SQL migration and DatabaseSchemaMigrationConfig stay aligned on nullable workspace_id, columns, indexes, and all 12 IngestionStatus values")
     void schemaConsistencyBetweenV4AndStartupConfig() throws Exception {
-        String v4Sql = Files.readString(Path.of("src/main/resources/db/migration/V4__add_s3_user_document_storage_fields.sql"));
+        String v4Sql = Files.readString(Path.of("src/main/resources/db/migration/V8__add_s3_user_document_storage_fields.sql"));
         String startupSql = Files.readString(Path.of("src/main/java/com/app/refirm/core/config/DatabaseSchemaMigrationConfig.java"));
 
         for (String expected : List.of(

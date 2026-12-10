@@ -152,6 +152,94 @@ public class AuthorityFirewallSanitizer {
         );
     }
 
+    public record FirewallAuditResult(
+            String cleanedText,
+            int unverifiedCitationsStripped,
+            List<String> strippedCitations,
+            int unverifiedDocumentsFlagged,
+            List<String> flaggedDocuments,
+            List<String> unverifiedAuthoritiesFlagged
+    ) {
+        public FirewallAuditResult {
+            strippedCitations = strippedCitations != null ? List.copyOf(strippedCitations) : List.of();
+            flaggedDocuments = flaggedDocuments != null ? List.copyOf(flaggedDocuments) : List.of();
+            unverifiedAuthoritiesFlagged = unverifiedAuthoritiesFlagged != null ? List.copyOf(unverifiedAuthoritiesFlagged) : List.of();
+        }
+
+        public FirewallAuditResult(
+                String cleanedText,
+                int unverifiedCitationsStripped,
+                List<String> strippedCitations,
+                int unverifiedDocumentsFlagged,
+                List<String> flaggedDocuments
+        ) {
+            this(cleanedText, unverifiedCitationsStripped, strippedCitations, unverifiedDocumentsFlagged, flaggedDocuments, List.of());
+        }
+    }
+
+    /**
+     * Audits and sanitizes free-flowing Markdown (Terra pipeline or Drafting v2 blocks),
+     * preserving existing firewall scrubbing behavior while returning structured findings.
+     */
+    public FirewallAuditResult auditAndSanitizeMarkdown(
+            String rawMarkdown,
+            List<StatutePin> allowedStatutes,
+            List<VerifiedPrecedentAuthority> allowedPrecedents,
+            List<WorkspaceDocument> activeEvidenceDocs
+    ) {
+        if (rawMarkdown == null || rawMarkdown.isBlank()) {
+            return new FirewallAuditResult("", 0, List.of(), 0, List.of(), List.of());
+        }
+
+        boolean hasPrecedents = allowedPrecedents != null && !allowedPrecedents.isEmpty();
+        List<String> allowedPrecedentTitles = hasPrecedents
+                ? allowedPrecedents.stream()
+                .map(VerifiedPrecedentAuthority::caseTitleAndCitation)
+                .filter(s -> s != null && !s.isBlank())
+                .toList()
+                : List.of();
+
+        List<String> strippedCitations = new ArrayList<>();
+        List<String> unverifiedAuthoritiesFlagged = new ArrayList<>();
+        String scrubbed = scrubUnverifiedCitations(
+                rawMarkdown, allowedPrecedentTitles, strippedCitations, unverifiedAuthoritiesFlagged
+        );
+
+        boolean hasEvidenceDocs = activeEvidenceDocs != null && !activeEvidenceDocs.isEmpty();
+        Set<String> allowedDocNames = hasEvidenceDocs
+                ? activeEvidenceDocs.stream()
+                .map(d -> d.getFileName() != null ? d.getFileName().toLowerCase() : "")
+                .filter(s -> !s.isBlank())
+                .collect(Collectors.toSet())
+                : Set.of();
+
+        List<String> flaggedDocuments = new ArrayList<>();
+        Pattern docPattern = Pattern.compile("(?i)\\b([a-zA-Z0-9_\\-\\s]{2,40}\\.(?:pdf|txt|docx|doc|csv|xlsx))\\b");
+        Matcher docMatcher = docPattern.matcher(scrubbed);
+        StringBuffer sb = new StringBuffer();
+        while (docMatcher.find()) {
+            String filename = docMatcher.group(1).trim();
+            String lowerFile = filename.toLowerCase();
+            boolean isAllowed = allowedDocNames.stream().anyMatch(d -> d.equals(lowerFile) || d.contains(lowerFile) || lowerFile.contains(d));
+            if (!isAllowed) {
+                flaggedDocuments.add(filename);
+                docMatcher.appendReplacement(sb, "[Unverified document - not found in vault]");
+            } else {
+                docMatcher.appendReplacement(sb, Matcher.quoteReplacement(filename));
+            }
+        }
+        docMatcher.appendTail(sb);
+
+        return new FirewallAuditResult(
+                sb.toString(),
+                strippedCitations.size(),
+                strippedCitations,
+                flaggedDocuments.size(),
+                flaggedDocuments,
+                unverifiedAuthoritiesFlagged
+        );
+    }
+
     /**
      * Sanitizes free-flowing Markdown from the Terra reasoning pipeline.
      * 1. Strips fabricated citations (Fake Corp, XYZ v. ABC, SCC 999) using scrubUnverifiedCitations.
@@ -164,47 +252,7 @@ public class AuthorityFirewallSanitizer {
             List<VerifiedPrecedentAuthority> allowedPrecedents,
             List<WorkspaceDocument> activeEvidenceDocs
     ) {
-        if (rawMarkdown == null || rawMarkdown.isBlank()) {
-            return "";
-        }
-
-        boolean hasPrecedents = allowedPrecedents != null && !allowedPrecedents.isEmpty();
-        List<String> allowedPrecedentTitles = hasPrecedents
-                ? allowedPrecedents.stream()
-                .map(VerifiedPrecedentAuthority::caseTitleAndCitation)
-                .filter(s -> s != null && !s.isBlank())
-                .toList()
-                : List.of();
-
-        // 1. Scrub fabricated citations
-        String scrubbed = scrubUnverifiedCitations(rawMarkdown, allowedPrecedentTitles);
-
-        // 2. Validate document references
-        boolean hasEvidenceDocs = activeEvidenceDocs != null && !activeEvidenceDocs.isEmpty();
-        Set<String> allowedDocNames = hasEvidenceDocs
-                ? activeEvidenceDocs.stream()
-                .map(d -> d.getFileName() != null ? d.getFileName().toLowerCase() : "")
-                .filter(s -> !s.isBlank())
-                .collect(Collectors.toSet())
-                : Set.of();
-
-        // Match filenames like document.pdf, invoice.txt, agreement.docx
-        Pattern docPattern = Pattern.compile("(?i)\\b([a-zA-Z0-9_\\-\\s]{2,40}\\.(?:pdf|txt|docx|doc|csv|xlsx))\\b");
-        Matcher docMatcher = docPattern.matcher(scrubbed);
-        StringBuffer sb = new StringBuffer();
-        while (docMatcher.find()) {
-            String filename = docMatcher.group(1).trim();
-            String lowerFile = filename.toLowerCase();
-            boolean isAllowed = allowedDocNames.stream().anyMatch(d -> d.equals(lowerFile) || d.contains(lowerFile) || lowerFile.contains(d));
-            if (!isAllowed) {
-                docMatcher.appendReplacement(sb, "[Unverified document - not found in vault]");
-            } else {
-                docMatcher.appendReplacement(sb, Matcher.quoteReplacement(filename));
-            }
-        }
-        docMatcher.appendTail(sb);
-
-        return sb.toString();
+        return auditAndSanitizeMarkdown(rawMarkdown, allowedStatutes, allowedPrecedents, activeEvidenceDocs).cleanedText();
     }
 
     public static boolean isObviouslyFabricated(String citation) {
@@ -243,6 +291,19 @@ public class AuthorityFirewallSanitizer {
     }
 
     private String scrubUnverifiedCitations(String text, List<String> allowedTitles) {
+        return scrubUnverifiedCitations(text, allowedTitles, null, null);
+    }
+
+    private String scrubUnverifiedCitations(String text, List<String> allowedTitles, List<String> strippedCollector) {
+        return scrubUnverifiedCitations(text, allowedTitles, strippedCollector, null);
+    }
+
+    private String scrubUnverifiedCitations(
+            String text,
+            List<String> allowedTitles,
+            List<String> strippedCollector,
+            List<String> unverifiedAuthoritiesCollector
+    ) {
         if (text == null || text.isBlank()) {
             return text;
         }
@@ -273,6 +334,9 @@ public class AuthorityFirewallSanitizer {
 
             // 1. If match is obviously fabricated, strip and withhold it
             if (isObviouslyFabricated(match)) {
+                if (strippedCollector != null) {
+                    strippedCollector.add(match.trim());
+                }
                 matcher.appendReplacement(sb, "[Authority citation withheld - unverified placeholder]");
                 continue;
             }
@@ -290,6 +354,16 @@ public class AuthorityFirewallSanitizer {
 
             if (allowed) {
                 matcher.appendReplacement(sb, Matcher.quoteReplacement(match));
+            } else if (unverifiedAuthoritiesCollector != null) {
+                String trimmed = match.trim();
+                if (!trimmed.isEmpty() && !unverifiedAuthoritiesCollector.contains(trimmed)) {
+                    unverifiedAuthoritiesCollector.add(trimmed);
+                }
+                if (alreadyCarriesUnverifiedBadge(workingText, match, matcher.end())) {
+                    matcher.appendReplacement(sb, Matcher.quoteReplacement(match));
+                } else {
+                    matcher.appendReplacement(sb, Matcher.quoteReplacement(match + " " + BADGE_VERIFY_REPORTED));
+                }
             } else {
                 // Tier B landmark authority: preserve it cleanly!
                 matcher.appendReplacement(sb, Matcher.quoteReplacement(match));
@@ -304,6 +378,23 @@ public class AuthorityFirewallSanitizer {
         }
 
         return result;
+    }
+
+    private static boolean alreadyCarriesUnverifiedBadge(String workingText, String match, int matchEnd) {
+        String lowerMatch = match.toLowerCase(Locale.ROOT);
+        if (lowerMatch.contains(BADGE_VERIFY_REPORTED.toLowerCase(Locale.ROOT))
+                || lowerMatch.contains("(verify pin-cite before hearing)")) {
+            return true;
+        }
+        if (matchEnd >= workingText.length()) {
+            return false;
+        }
+        String tail = workingText.substring(matchEnd);
+        Matcher boundary = Pattern.compile("(?i)(?:\\r|\\n|;|\\.\\s|\\s+(?:v\\.|vs\\.|versus)\\s+)").matcher(tail);
+        String sameClause = boundary.find() ? tail.substring(0, boundary.start()) : tail;
+        String lowerClause = sameClause.toLowerCase(Locale.ROOT);
+        return lowerClause.contains(BADGE_VERIFY_REPORTED.toLowerCase(Locale.ROOT))
+                || lowerClause.contains("(verify pin-cite before hearing)");
     }
 }
  

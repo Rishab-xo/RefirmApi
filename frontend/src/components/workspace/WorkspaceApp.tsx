@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Calendar, FileText, Plus, RotateCcw } from 'lucide-react';
+import { ArrowRight, FileText, Plus, RotateCcw } from 'lucide-react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   useCallback,
@@ -40,6 +40,7 @@ import {
   type TaskCard,
   type WorkspaceView,
 } from '@/lib/workspaces/view';
+import { CaseTrackingDashboard } from './CaseTrackingDashboard';
 import { ChatStudio } from './ChatStudio';
 import { MatterDashboard } from './MatterDashboard';
 import type { PromptState } from './PromptState';
@@ -70,6 +71,8 @@ export function WorkspaceApp() {
     workspacesLoading,
     workspacesError,
     reloadWorkspaces,
+    trackedCasesByWorkspaceId,
+    trackedCasesLoading,
     openNewMatterDialog,
     setActiveMatterTitle,
     setTemporaryBanner,
@@ -398,9 +401,32 @@ export function WorkspaceApp() {
             onCardAction={handleCardAction}
           />
         );
-      case 'matter':
       case 'case-tracking': {
-        const isTracking = view === 'case-tracking';
+        if (workspacesError && workspaces.length === 0) {
+          return (
+            <WorkspaceErrorState
+              title="Matters could not be loaded"
+              text={workspacesError}
+              onRetry={reloadWorkspaces}
+            />
+          );
+        }
+        if (workspacesLoading && workspaces.length === 0) {
+          return <WorkspaceLoading />;
+        }
+        return (
+          <CaseTrackingDashboard
+            matters={mattersOnly}
+            selectedWorkspaceId={workspaceId}
+            trackedCasesByWorkspaceId={trackedCasesByWorkspaceId}
+            loadingCases={trackedCasesLoading}
+            onShowAllMatters={() => go('case-tracking', null)}
+            onOpenMatterOverview={(id) => go('matter', id)}
+            onCreateMatter={() => openNewMatterDialog(null)}
+          />
+        );
+      }
+      case 'matter': {
         if (!workspaceId) {
           if (workspacesError && workspaces.length === 0) {
             return (
@@ -420,12 +446,10 @@ export function WorkspaceApp() {
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                   <div className="min-w-0">
                     <h1 className="font-display text-2xl font-semibold tracking-tight text-[#111110] sm:text-[28px]">
-                      {isTracking ? 'Case Tracking' : 'Matters'}
+                      Matters
                     </h1>
                     <p className="mt-1 text-sm text-[#3A3A3A]/75">
-                      {isTracking
-                        ? 'View linked CNR court records and upcoming hearing dates inside a matter.'
-                        : 'Matters keep the chats, files, drafts and authorities for one case together.'}
+                      Matters keep the chats, files, drafts and authorities for one case together.
                     </p>
                   </div>
 
@@ -444,19 +468,9 @@ export function WorkspaceApp() {
                     <StateView
                       kind="empty"
                       accentIcon
-                      icon={
-                        isTracking ? (
-                          <Calendar size={24} aria-hidden="true" />
-                        ) : (
-                          <MatterDossierIcon size={24} aria-hidden="true" />
-                        )
-                      }
-                      title={isTracking ? 'No matters to track yet' : 'No matters yet'}
-                      text={
-                        isTracking
-                          ? 'Create a matter first to view linked CNR court records and hearing dates.'
-                          : 'Create a matter to keep its chats, files, drafts and authorities in one place.'
-                      }
+                      icon={<MatterDossierIcon size={24} aria-hidden="true" />}
+                      title="No matters yet"
+                      text="Create a matter to keep its chats, files, drafts and authorities in one place."
                       action={
                         <button
                           type="button"
@@ -480,11 +494,7 @@ export function WorkspaceApp() {
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FBE4D6]/85 text-[#963417]">
-                            {isTracking ? (
-                              <Calendar size={18} aria-hidden="true" />
-                            ) : (
-                              <MatterDossierIcon size={18} aria-hidden="true" />
-                            )}
+                            <MatterDossierIcon size={18} aria-hidden="true" />
                           </span>
                           <div className="min-w-0">
                             <div className="truncate text-sm font-semibold text-[#111110]">

@@ -20,6 +20,15 @@ import java.util.UUID;
 @Repository
 public interface WorkspaceDocumentRepository extends JpaRepository<WorkspaceDocument, UUID> {
 
+    interface OrderUpload {
+        UUID getDocumentId();
+        UUID getWorkspaceId();
+        String getFileName();
+        Instant getCreatedAt();
+    }
+    List<OrderUpload> findByClerkUserIdAndDocumentTypeOrderByCreatedAtDesc(
+            String clerkUserId, com.app.refirm.workspace.domain.DocumentType documentType);
+
     @Query("SELECT d FROM WorkspaceDocument d WHERE d.ingestionStatus = :status AND COALESCE(d.updatedAt, d.createdAt) < :cutoff")
     List<WorkspaceDocument> findStaleDocumentsByStatusBefore(
             @Param("status") IngestionStatus status,

@@ -1,6 +1,7 @@
 package com.app.refirm.workspace.service;
 
 import com.app.refirm.rules.evaluation.ExtractedFactsDTO;
+import com.app.refirm.triage.domain.ChronologyEvent;
 import com.app.refirm.triage.domain.EntityRole;
 import com.app.refirm.triage.domain.ExtractedFacts;
 import com.app.refirm.triage.domain.FinancialRole;
@@ -11,6 +12,7 @@ import com.app.refirm.workspace.controller.dto.CreateUploadUrlRequest;
 import com.app.refirm.workspace.controller.dto.PresignedUploadUrlResponse;
 import com.app.refirm.workspace.controller.dto.WorkspaceDocumentDTO;
 import com.app.refirm.workspace.domain.CaseFactLedger;
+import com.app.refirm.workspace.domain.DocumentExtractedSnapshot;
 import com.app.refirm.workspace.domain.DocumentIngestionTelemetry;
 import com.app.refirm.workspace.domain.DocumentOkfManifest;
 import com.app.refirm.workspace.domain.DocumentType;
@@ -48,6 +50,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -87,6 +91,7 @@ public class WorkspaceAsyncIngestionService {
     private final WorkspaceStoragePort storagePort;
     private final StorageObjectDeleter storageObjectDeleter;
     private final TransactionOperations transactionOperations;
+    private final WorkspaceFactProposalService factProposalService;
     private final long presignExpirySeconds;
     private final ExecutorService ingestionExecutor;
     private final boolean ownsExecutor;
@@ -105,7 +110,8 @@ public class WorkspaceAsyncIngestionService {
             @Autowired(required = false) WorkspaceStoragePort storagePort,
             @Autowired(required = false) StorageObjectDeleter storageObjectDeleter,
             @Autowired(required = false) TransactionOperations transactionOperations,
-            @Value("${app.storage.r2.workspace.presign-expiry-seconds:900}") long presignExpirySeconds
+            @Value("${app.storage.r2.workspace.presign-expiry-seconds:900}") long presignExpirySeconds,
+            @Autowired(required = false) WorkspaceFactProposalService factProposalService
     ) {
         this(
                 workspaceRepository,
@@ -126,7 +132,8 @@ public class WorkspaceAsyncIngestionService {
                     t.setDaemon(true);
                     return t;
                 }),
-                true
+                true,
+                factProposalService
         );
     }
 
@@ -147,6 +154,30 @@ public class WorkspaceAsyncIngestionService {
             ExecutorService ingestionExecutor,
             boolean ownsExecutor
     ) {
+        this(workspaceRepository, documentRepository, pageRepository, factReconcilerService,
+                pageExtractor, qualityGate, okfIndexer, pageEmbeddingService, orchestratorService,
+                storagePort, storageObjectDeleter, transactionOperations, presignExpirySeconds,
+                ingestionExecutor, ownsExecutor, null);
+    }
+
+    public WorkspaceAsyncIngestionService(
+            LegalWorkspaceRepository workspaceRepository,
+            WorkspaceDocumentRepository documentRepository,
+            WorkspaceDocumentPageRepository pageRepository,
+            FactReconcilerService factReconcilerService,
+            DocumentPageExtractor pageExtractor,
+            OcrQualityGate qualityGate,
+            DocumentOkfIndexer okfIndexer,
+            WorkspacePageEmbeddingService pageEmbeddingService,
+            WorkspaceOrchestratorService orchestratorService,
+            WorkspaceStoragePort storagePort,
+            StorageObjectDeleter storageObjectDeleter,
+            TransactionOperations transactionOperations,
+            long presignExpirySeconds,
+            ExecutorService ingestionExecutor,
+            boolean ownsExecutor,
+            WorkspaceFactProposalService factProposalService
+    ) {
         this.workspaceRepository = workspaceRepository;
         this.documentRepository = documentRepository;
         this.pageRepository = pageRepository;
@@ -159,6 +190,7 @@ public class WorkspaceAsyncIngestionService {
         this.storagePort = storagePort;
         this.storageObjectDeleter = storageObjectDeleter;
         this.transactionOperations = transactionOperations;
+        this.factProposalService = factProposalService;
         this.presignExpirySeconds = presignExpirySeconds > 0 ? presignExpirySeconds : 900L;
         this.ingestionExecutor = ingestionExecutor;
         this.ownsExecutor = ownsExecutor;
@@ -409,6 +441,14 @@ public class WorkspaceAsyncIngestionService {
                         ? indexingOutput.manifest()
                         : DocumentOkfManifest.empty());
                 doc.setStructuredSummary(indexingOutput != null ? indexingOutput.summary() : null);
+                if (indexingOutput != null && (indexingOutput.extractedFacts() != null || indexingOutput.ruleFacts() != null)) {
+                    doc.setExtractedFactsSnapshot(new DocumentExtractedSnapshot(
+                            indexingOutput.extractedFacts(),
+                            indexingOutput.ruleFacts(),
+                            indexingOutput.fieldSourcePages(),
+                            indexingOutput.fieldExcerpts()
+                    ));
+                }
                 doc.setIngestionTelemetry(telemetry);
                 doc.setUpdatedAt(Instant.now());
                 documentRepository.save(doc);
@@ -419,7 +459,15 @@ public class WorkspaceAsyncIngestionService {
 
                 if (effectiveType != DocumentType.JUDGMENT_PRECEDENT && indexingOutput != null
                         && (indexingOutput.extractedFacts() != null || indexingOutput.ruleFacts() != null)) {
-                    reconcileLockedWorkspace(workspace, indexingOutput.extractedFacts(), indexingOutput.ruleFacts());
+                    reconcileLockedWorkspace(
+                            workspace,
+                            doc.getDocumentId(),
+                            doc.getFileName(),
+                            indexingOutput.extractedFacts(),
+                            indexingOutput.ruleFacts(),
+                            indexingOutput.fieldSourcePages(),
+                            indexingOutput.fieldExcerpts()
+                    );
                 }
                 return persisted;
             });
@@ -529,6 +577,7 @@ public class WorkspaceAsyncIngestionService {
             doc.setIncludedInCaseContext(true);
             doc.setOkfManifest(cachedDoc.getOkfManifest() != null ? cachedDoc.getOkfManifest() : DocumentOkfManifest.empty());
             doc.setStructuredSummary(cachedDoc.getStructuredSummary());
+            doc.setExtractedFactsSnapshot(cachedDoc.getExtractedFactsSnapshot());
             doc.setIngestionTelemetry(cachedDoc.getIngestionTelemetry());
             doc.setUpdatedAt(Instant.now());
             documentRepository.save(doc);
@@ -548,20 +597,34 @@ public class WorkspaceAsyncIngestionService {
                 pageRepository.saveAll(clonedPages);
             }
 
-            if (effectiveType != DocumentType.JUDGMENT_PRECEDENT && cachedDoc.getOkfManifest() != null
-                    && cachedDoc.getOkfManifest().keyEntities() != null
-                    && !cachedDoc.getOkfManifest().keyEntities().isEmpty()) {
-                List<PartyEntity> entities = cachedDoc.getOkfManifest().keyEntities().stream()
-                        .filter(e -> e != null && !e.isBlank())
-                        .map(e -> new PartyEntity(e.trim(), EntityRole.OPPOSITE_PARTY, RelationshipType.OPPOSING_ENTITY, FinancialRole.NONE))
-                        .toList();
-                if (!entities.isEmpty()) {
-                    ExtractedFacts ef = new ExtractedFacts(
-                            workspace.getPrimaryDomain() != null ? workspace.getPrimaryDomain() : LegalDomain.UNKNOWN,
-                            null, null, entities, List.of(), 0.0
+            if (effectiveType != DocumentType.JUDGMENT_PRECEDENT) {
+                DocumentExtractedSnapshot snapshot = cachedDoc.getExtractedFactsSnapshot();
+                if (snapshot != null && (snapshot.extractedFacts() != null || snapshot.ruleEvaluationFacts() != null)) {
+                    reconcileLockedWorkspace(
+                            workspace,
+                            doc.getDocumentId(),
+                            doc.getFileName(),
+                            snapshot.extractedFacts(),
+                            snapshot.ruleEvaluationFacts(),
+                            snapshot.fieldSourcePages(),
+                            snapshot.fieldExcerpts()
                     );
-                    ExtractedFactsDTO rf = new ExtractedFactsDTO(null, null, null, entities.get(0).name(), null);
-                    reconcileLockedWorkspace(workspace, ef, rf);
+                } else if (cachedDoc.getStructuredSummary() != null
+                        && cachedDoc.getStructuredSummary().chronologyOfEvents() != null
+                        && !cachedDoc.getStructuredSummary().chronologyOfEvents().isEmpty()) {
+                    List<ChronologyEvent> chron = cachedDoc.getStructuredSummary().chronologyOfEvents().stream()
+                            .filter(Objects::nonNull)
+                            .map(String::trim)
+                            .filter(s -> !s.isBlank())
+                            .map(s -> new ChronologyEvent(null, s, doc.getDocumentId(), doc.getFileName(), null))
+                            .toList();
+                    if (!chron.isEmpty()) {
+                        ExtractedFacts fallback = new ExtractedFacts(
+                                workspace.getPrimaryDomain() != null ? workspace.getPrimaryDomain() : LegalDomain.UNKNOWN,
+                                null, null, List.of(), List.of(), 0.0, chron, List.of(), null, null, null, null
+                        );
+                        reconcileLockedWorkspace(workspace, doc.getDocumentId(), doc.getFileName(), fallback, null, Map.of(), Map.of());
+                    }
                 }
             }
             return effectiveStorageKey;
@@ -615,9 +678,22 @@ public class WorkspaceAsyncIngestionService {
 
     private void reconcileLockedWorkspace(
             LegalWorkspace workspace,
+            UUID documentId,
+            String fileName,
             ExtractedFacts extractedFacts,
-            ExtractedFactsDTO ruleFacts
+            ExtractedFactsDTO ruleFacts,
+            Map<String, Integer> fieldSourcePages,
+            Map<String, String> fieldExcerpts
     ) {
+        if (factProposalService != null) {
+            factProposalService.reconcileAndPersist(
+                    workspace,
+                    extractedFacts,
+                    ruleFacts,
+                    new FactReconcilerService.FactSourceContext(documentId, fileName, fieldSourcePages, fieldExcerpts)
+            );
+            return;
+        }
         if (factReconcilerService == null) {
             return;
         }

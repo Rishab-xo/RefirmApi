@@ -1,5 +1,12 @@
 package com.app.refirm.templates.entity;
 
+import com.app.refirm.arguments.entity.WorkspaceArgumentSheet;
+import com.app.refirm.templates.domain.CourtFormatProfile;
+import com.app.refirm.templates.domain.DocumentBlock;
+import com.app.refirm.templates.domain.DraftPopulationStatus;
+import com.app.refirm.templates.domain.DraftSourceType;
+import com.app.refirm.templates.domain.DraftVerificationReport;
+import com.app.refirm.workspace.entity.LegalWorkspace;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -34,8 +41,11 @@ public class WorkspaceDraft implements Persistable<UUID> {
     @Column(name = "clerk_user_id", nullable = false)
     private String clerkUserId;
 
-    @Column(name = "template_id", nullable = false)
+    @Column(name = "template_id")
     private String templateId;
+
+    @Column(name = "source_storage_object_key", length = 512)
+    private String sourceStorageObjectKey;
 
     @Column(name = "title", nullable = false)
     private String title;
@@ -76,6 +86,44 @@ public class WorkspaceDraft implements Persistable<UUID> {
 
     @Column(name = "rendered_markdown", columnDefinition = "TEXT", nullable = false)
     private String renderedMarkdown;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "document_blocks", columnDefinition = "jsonb")
+    private List<DocumentBlock> documentBlocks;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source_type", nullable = false, length = 32)
+    private DraftSourceType sourceType = DraftSourceType.TEMPLATE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "court_format_profile", nullable = false, length = 32)
+    private CourtFormatProfile courtFormatProfile = CourtFormatProfile.DISTRICT_STANDARD;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "population_status", nullable = false, length = 24)
+    private DraftPopulationStatus populationStatus = DraftPopulationStatus.IDLE;
+
+    @Column(name = "population_error", columnDefinition = "TEXT")
+    private String populationError;
+
+    @Column(name = "source_fact_ledger_version")
+    private Integer sourceFactLedgerVersion;
+
+    @Column(name = "source_argument_sheet_version")
+    private Integer sourceArgumentSheetVersion;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "verification_report", columnDefinition = "jsonb")
+    private DraftVerificationReport verificationReport;
+
+    public boolean isStaleComparedTo(LegalWorkspace workspace, WorkspaceArgumentSheet latestSheet) {
+        if (workspace != null && workspace.getFactLedger() != null && sourceFactLedgerVersion != null
+                && workspace.getFactLedger().version() > sourceFactLedgerVersion) {
+            return true;
+        }
+        return latestSheet != null && sourceArgumentSheetVersion != null
+                && latestSheet.getVersion() > sourceArgumentSheetVersion;
+    }
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();

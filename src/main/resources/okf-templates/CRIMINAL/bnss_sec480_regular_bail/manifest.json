@@ -5,8 +5,8 @@
   "primaryDomain": "CRIMINAL",
   "targetPerspective": "OPPOSITE_PARTY_RESPONDENT",
   "stage": "ORIGINAL_FILING",
-  "whenToUse": "Use when an accused has been arrested and remanded to judicial custody, seeking regular bail under Section 480 or Section 483 BNSS, 2023 before Magistrate, Sessions or High Court.",
-  "variantComparisonNote": "Post-arrest regular bail petition. Distinct from pre-arrest anticipatory bail under Section 482 BNSS and default bail under Section 187 BNSS.",
+  "whenToUse": "Use when an accused has been arrested and remanded to judicial custody, seeking regular bail before a Magistrate's Court under Section 480 BNSS, 2023 (use bnss_sec483_regular_bail when applying before Sessions Court or High Court under Section 483 BNSS).",
+  "variantComparisonNote": "Magistrate-level post-arrest regular bail petition under Section 480 BNSS. Use bnss_sec483_regular_bail for Sessions Court / High Court regular bail, bnss_sec482_anticipatory_bail for pre-arrest bail, and Section 187 BNSS for default bail.",
   "youWillNeed": "Copy of FIR, remand orders, arrest memo, proof of medical ailments/age, local solvent surety documents.",
   "legalBasis": "Sections 480, 483 Bharatiya Nagarik Suraksha Sanhita, 2023 (BNSS); P. Chidambaram v. CBI (2019); Sanjay Chandra v. CBI (2012).",
   "triggerKeywords": [
