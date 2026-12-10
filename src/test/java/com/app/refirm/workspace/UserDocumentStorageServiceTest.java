@@ -1,5 +1,18 @@
 package com.app.refirm.workspace;
 
+import com.app.refirm.upload.entity.UploadSession;
+import com.app.refirm.upload.exception.UploadValidationException;
+import com.app.refirm.upload.policy.DefaultUploadPolicy;
+import com.app.refirm.upload.policy.UploadPolicy;
+import com.app.refirm.upload.repository.UploadSessionRepository;
+import com.app.refirm.upload.service.DefaultUniversalUploadService;
+import com.app.refirm.upload.service.UniversalUploadService;
+import com.app.refirm.upload.validation.BasicFileValidator;
+import com.app.refirm.upload.validation.ContentTypeMagicBytesValidator;
+import com.app.refirm.upload.validation.DocxFileValidator;
+import com.app.refirm.upload.validation.PdfFileValidator;
+import com.app.refirm.upload.validation.UploadValidationPipeline;
+import com.app.refirm.upload.validation.ValidationErrorCode;
 import com.app.refirm.workspace.controller.dto.DocumentDownloadUrlResponse;
 import com.app.refirm.workspace.controller.dto.InitiateDocumentUploadRequest;
 import com.app.refirm.workspace.controller.dto.InitiateDocumentUploadResponse;
@@ -11,16 +24,23 @@ import com.app.refirm.workspace.entity.WorkspaceDocument;
 import com.app.refirm.workspace.repository.LegalWorkspaceRepository;
 import com.app.refirm.workspace.repository.WorkspaceDocumentRepository;
 import com.app.refirm.workspace.service.DocumentStorageException;
+import com.app.refirm.workspace.service.DocumentStorageKeys;
 import com.app.refirm.workspace.service.StorageObjectNotFoundException;
 import com.app.refirm.workspace.service.UserDocumentStorageService;
 import com.app.refirm.workspace.service.WorkspaceAsyncIngestionService;
 import com.app.refirm.workspace.service.WorkspaceStoragePort;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
@@ -30,6 +50,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -46,20 +68,25 @@ class UserDocumentStorageServiceTest {
 
     private LegalWorkspaceRepository workspaceRepository;
     private WorkspaceDocumentRepository documentRepository;
+    private UploadSessionRepository uploadSessionRepository;
     private WorkspaceStoragePort storagePort;
     private WorkspaceAsyncIngestionService asyncIngestionService;
+    private UniversalUploadService universalUploadService;
     private UserDocumentStorageService service;
     private Map<UUID, WorkspaceDocument> inMemoryDocs;
+    private Map<UUID, UploadSession> inMemorySessions;
     private AtomicInteger saveCount;
 
     @BeforeEach
     void setUp() {
         workspaceRepository = mock(LegalWorkspaceRepository.class);
         documentRepository = mock(WorkspaceDocumentRepository.class);
+        uploadSessionRepository = mock(UploadSessionRepository.class);
         storagePort = mock(WorkspaceStoragePort.class);
         asyncIngestionService = mock(WorkspaceAsyncIngestionService.class);
 
         inMemoryDocs = new ConcurrentHashMap<>();
+        inMemorySessions = new ConcurrentHashMap<>();
         saveCount = new AtomicInteger(0);
 
         when(storagePort.isConfigured()).thenReturn(true);
@@ -67,9 +94,38 @@ class UserDocumentStorageServiceTest {
         when(storagePort.generatePresignedPutUrl(anyString(), anyString(), anyLong(), any(Duration.class)))
                 .thenAnswer(inv -> new WorkspaceStoragePort.PresignedUpload(
                         "https://s3.ap-south-1.amazonaws.com/" + BUCKET + "/" + inv.getArgument(0) + "?X-Amz-Signature=abc",
-                        Map.of("Content-Type", inv.getArgument(1)),
+                        Map.of(
+                                "Content-Type", inv.getArgument(1),
+                                "Content-Length", String.valueOf((Long) inv.getArgument(2))
+                        ),
                         900L
                 ));
+
+        when(uploadSessionRepository.save(any(UploadSession.class))).thenAnswer(inv -> {
+            UploadSession session = inv.getArgument(0);
+            inMemorySessions.put(session.getUploadSessionId(), session);
+            return session;
+        });
+        when(uploadSessionRepository.findByUploadSessionIdAndClerkUserId(any(UUID.class), anyString()))
+                .thenAnswer(inv -> {
+                    UUID id = inv.getArgument(0);
+                    String userId = inv.getArgument(1);
+                    UploadSession session = inMemorySessions.get(id);
+                    return (session != null && userId.equals(session.getClerkUserId()))
+                            ? Optional.of(session)
+                            : Optional.empty();
+                });
+
+        UploadPolicy uploadPolicy = new DefaultUploadPolicy(MAX_BYTES, 900L, 1800L);
+        UploadValidationPipeline validationPipeline = new UploadValidationPipeline(List.of(
+                new BasicFileValidator(uploadPolicy),
+                new ContentTypeMagicBytesValidator(),
+                new PdfFileValidator(),
+                new DocxFileValidator()
+        ));
+        universalUploadService = new DefaultUniversalUploadService(
+                uploadSessionRepository, storagePort, uploadPolicy, validationPipeline, null
+        );
 
         when(documentRepository.save(any(WorkspaceDocument.class))).thenAnswer(inv -> {
             saveCount.incrementAndGet();
@@ -141,6 +197,7 @@ class UserDocumentStorageServiceTest {
                 documentRepository,
                 storagePort,
                 asyncIngestionService,
+                universalUploadService,
                 null,
                 900L,
                 MAX_BYTES
@@ -148,7 +205,7 @@ class UserDocumentStorageServiceTest {
     }
 
     @Test
-    @DisplayName("Initiates independent document upload with workspace_id=NULL and canonical S3 key")
+    @DisplayName("Initiates independent document upload via staging key while preserving canonical permanent key on document")
     void initiatesIndependentDocumentUpload() {
         InitiateDocumentUploadRequest req = new InitiateDocumentUploadRequest(
                 "notes.pdf", "application/pdf", 2048L, null, DocumentType.EVIDENCE_OTHER
@@ -157,27 +214,30 @@ class UserDocumentStorageServiceTest {
         InitiateDocumentUploadResponse resp = service.initiateUpload(USER_1, req);
 
         assertNotNull(resp.documentId());
-        String expectedKey = "users/" + USER_1 + "/documents/" + resp.documentId() + "/original";
-        assertEquals(expectedKey, resp.storageKey());
-        assertTrue(resp.uploadUrl().contains(expectedKey));
+        String expectedPermanentKey = "users/" + USER_1 + "/documents/" + resp.documentId() + "/original";
+        assertTrue(DocumentStorageKeys.isStagingRawKey(resp.storageKey()));
+        assertTrue(resp.storageKey().startsWith("staging/" + USER_1 + "/"));
+        assertTrue(resp.uploadUrl().contains(resp.storageKey()));
         assertEquals(900L, resp.expiresInSeconds());
         assertEquals("application/pdf", resp.requiredHeaders().get("Content-Type"));
+        assertEquals("2048", resp.requiredHeaders().get("Content-Length"));
 
         WorkspaceDocument saved = inMemoryDocs.get(resp.documentId());
         assertNotNull(saved);
+        assertNotNull(saved.getUploadSessionId());
         assertNull(saved.getWorkspaceId());
         assertEquals(USER_1, saved.getClerkUserId());
         assertEquals("notes.pdf", saved.getFileName());
         assertEquals("application/pdf", saved.getMimeType());
         assertEquals(2048L, saved.getFileSizeBytes());
         assertEquals(BUCKET, saved.getStorageBucket());
-        assertEquals(expectedKey, saved.getStorageObjectKey());
+        assertEquals(expectedPermanentKey, saved.getStorageObjectKey());
         assertEquals(IngestionStatus.UPLOADING, saved.getIngestionStatus());
         assertFalse(saved.isIncludedInCaseContext());
     }
 
     @Test
-    @DisplayName("Initiates Matter-linked document upload without embedding workspaceId into S3 key")
+    @DisplayName("Initiates Matter-linked document upload without embedding workspaceId into S3 keys")
     void initiatesMatterLinkedDocumentUpload() {
         UUID workspaceId = UUID.randomUUID();
         LegalWorkspace ws = new LegalWorkspace();
@@ -191,11 +251,12 @@ class UserDocumentStorageServiceTest {
 
         InitiateDocumentUploadResponse resp = service.initiateUpload(USER_1, req);
 
-        String expectedKey = "users/" + USER_1 + "/documents/" + resp.documentId() + "/original";
-        assertEquals(expectedKey, resp.storageKey());
+        String expectedPermanentKey = "users/" + USER_1 + "/documents/" + resp.documentId() + "/original";
+        assertTrue(DocumentStorageKeys.isStagingRawKey(resp.storageKey()));
         assertFalse(resp.storageKey().contains(workspaceId.toString()));
 
         WorkspaceDocument saved = inMemoryDocs.get(resp.documentId());
+        assertEquals(expectedPermanentKey, saved.getStorageObjectKey());
         assertEquals(workspaceId, saved.getWorkspaceId());
         assertEquals(USER_1, saved.getClerkUserId());
         assertEquals(DocumentType.CONTRACT_AGREEMENT, saved.getDocumentType());
@@ -273,67 +334,75 @@ class UserDocumentStorageServiceTest {
     }
 
     @Test
-    @DisplayName("Confirms Matter PDF via S3 existence + HEAD, sets PENDING, enqueues async ingestion, and is idempotent")
-    void confirmsMatterPdfIdempotently() {
+    @DisplayName("Confirms Matter PDF via UniversalUploadService (staging -> validate -> CopyObject -> permanent), sets PENDING, and is idempotent")
+    void confirmsMatterPdfIdempotently() throws Exception {
         UUID workspaceId = UUID.randomUUID();
         LegalWorkspace ws = new LegalWorkspace();
         ws.setWorkspaceId(workspaceId);
         ws.setClerkUserId(USER_1);
         when(workspaceRepository.findByWorkspaceIdAndClerkUserId(workspaceId, USER_1)).thenReturn(Optional.of(ws));
 
+        byte[] pdfBytes = createValidPdfBytes();
         InitiateDocumentUploadResponse init = service.initiateUpload(USER_1,
-                new InitiateDocumentUploadRequest("bail.pdf", "application/pdf", 2048L, workspaceId, null));
+                new InitiateDocumentUploadRequest("bail.pdf", "application/pdf", (long) pdfBytes.length, workspaceId, null));
 
-        when(storagePort.exists(init.storageKey())).thenReturn(true);
+        String permanentKey = "users/" + USER_1 + "/documents/" + init.documentId() + "/original";
         when(storagePort.headObject(init.storageKey()))
-                .thenReturn(new WorkspaceStoragePort.StoredObjectHead(2048L, "application/pdf"));
+                .thenReturn(new WorkspaceStoragePort.StoredObjectHead(pdfBytes.length, "application/pdf", "\"etag-1\""));
+        when(storagePort.downloadBytes(init.storageKey())).thenReturn(pdfBytes);
 
         UserDocumentResponse first = service.confirmUpload(USER_1, init.documentId());
         assertEquals(IngestionStatus.PENDING, first.ingestionStatus());
+        verify(storagePort).copyObject(init.storageKey(), permanentKey);
+        verify(storagePort).deleteObject(init.storageKey());
         verify(asyncIngestionService, times(1)).enqueueConfirmedDocument(workspaceId, init.documentId(), USER_1);
 
         int docsBeforeRepeat = inMemoryDocs.size();
         int savesBeforeRepeat = saveCount.get();
 
-        // Repeated confirmation must not create duplicates or re-enqueue ingestion
+        // Repeated confirmation must not create duplicates, re-copy, or re-enqueue ingestion
         UserDocumentResponse second = service.confirmUpload(USER_1, init.documentId());
         UserDocumentResponse third = service.confirmUpload(USER_1, init.documentId());
         assertEquals(IngestionStatus.PENDING, second.ingestionStatus());
         assertEquals(IngestionStatus.PENDING, third.ingestionStatus());
         assertEquals(docsBeforeRepeat, inMemoryDocs.size());
         assertEquals(savesBeforeRepeat, saveCount.get());
+        verify(storagePort, times(1)).copyObject(init.storageKey(), permanentKey);
         verify(asyncIngestionService, times(1)).enqueueConfirmedDocument(workspaceId, init.documentId(), USER_1);
     }
 
     @Test
     @DisplayName("Confirms Office files and independent documents to READY without triggering unsupported OCR")
-    void confirmsOfficeAndIndependentDocumentsToReady() {
+    void confirmsOfficeAndIndependentDocumentsToReady() throws Exception {
         UUID workspaceId = UUID.randomUUID();
         LegalWorkspace ws = new LegalWorkspace();
         ws.setWorkspaceId(workspaceId);
         ws.setClerkUserId(USER_1);
         when(workspaceRepository.findByWorkspaceIdAndClerkUserId(workspaceId, USER_1)).thenReturn(Optional.of(ws));
 
+        byte[] docxBytes = createValidDocxBytes();
+        String docxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
         InitiateDocumentUploadResponse officeInit = service.initiateUpload(USER_1,
                 new InitiateDocumentUploadRequest(
                         "draft.docx",
-                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                        1024L,
+                        docxMime,
+                        (long) docxBytes.length,
                         workspaceId,
                         null
                 ));
-        when(storagePort.exists(officeInit.storageKey())).thenReturn(true);
         when(storagePort.headObject(officeInit.storageKey()))
-                .thenReturn(new WorkspaceStoragePort.StoredObjectHead(1024L, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
+                .thenReturn(new WorkspaceStoragePort.StoredObjectHead(docxBytes.length, docxMime, "\"etag-docx\""));
+        when(storagePort.downloadBytes(officeInit.storageKey())).thenReturn(docxBytes);
 
         UserDocumentResponse officeResp = service.confirmUpload(USER_1, officeInit.documentId());
         assertEquals(IngestionStatus.READY, officeResp.ingestionStatus());
 
+        byte[] pdfBytes = createValidPdfBytes();
         InitiateDocumentUploadResponse indieInit = service.initiateUpload(USER_1,
-                new InitiateDocumentUploadRequest("profile.pdf", "application/pdf", 3072L, null, null));
-        when(storagePort.exists(indieInit.storageKey())).thenReturn(true);
+                new InitiateDocumentUploadRequest("profile.pdf", "application/pdf", (long) pdfBytes.length, null, null));
         when(storagePort.headObject(indieInit.storageKey()))
-                .thenReturn(new WorkspaceStoragePort.StoredObjectHead(3072L, "application/pdf"));
+                .thenReturn(new WorkspaceStoragePort.StoredObjectHead(pdfBytes.length, "application/pdf", "\"etag-pdf\""));
+        when(storagePort.downloadBytes(indieInit.storageKey())).thenReturn(pdfBytes);
 
         UserDocumentResponse indieResp = service.confirmUpload(USER_1, indieInit.documentId());
         assertEquals(IngestionStatus.READY, indieResp.ingestionStatus());
@@ -343,8 +412,8 @@ class UserDocumentStorageServiceTest {
     }
 
     @Test
-    @DisplayName("Rejects confirmation when S3 object is missing, size mismatches, or document belongs to another user")
-    void enforcesOwnershipAndS3VerificationOnConfirm() {
+    @DisplayName("Rejects confirmation when S3 object is missing, size mismatches, PDF is invalid/encrypted, or document belongs to another user")
+    void enforcesOwnershipAndS3VerificationOnConfirm() throws Exception {
         InitiateDocumentUploadResponse init = service.initiateUpload(USER_1,
                 new InitiateDocumentUploadRequest("evidence.pdf", "application/pdf", 2048L, null, null));
 
@@ -352,28 +421,43 @@ class UserDocumentStorageServiceTest {
         ResponseStatusException foreignEx = assertThrows(ResponseStatusException.class,
                 () -> service.confirmUpload(USER_2, init.documentId()));
         assertEquals(HttpStatus.NOT_FOUND, foreignEx.getStatusCode());
-        verify(storagePort, never()).exists(anyString());
+        verify(storagePort, never()).headObject(anyString());
 
         // Missing S3 object rejected
-        when(storagePort.exists(init.storageKey())).thenReturn(false);
-        ResponseStatusException missingEx = assertThrows(ResponseStatusException.class,
-                () -> service.confirmUpload(USER_1, init.documentId()));
-        assertEquals(HttpStatus.BAD_REQUEST, missingEx.getStatusCode());
-        assertEquals(IngestionStatus.UPLOADING, inMemoryDocs.get(init.documentId()).getIngestionStatus());
-
-        // Size mismatch rejected
-        when(storagePort.exists(init.storageKey())).thenReturn(true);
         when(storagePort.headObject(init.storageKey()))
-                .thenReturn(new WorkspaceStoragePort.StoredObjectHead(9999L, "application/pdf"));
-        ResponseStatusException sizeEx = assertThrows(ResponseStatusException.class,
+                .thenThrow(new StorageObjectNotFoundException("Missing"));
+        assertThrows(StorageObjectNotFoundException.class,
                 () -> service.confirmUpload(USER_1, init.documentId()));
-        assertEquals(HttpStatus.BAD_REQUEST, sizeEx.getStatusCode());
         assertEquals(IngestionStatus.UPLOADING, inMemoryDocs.get(init.documentId()).getIngestionStatus());
+        verify(storagePort, never()).copyObject(anyString(), anyString());
+
+        // Size mismatch rejected and staging deleted
+        doReturn(new WorkspaceStoragePort.StoredObjectHead(9999L, "application/pdf", "\"e-size\""))
+                .when(storagePort).headObject(init.storageKey());
+        UploadValidationException sizeEx = assertThrows(UploadValidationException.class,
+                () -> service.confirmUpload(USER_1, init.documentId()));
+        assertEquals(ValidationErrorCode.SIZE_MISMATCH, sizeEx.getErrorCode());
+        assertEquals(IngestionStatus.UPLOADING, inMemoryDocs.get(init.documentId()).getIngestionStatus());
+        verify(storagePort, never()).copyObject(anyString(), anyString());
+
+        // Password-protected PDF rejected before promotion
+        byte[] encryptedPdf = createEncryptedPdfBytes("secret");
+        InitiateDocumentUploadResponse encInit = service.initiateUpload(USER_1,
+                new InitiateDocumentUploadRequest("locked.pdf", "application/pdf", (long) encryptedPdf.length, null, null));
+        when(storagePort.headObject(encInit.storageKey()))
+                .thenReturn(new WorkspaceStoragePort.StoredObjectHead(encryptedPdf.length, "application/pdf", "\"e-enc\""));
+        when(storagePort.downloadBytes(encInit.storageKey())).thenReturn(encryptedPdf);
+        UploadValidationException encEx = assertThrows(UploadValidationException.class,
+                () -> service.confirmUpload(USER_1, encInit.documentId()));
+        assertEquals(ValidationErrorCode.PASSWORD_PROTECTED_FILE, encEx.getErrorCode());
+        verify(storagePort, never()).copyObject(eq(encInit.storageKey()), anyString());
 
         // Storage SDK exception maps cleanly to 503 without leaking raw SDK details
-        when(storagePort.exists(init.storageKey())).thenThrow(new DocumentStorageException("S3 timeout"));
+        InitiateDocumentUploadResponse errInit = service.initiateUpload(USER_1,
+                new InitiateDocumentUploadRequest("timeout.pdf", "application/pdf", 2048L, null, null));
+        when(storagePort.headObject(errInit.storageKey())).thenThrow(new DocumentStorageException("S3 timeout"));
         ResponseStatusException storageEx = assertThrows(ResponseStatusException.class,
-                () -> service.confirmUpload(USER_1, init.documentId()));
+                () -> service.confirmUpload(USER_1, errInit.documentId()));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, storageEx.getStatusCode());
     }
 
@@ -610,5 +694,40 @@ class UserDocumentStorageServiceTest {
     private void assertBadRequest(Runnable action) {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, action::run);
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
+
+    private static byte[] createValidPdfBytes() throws Exception {
+        try (PDDocument doc = new PDDocument();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage());
+            doc.save(out);
+            return out.toByteArray();
+        }
+    }
+
+    private static byte[] createEncryptedPdfBytes(String password) throws Exception {
+        try (PDDocument doc = new PDDocument();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage());
+            StandardProtectionPolicy policy = new StandardProtectionPolicy(password, password, new AccessPermission());
+            policy.setEncryptionKeyLength(128);
+            doc.protect(policy);
+            doc.save(out);
+            return out.toByteArray();
+        }
+    }
+
+    private static byte[] createValidDocxBytes() throws Exception {
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream();
+             ZipOutputStream zos = new ZipOutputStream(out)) {
+            zos.putNextEntry(new ZipEntry("[Content_Types].xml"));
+            zos.write("<Types/>".getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
+            zos.putNextEntry(new ZipEntry("word/document.xml"));
+            zos.write("<w:document/>".getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
+            zos.finish();
+            return out.toByteArray();
+        }
     }
 }

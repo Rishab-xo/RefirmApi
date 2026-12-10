@@ -68,6 +68,9 @@ public class WorkspaceDocument implements Persistable<UUID> {
     @Column(name = "storage_object_key", length = 512)
     private String storageObjectKey;
 
+    @Column(name = "upload_session_id")
+    private UUID uploadSessionId;
+
     @Column(name = "mime_type", length = 150)
     private String mimeType;
 

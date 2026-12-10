@@ -8,6 +8,11 @@ import com.app.refirm.triage.domain.FinancialRole;
 import com.app.refirm.triage.domain.LegalDomain;
 import com.app.refirm.triage.domain.PartyEntity;
 import com.app.refirm.triage.domain.RelationshipType;
+import com.app.refirm.upload.model.ConfirmUploadCommand;
+import com.app.refirm.upload.model.InitiateUploadCommand;
+import com.app.refirm.upload.model.UploadInitiationResult;
+import com.app.refirm.upload.model.UploadResult;
+import com.app.refirm.upload.service.UniversalUploadService;
 import com.app.refirm.workspace.controller.dto.CreateUploadUrlRequest;
 import com.app.refirm.workspace.controller.dto.PresignedUploadUrlResponse;
 import com.app.refirm.workspace.controller.dto.WorkspaceDocumentDTO;
@@ -92,6 +97,8 @@ public class WorkspaceAsyncIngestionService {
     private final StorageObjectDeleter storageObjectDeleter;
     private final TransactionOperations transactionOperations;
     private final WorkspaceFactProposalService factProposalService;
+    private final UniversalUploadService universalUploadService;
+    private final DocumentContentDeduplicationService deduplicationService;
     private final long presignExpirySeconds;
     private final ExecutorService ingestionExecutor;
     private final boolean ownsExecutor;
@@ -111,7 +118,8 @@ public class WorkspaceAsyncIngestionService {
             @Autowired(required = false) StorageObjectDeleter storageObjectDeleter,
             @Autowired(required = false) TransactionOperations transactionOperations,
             @Value("${app.storage.r2.workspace.presign-expiry-seconds:900}") long presignExpirySeconds,
-            @Autowired(required = false) WorkspaceFactProposalService factProposalService
+            @Autowired(required = false) WorkspaceFactProposalService factProposalService,
+            @Autowired(required = false) UniversalUploadService universalUploadService
     ) {
         this(
                 workspaceRepository,
@@ -133,7 +141,8 @@ public class WorkspaceAsyncIngestionService {
                     return t;
                 }),
                 true,
-                factProposalService
+                factProposalService,
+                universalUploadService
         );
     }
 
@@ -157,7 +166,7 @@ public class WorkspaceAsyncIngestionService {
         this(workspaceRepository, documentRepository, pageRepository, factReconcilerService,
                 pageExtractor, qualityGate, okfIndexer, pageEmbeddingService, orchestratorService,
                 storagePort, storageObjectDeleter, transactionOperations, presignExpirySeconds,
-                ingestionExecutor, ownsExecutor, null);
+                ingestionExecutor, ownsExecutor, null, null);
     }
 
     public WorkspaceAsyncIngestionService(
@@ -178,6 +187,31 @@ public class WorkspaceAsyncIngestionService {
             boolean ownsExecutor,
             WorkspaceFactProposalService factProposalService
     ) {
+        this(workspaceRepository, documentRepository, pageRepository, factReconcilerService,
+                pageExtractor, qualityGate, okfIndexer, pageEmbeddingService, orchestratorService,
+                storagePort, storageObjectDeleter, transactionOperations, presignExpirySeconds,
+                ingestionExecutor, ownsExecutor, factProposalService, null);
+    }
+
+    public WorkspaceAsyncIngestionService(
+            LegalWorkspaceRepository workspaceRepository,
+            WorkspaceDocumentRepository documentRepository,
+            WorkspaceDocumentPageRepository pageRepository,
+            FactReconcilerService factReconcilerService,
+            DocumentPageExtractor pageExtractor,
+            OcrQualityGate qualityGate,
+            DocumentOkfIndexer okfIndexer,
+            WorkspacePageEmbeddingService pageEmbeddingService,
+            WorkspaceOrchestratorService orchestratorService,
+            WorkspaceStoragePort storagePort,
+            StorageObjectDeleter storageObjectDeleter,
+            TransactionOperations transactionOperations,
+            long presignExpirySeconds,
+            ExecutorService ingestionExecutor,
+            boolean ownsExecutor,
+            WorkspaceFactProposalService factProposalService,
+            UniversalUploadService universalUploadService
+    ) {
         this.workspaceRepository = workspaceRepository;
         this.documentRepository = documentRepository;
         this.pageRepository = pageRepository;
@@ -191,6 +225,8 @@ public class WorkspaceAsyncIngestionService {
         this.storageObjectDeleter = storageObjectDeleter;
         this.transactionOperations = transactionOperations;
         this.factProposalService = factProposalService;
+        this.universalUploadService = universalUploadService;
+        this.deduplicationService = new DocumentContentDeduplicationService(documentRepository, storagePort);
         this.presignExpirySeconds = presignExpirySeconds > 0 ? presignExpirySeconds : 900L;
         this.ingestionExecutor = ingestionExecutor;
         this.ownsExecutor = ownsExecutor;
@@ -203,7 +239,6 @@ public class WorkspaceAsyncIngestionService {
         }
     }
 
-    @Transactional
     public PresignedUploadUrlResponse createPresignedUpload(
             UUID workspaceId,
             String clerkUserId,
@@ -226,29 +261,77 @@ public class WorkspaceAsyncIngestionService {
                     "Unsupported file type. Allowed: pdf, jpg, jpeg, png, webp, txt");
         }
 
-        workspaceRepository.findByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workspace not found: " + workspaceId));
+        executeInTransaction(() -> {
+            workspaceRepository.findByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workspace not found: " + workspaceId));
+            return null;
+        });
 
         UUID docId = UUID.randomUUID();
-        String storageKey = "workspaces/" + workspaceId + "/" + docId + "/" + sanitizedName;
+        String permanentStorageKey = "workspaces/" + workspaceId + "/" + docId + "/" + sanitizedName;
         DocumentType effectiveType = request.documentType() != null ? request.documentType() : DocumentType.EVIDENCE_OTHER;
 
-        WorkspaceDocument doc = new WorkspaceDocument();
-        doc.setDocumentId(docId);
-        doc.setWorkspaceId(workspaceId);
-        doc.setClerkUserId(clerkUserId);
-        doc.setFileName(sanitizedName);
-        doc.setDocumentType(effectiveType);
-        doc.setIngestionStatus(IngestionStatus.UPLOADING);
-        doc.setStorageObjectKey(storageKey);
-        doc.setIncludedInCaseContext(false);
-        doc.setOkfManifest(DocumentOkfManifest.empty());
-        doc.setCreatedAt(Instant.now());
-        doc.setUpdatedAt(Instant.now());
-        documentRepository.save(doc);
+        if (universalUploadService != null) {
+            UploadInitiationResult initResult = universalUploadService.initiate(new InitiateUploadCommand(
+                    clerkUserId,
+                    sanitizedName,
+                    contentType,
+                    request.fileSizeBytes()
+            ));
+
+            try {
+                executeInTransaction(() -> {
+                    WorkspaceDocument doc = new WorkspaceDocument();
+                    doc.setDocumentId(docId);
+                    doc.setWorkspaceId(workspaceId);
+                    doc.setClerkUserId(clerkUserId);
+                    doc.setFileName(sanitizedName);
+                    doc.setMimeType(contentType);
+                    doc.setFileSizeBytes(request.fileSizeBytes());
+                    doc.setDocumentType(effectiveType);
+                    doc.setIngestionStatus(IngestionStatus.UPLOADING);
+                    doc.setStorageObjectKey(permanentStorageKey);
+                    doc.setUploadSessionId(initResult.uploadSessionId());
+                    doc.setIncludedInCaseContext(false);
+                    doc.setOkfManifest(DocumentOkfManifest.empty());
+                    doc.setCreatedAt(Instant.now());
+                    doc.setUpdatedAt(Instant.now());
+                    return documentRepository.save(doc);
+                });
+            } catch (RuntimeException e) {
+                cancelStagedUploadQuietly(clerkUserId, initResult.uploadSessionId());
+                throw e;
+            }
+
+            return new PresignedUploadUrlResponse(
+                    docId,
+                    initResult.uploadUrl(),
+                    initResult.stagingKey(),
+                    initResult.expiresInSeconds(),
+                    initResult.requiredHeaders()
+            );
+        }
+
+        executeInTransaction(() -> {
+            WorkspaceDocument doc = new WorkspaceDocument();
+            doc.setDocumentId(docId);
+            doc.setWorkspaceId(workspaceId);
+            doc.setClerkUserId(clerkUserId);
+            doc.setFileName(sanitizedName);
+            doc.setMimeType(contentType);
+            doc.setFileSizeBytes(request.fileSizeBytes());
+            doc.setDocumentType(effectiveType);
+            doc.setIngestionStatus(IngestionStatus.UPLOADING);
+            doc.setStorageObjectKey(permanentStorageKey);
+            doc.setIncludedInCaseContext(false);
+            doc.setOkfManifest(DocumentOkfManifest.empty());
+            doc.setCreatedAt(Instant.now());
+            doc.setUpdatedAt(Instant.now());
+            return documentRepository.save(doc);
+        });
 
         WorkspaceStoragePort.PresignedUpload presigned = storagePort.generatePresignedPutUrl(
-                storageKey,
+                permanentStorageKey,
                 contentType,
                 request.fileSizeBytes(),
                 Duration.ofSeconds(presignExpirySeconds)
@@ -257,7 +340,7 @@ public class WorkspaceAsyncIngestionService {
         return new PresignedUploadUrlResponse(
                 docId,
                 presigned.uploadUrl(),
-                storageKey,
+                permanentStorageKey,
                 presigned.expiresInSeconds(),
                 presigned.requiredHeaders()
         );
@@ -271,41 +354,124 @@ public class WorkspaceAsyncIngestionService {
         requireR2Configured();
 
         WorkspaceDocument doc = executeInTransaction(() -> {
-            WorkspaceDocument existing = documentRepository
+            workspaceRepository.findByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workspace not found: " + workspaceId));
+            return documentRepository
                     .findByDocumentIdAndWorkspaceIdAndClerkUserId(documentId, workspaceId, clerkUserId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found: " + documentId));
-            if (existing.getIngestionStatus() != IngestionStatus.UPLOADING) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Document is not in UPLOADING state (current: " + existing.getIngestionStatus() + ")");
+        });
+
+        if (isAlreadyConfirmedOrUsable(doc.getIngestionStatus())) {
+            int ledgerVersion = getLedgerVersionSafe(workspaceId, clerkUserId);
+            return WorkspaceDocumentDTO.from(doc, ledgerVersion);
+        }
+        if (doc.getIngestionStatus() != IngestionStatus.UPLOADING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Document is not in UPLOADING state (current: " + doc.getIngestionStatus() + ")");
+        }
+
+        Long confirmedSize = null;
+        String confirmedContentType = null;
+        String confirmedSha256 = null;
+
+        if (universalUploadService != null && doc.getUploadSessionId() != null) {
+            UploadResult uploadResult = universalUploadService.confirmUpload(new ConfirmUploadCommand(
+                    clerkUserId,
+                    doc.getUploadSessionId(),
+                    doc.getStorageObjectKey()
+            ));
+            confirmedSize = uploadResult.contentLength();
+            confirmedContentType = uploadResult.contentType();
+            confirmedSha256 = uploadResult.sha256Hash();
+        } else {
+            WorkspaceStoragePort.StoredObjectHead head;
+            try {
+                head = storagePort.headObject(doc.getStorageObjectKey());
+            } catch (Exception e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Uploaded object missing or inaccessible in storage: " + e.getMessage());
             }
-            return existing;
-        });
 
-        WorkspaceStoragePort.StoredObjectHead head;
-        try {
-            head = storagePort.headObject(doc.getStorageObjectKey());
-        } catch (Exception e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Uploaded object missing or inaccessible in R2 storage: " + e.getMessage());
+            if (head.contentLengthBytes() <= 0 || head.contentLengthBytes() > MAX_UPLOAD_BYTES) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Actual object size (" + head.contentLengthBytes() + " bytes) exceeds bounds (1.." + MAX_UPLOAD_BYTES + ")");
+            }
+            confirmedSize = head.contentLengthBytes();
+            confirmedContentType = head.contentType();
         }
 
-        if (head.contentLengthBytes() <= 0 || head.contentLengthBytes() > MAX_UPLOAD_BYTES) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Actual R2 object size (" + head.contentLengthBytes() + " bytes) exceeds bounds (1.." + MAX_UPLOAD_BYTES + ")");
+        final Long finalSize = confirmedSize;
+        final String finalContentType = confirmedContentType;
+        final String finalSha256 = confirmedSha256;
+        boolean[] newlyTransitioned = new boolean[]{false};
+        String[] duplicateKeyToDelete = new String[]{null};
+        String[] reusedKeyRef = new String[]{null};
+
+        WorkspaceDocument queuedDoc = deduplicationService.executeUnderContentLock(clerkUserId, finalSha256, () ->
+                executeInTransaction(() -> {
+                    WorkspaceDocument current = documentRepository
+                            .findByDocumentIdAndWorkspaceIdAndClerkUserId(documentId, workspaceId, clerkUserId)
+                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found: " + documentId));
+                    if (isAlreadyConfirmedOrUsable(current.getIngestionStatus())) {
+                        return current;
+                    }
+                    if (current.getIngestionStatus() != IngestionStatus.UPLOADING) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                "Document is not in UPLOADING state (current: " + current.getIngestionStatus() + ")");
+                    }
+                    if (finalSize != null) {
+                        current.setFileSizeBytes(finalSize);
+                    }
+                    if (finalContentType != null && !finalContentType.isBlank()) {
+                        current.setMimeType(finalContentType);
+                    }
+                    if (finalSha256 != null && !finalSha256.isBlank()) {
+                        current.setSha256Hash(finalSha256);
+                        deduplicationService.findReusableStorageKeyInTransaction(clerkUserId, documentId, finalSha256)
+                                .ifPresent(reusedKey -> {
+                                    String currentKey = current.getStorageObjectKey();
+                                    if (!reusedKey.equals(currentKey)) {
+                                        duplicateKeyToDelete[0] = currentKey;
+                                        reusedKeyRef[0] = reusedKey;
+                                        current.setStorageObjectKey(reusedKey);
+                                    }
+                                });
+                    }
+                    current.setIngestionStatus(IngestionStatus.PENDING);
+                    current.setUpdatedAt(Instant.now());
+                    newlyTransitioned[0] = true;
+                    return documentRepository.save(current);
+                })
+        );
+
+        if (duplicateKeyToDelete[0] != null) {
+            deduplicationService.deleteDuplicatePromotedObjectQuietly(duplicateKeyToDelete[0], reusedKeyRef[0]);
         }
 
-        WorkspaceDocument queuedDoc = executeInTransaction(() -> {
-            WorkspaceDocument current = documentRepository
-                    .findByDocumentIdAndWorkspaceIdAndClerkUserId(documentId, workspaceId, clerkUserId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found: " + documentId));
-            current.setIngestionStatus(IngestionStatus.PENDING);
-            current.setUpdatedAt(Instant.now());
-            return documentRepository.save(current);
-        });
-
-        ingestionExecutor.submit(() -> processAsyncDocument(workspaceId, documentId, clerkUserId));
+        if (newlyTransitioned[0]) {
+            ingestionExecutor.submit(() -> processAsyncDocument(workspaceId, documentId, clerkUserId));
+        }
         int ledgerVersion = getLedgerVersionSafe(workspaceId, clerkUserId);
         return WorkspaceDocumentDTO.from(queuedDoc, ledgerVersion);
+    }
+
+    private boolean isAlreadyConfirmedOrUsable(IngestionStatus status) {
+        return status == IngestionStatus.PENDING
+                || status == IngestionStatus.PROCESSING
+                || status == IngestionStatus.READY
+                || status == IngestionStatus.READY_WITH_WARNINGS;
+    }
+
+    private void cancelStagedUploadQuietly(String clerkUserId, UUID uploadSessionId) {
+        if (universalUploadService == null || uploadSessionId == null) {
+            return;
+        }
+        try {
+            universalUploadService.cancelUpload(clerkUserId, uploadSessionId);
+        } catch (Exception e) {
+            log.warn("Failed to cancel staged upload session {} after workspace document save failure: {}",
+                    uploadSessionId, e.getMessage());
+        }
     }
 
     /**
@@ -349,7 +515,9 @@ public class WorkspaceAsyncIngestionService {
                     : DocumentType.EVIDENCE_OTHER;
 
             byte[] fileBytes = storagePort.downloadBytes(storageKey);
-            String sha256 = computeSha256Hex(fileBytes);
+            String sha256 = (processingDoc.getSha256Hash() != null && !processingDoc.getSha256Hash().isBlank())
+                    ? processingDoc.getSha256Hash()
+                    : computeSha256Hex(fileBytes);
 
             if (sha256 != null) {
                 Optional<WorkspaceDocument> cachedOpt = documentRepository

@@ -163,4 +163,21 @@ public interface WorkspaceDocumentRepository extends JpaRepository<WorkspaceDocu
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT d FROM WorkspaceDocument d WHERE d.storageObjectKey = :storageObjectKey AND d.deletedAt IS NULL")
     List<WorkspaceDocument> lockActiveDocumentsByStorageObjectKey(@Param("storageObjectKey") String storageObjectKey);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT d FROM WorkspaceDocument d
+            WHERE d.clerkUserId = :clerkUserId
+              AND d.sha256Hash = :sha256Hash
+              AND d.deletedAt IS NULL
+              AND d.storageDeletePending = false
+              AND d.ingestionStatus <> com.app.refirm.workspace.domain.IngestionStatus.DELETED
+              AND d.ingestionStatus IN :usableStatuses
+            ORDER BY d.createdAt ASC
+            """)
+    List<WorkspaceDocument> findAndLockReusableByClerkUserIdAndSha256Hash(
+            @Param("clerkUserId") String clerkUserId,
+            @Param("sha256Hash") String sha256Hash,
+            @Param("usableStatuses") Collection<IngestionStatus> usableStatuses
+    );
 }

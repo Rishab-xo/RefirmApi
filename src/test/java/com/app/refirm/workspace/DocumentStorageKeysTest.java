@@ -26,6 +26,25 @@ class DocumentStorageKeysTest {
     }
 
     @Test
+    @DisplayName("Generates and validates canonical staging raw keys")
+    void generatesAndValidatesStagingRawKey() {
+        UUID sessionId = UUID.fromString("11111111-2222-3333-4444-555555555555");
+        String stagingKey = DocumentStorageKeys.stagingRawKey("user_abc123", sessionId);
+        assertEquals("staging/user_abc123/11111111-2222-3333-4444-555555555555/raw", stagingKey);
+        assertTrue(DocumentStorageKeys.isStagingRawKey(stagingKey));
+        assertTrue(DocumentStorageKeys.isValidStorageKey(stagingKey));
+        assertFalse(DocumentStorageKeys.isUserDocumentOriginalKey(stagingKey));
+
+        assertFalse(DocumentStorageKeys.isStagingRawKey("staging/user123/session1/other"));
+        assertFalse(DocumentStorageKeys.isStagingRawKey("staging/user123/raw"));
+        assertFalse(DocumentStorageKeys.isStagingRawKey("staging/user123/../raw"));
+        assertThrows(IllegalArgumentException.class,
+                () -> DocumentStorageKeys.stagingRawKey("user123", (UUID) null));
+        assertThrows(IllegalArgumentException.class,
+                () -> DocumentStorageKeys.stagingRawKey("user/slash", "session1"));
+    }
+
+    @Test
     @DisplayName("Validates canonical original keys and legacy workspace keys while rejecting derived/matter keys")
     void rejectsDerivedAndInvalidKeys() {
         assertTrue(DocumentStorageKeys.isUserDocumentOriginalKey("users/user123/documents/document456/original"));

@@ -1,5 +1,10 @@
 package com.app.refirm.workspace.service;
 
+import com.app.refirm.upload.model.ConfirmUploadCommand;
+import com.app.refirm.upload.model.InitiateUploadCommand;
+import com.app.refirm.upload.model.UploadInitiationResult;
+import com.app.refirm.upload.model.UploadResult;
+import com.app.refirm.upload.service.UniversalUploadService;
 import com.app.refirm.workspace.controller.dto.DocumentDownloadUrlResponse;
 import com.app.refirm.workspace.controller.dto.InitiateDocumentUploadRequest;
 import com.app.refirm.workspace.controller.dto.InitiateDocumentUploadResponse;
@@ -40,6 +45,8 @@ public class UserDocumentStorageService {
     private final WorkspaceDocumentRepository documentRepository;
     private final WorkspaceStoragePort storagePort;
     private final WorkspaceAsyncIngestionService asyncIngestionService;
+    private final UniversalUploadService universalUploadService;
+    private final DocumentContentDeduplicationService deduplicationService;
     private final TransactionOperations transactionOperations;
     private final long presignExpirySeconds;
     private final long maxFileSizeBytes;
@@ -50,6 +57,8 @@ public class UserDocumentStorageService {
             WorkspaceDocumentRepository documentRepository,
             @Autowired(required = false) WorkspaceStoragePort storagePort,
             @Autowired(required = false) WorkspaceAsyncIngestionService asyncIngestionService,
+            @Autowired(required = false) UniversalUploadService universalUploadService,
+            @Autowired(required = false) DocumentContentDeduplicationService deduplicationService,
             @Autowired(required = false) TransactionOperations transactionOperations,
             @Value("${app.storage.document.presign-expiry-seconds:900}") long presignExpirySeconds,
             @Value("${refirm.ingestion.max-file-size-bytes:78643200}") long maxFileSizeBytes
@@ -58,9 +67,40 @@ public class UserDocumentStorageService {
         this.documentRepository = documentRepository;
         this.storagePort = storagePort;
         this.asyncIngestionService = asyncIngestionService;
+        this.universalUploadService = universalUploadService;
+        this.deduplicationService = deduplicationService != null
+                ? deduplicationService
+                : new DocumentContentDeduplicationService(documentRepository, storagePort);
         this.transactionOperations = transactionOperations;
         this.presignExpirySeconds = presignExpirySeconds > 0 ? presignExpirySeconds : 900L;
         this.maxFileSizeBytes = maxFileSizeBytes > 0 ? maxFileSizeBytes : 78_643_200L;
+    }
+
+    public UserDocumentStorageService(
+            LegalWorkspaceRepository workspaceRepository,
+            WorkspaceDocumentRepository documentRepository,
+            WorkspaceStoragePort storagePort,
+            WorkspaceAsyncIngestionService asyncIngestionService,
+            UniversalUploadService universalUploadService,
+            TransactionOperations transactionOperations,
+            long presignExpirySeconds,
+            long maxFileSizeBytes
+    ) {
+        this(workspaceRepository, documentRepository, storagePort, asyncIngestionService, universalUploadService,
+                null, transactionOperations, presignExpirySeconds, maxFileSizeBytes);
+    }
+
+    public UserDocumentStorageService(
+            LegalWorkspaceRepository workspaceRepository,
+            WorkspaceDocumentRepository documentRepository,
+            WorkspaceStoragePort storagePort,
+            WorkspaceAsyncIngestionService asyncIngestionService,
+            TransactionOperations transactionOperations,
+            long presignExpirySeconds,
+            long maxFileSizeBytes
+    ) {
+        this(workspaceRepository, documentRepository, storagePort, asyncIngestionService, null,
+                null, transactionOperations, presignExpirySeconds, maxFileSizeBytes);
     }
 
     /**
@@ -87,18 +127,73 @@ public class UserDocumentStorageService {
 
         UUID workspaceId = request.workspaceId();
         UUID documentId = UUID.randomUUID();
-        String storageKey = DocumentStorageKeys.userDocumentOriginalKey(clerkUserId, documentId);
+        String permanentStorageKey = DocumentStorageKeys.userDocumentOriginalKey(clerkUserId, documentId);
         DocumentType effectiveType = request.documentType() != null
                 ? request.documentType()
                 : DocumentType.EVIDENCE_OTHER;
 
-        executeInTransaction(() -> {
-            if (workspaceId != null) {
+        if (workspaceId != null) {
+            executeInTransaction(() -> {
                 workspaceRepository.findByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId)
                         .orElseThrow(() -> new ResponseStatusException(
                                 HttpStatus.NOT_FOUND, "Workspace not found or access denied: " + workspaceId));
+                return null;
+            });
+        }
+
+        if (universalUploadService != null) {
+            UploadInitiationResult initResult;
+            try {
+                initResult = universalUploadService.initiate(new InitiateUploadCommand(
+                        clerkUserId,
+                        request.fileName(),
+                        request.mimeType(),
+                        request.fileSizeBytes()
+                ));
+            } catch (DocumentStorageException e) {
+                log.error("Failed to initiate staged upload for document {}: {}", documentId, e.getMessage());
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Unable to initiate upload to S3 storage");
             }
 
+            try {
+                executeInTransaction(() -> {
+                    Instant now = Instant.now();
+                    WorkspaceDocument doc = new WorkspaceDocument();
+                    doc.setDocumentId(documentId);
+                    doc.setWorkspaceId(workspaceId);
+                    doc.setClerkUserId(clerkUserId);
+                    doc.setFileName(validated.fileName());
+                    doc.setMimeType(validated.mimeType());
+                    doc.setFileSizeBytes(validated.fileSizeBytes());
+                    doc.setDocumentType(effectiveType);
+                    doc.setStorageBucket(storagePort.bucketName());
+                    doc.setStorageObjectKey(permanentStorageKey);
+                    doc.setUploadSessionId(initResult.uploadSessionId());
+                    doc.setIngestionStatus(IngestionStatus.UPLOADING);
+                    doc.setIncludedInCaseContext(false);
+                    doc.setOkfManifest(DocumentOkfManifest.empty());
+                    doc.setCreatedAt(now);
+                    doc.setUpdatedAt(now);
+                    return documentRepository.save(doc);
+                });
+            } catch (RuntimeException e) {
+                cancelStagedUploadQuietly(clerkUserId, initResult.uploadSessionId());
+                throw e;
+            }
+
+            log.info("User document upload initiated via staging: documentId={}, uploadSessionId={}, userId={}",
+                    documentId, initResult.uploadSessionId(), clerkUserId);
+
+            return new InitiateDocumentUploadResponse(
+                    documentId,
+                    initResult.uploadUrl(),
+                    initResult.stagingKey(),
+                    initResult.expiresInSeconds(),
+                    initResult.requiredHeaders()
+            );
+        }
+
+        executeInTransaction(() -> {
             Instant now = Instant.now();
             WorkspaceDocument doc = new WorkspaceDocument();
             doc.setDocumentId(documentId);
@@ -109,7 +204,7 @@ public class UserDocumentStorageService {
             doc.setFileSizeBytes(validated.fileSizeBytes());
             doc.setDocumentType(effectiveType);
             doc.setStorageBucket(storagePort.bucketName());
-            doc.setStorageObjectKey(storageKey);
+            doc.setStorageObjectKey(permanentStorageKey);
             doc.setIngestionStatus(IngestionStatus.UPLOADING);
             doc.setIncludedInCaseContext(false);
             doc.setOkfManifest(DocumentOkfManifest.empty());
@@ -122,7 +217,7 @@ public class UserDocumentStorageService {
         WorkspaceStoragePort.PresignedUpload presigned;
         try {
             presigned = storagePort.generatePresignedPutUrl(
-                    storageKey,
+                    permanentStorageKey,
                     validated.mimeType(),
                     validated.fileSizeBytes(),
                     Duration.ofSeconds(presignExpirySeconds)
@@ -136,7 +231,7 @@ public class UserDocumentStorageService {
         return new InitiateDocumentUploadResponse(
                 documentId,
                 presigned.uploadUrl(),
-                storageKey,
+                permanentStorageKey,
                 presigned.expiresInSeconds(),
                 presigned.requiredHeaders()
         );
@@ -181,58 +276,114 @@ public class UserDocumentStorageService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Document has no storage object key");
         }
 
-        WorkspaceStoragePort.StoredObjectHead head;
-        try {
-            if (!storagePort.exists(storageKey)) {
+        Long confirmedSizeBytes = null;
+        String confirmedMimeType = null;
+        String confirmedSha256 = null;
+
+        if (universalUploadService != null && doc.getUploadSessionId() != null) {
+            UploadResult uploadResult;
+            try {
+                uploadResult = universalUploadService.confirmUpload(new ConfirmUploadCommand(
+                        clerkUserId,
+                        doc.getUploadSessionId(),
+                        storageKey
+                ));
+            } catch (StorageObjectNotFoundException e) {
+                throw e;
+            } catch (DocumentStorageException e) {
+                log.error("Staged upload confirmation failed for document {} (uploadSessionId={}): {}",
+                        documentId, doc.getUploadSessionId(), e.getMessage());
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Unable to verify uploaded object in S3");
+            }
+            confirmedSizeBytes = uploadResult.contentLength();
+            confirmedMimeType = uploadResult.contentType();
+            confirmedSha256 = uploadResult.sha256Hash();
+            log.info("User document promoted via UniversalUploadService: documentId={}, uploadSessionId={}, userId={}, permanentKey={}",
+                    documentId, doc.getUploadSessionId(), clerkUserId, uploadResult.permanentObjectKey());
+        } else {
+            WorkspaceStoragePort.StoredObjectHead head;
+            try {
+                if (!storagePort.exists(storageKey)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Uploaded object not found in S3 storage for document: " + documentId);
+                }
+                head = storagePort.headObject(storageKey);
+            } catch (StorageObjectNotFoundException e) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Uploaded object not found in S3 storage for document: " + documentId);
+            } catch (DocumentStorageException e) {
+                log.error("S3 verification failed during upload confirmation for document {}: {}", documentId, e.getMessage());
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Unable to verify uploaded object in S3");
             }
-            head = storagePort.headObject(storageKey);
-        } catch (StorageObjectNotFoundException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Uploaded object not found in S3 storage for document: " + documentId);
-        } catch (DocumentStorageException e) {
-            log.error("S3 verification failed during upload confirmation for document {}: {}", documentId, e.getMessage());
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Unable to verify uploaded object in S3");
-        }
 
-        long actualBytes = head.contentLengthBytes();
-        if (actualBytes <= 0 || actualBytes > maxFileSizeBytes) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Uploaded S3 object size (" + actualBytes + " bytes) is outside allowed bounds (1.." + maxFileSizeBytes + ")");
-        }
-        if (doc.getFileSizeBytes() != null && !doc.getFileSizeBytes().equals(actualBytes)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Uploaded S3 object size (" + actualBytes + " bytes) does not match declared size (" + doc.getFileSizeBytes() + " bytes)");
-        }
-        String actualContentType = DocumentUploadPolicy.normalizeMimeType(head.contentType());
-        String declaredMimeType = DocumentUploadPolicy.normalizeMimeType(doc.getMimeType());
-        if (actualContentType != null && declaredMimeType != null && !declaredMimeType.equals(actualContentType)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Uploaded S3 object content type (" + actualContentType + ") does not match declared mimeType (" + declaredMimeType + ")");
+            long actualBytes = head.contentLengthBytes();
+            if (actualBytes <= 0 || actualBytes > maxFileSizeBytes) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Uploaded S3 object size (" + actualBytes + " bytes) is outside allowed bounds (1.." + maxFileSizeBytes + ")");
+            }
+            if (doc.getFileSizeBytes() != null && !doc.getFileSizeBytes().equals(actualBytes)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Uploaded S3 object size (" + actualBytes + " bytes) does not match declared size (" + doc.getFileSizeBytes() + " bytes)");
+            }
+            String actualContentType = DocumentUploadPolicy.normalizeMimeType(head.contentType());
+            String declaredMimeType = DocumentUploadPolicy.normalizeMimeType(doc.getMimeType());
+            if (actualContentType != null && declaredMimeType != null && !declaredMimeType.equals(actualContentType)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Uploaded S3 object content type (" + actualContentType + ") does not match declared mimeType (" + declaredMimeType + ")");
+            }
         }
 
         boolean shouldQueueWorkspaceIngestion = doc.getWorkspaceId() != null
                 && DocumentUploadPolicy.isOcrProcessable(doc.getFileName())
                 && asyncIngestionService != null;
 
-        WorkspaceDocument updated = executeInTransaction(() -> {
-            WorkspaceDocument latest = documentRepository
-                    .findByDocumentIdAndClerkUserIdAndDeletedAtIsNull(documentId, clerkUserId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found: " + documentId));
+        final Long finalSizeBytes = confirmedSizeBytes;
+        final String finalMimeType = confirmedMimeType;
+        final String finalSha256 = confirmedSha256;
+        final String[] duplicateKeyToDelete = new String[]{null};
+        final String[] reusedKeyRef = new String[]{null};
 
-            if (isAlreadyConfirmed(latest.getIngestionStatus())) {
-                return latest;
-            }
-            if (latest.getIngestionStatus() != IngestionStatus.UPLOADING) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Document cannot be confirmed in status: " + latest.getIngestionStatus());
-            }
+        WorkspaceDocument updated = deduplicationService.executeUnderContentLock(clerkUserId, finalSha256, () ->
+                executeInTransaction(() -> {
+                    WorkspaceDocument latest = documentRepository
+                            .findByDocumentIdAndClerkUserIdAndDeletedAtIsNull(documentId, clerkUserId)
+                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found: " + documentId));
 
-            latest.setIngestionStatus(shouldQueueWorkspaceIngestion ? IngestionStatus.PENDING : IngestionStatus.READY);
-            latest.setUpdatedAt(Instant.now());
-            return documentRepository.save(latest);
-        });
+                    if (isAlreadyConfirmed(latest.getIngestionStatus())) {
+                        return latest;
+                    }
+                    if (latest.getIngestionStatus() != IngestionStatus.UPLOADING) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                "Document cannot be confirmed in status: " + latest.getIngestionStatus());
+                    }
+
+                    if (finalSizeBytes != null) {
+                        latest.setFileSizeBytes(finalSizeBytes);
+                    }
+                    if (finalMimeType != null && !finalMimeType.isBlank()) {
+                        latest.setMimeType(finalMimeType);
+                    }
+                    if (finalSha256 != null && !finalSha256.isBlank()) {
+                        latest.setSha256Hash(finalSha256);
+                        deduplicationService.findReusableStorageKeyInTransaction(clerkUserId, documentId, finalSha256)
+                                .ifPresent(reusedKey -> {
+                                    String currentKey = latest.getStorageObjectKey();
+                                    if (!reusedKey.equals(currentKey)) {
+                                        duplicateKeyToDelete[0] = currentKey;
+                                        reusedKeyRef[0] = reusedKey;
+                                        latest.setStorageObjectKey(reusedKey);
+                                    }
+                                });
+                    }
+                    latest.setIngestionStatus(shouldQueueWorkspaceIngestion ? IngestionStatus.PENDING : IngestionStatus.READY);
+                    latest.setUpdatedAt(Instant.now());
+                    return documentRepository.save(latest);
+                })
+        );
+
+        if (duplicateKeyToDelete[0] != null) {
+            deduplicationService.deleteDuplicatePromotedObjectQuietly(duplicateKeyToDelete[0], reusedKeyRef[0]);
+        }
 
         if (shouldQueueWorkspaceIngestion && updated.getIngestionStatus() == IngestionStatus.PENDING) {
             asyncIngestionService.enqueueConfirmedDocument(updated.getWorkspaceId(), updated.getDocumentId(), clerkUserId);
@@ -460,6 +611,18 @@ public class UserDocumentStorageService {
             log.warn("S3 deletion failed for soft-deleted document {}; retaining storage_delete_pending=true: {}",
                     documentId, e.getMessage());
             return false;
+        }
+    }
+
+    private void cancelStagedUploadQuietly(String clerkUserId, UUID uploadSessionId) {
+        if (universalUploadService == null || uploadSessionId == null) {
+            return;
+        }
+        try {
+            universalUploadService.cancelUpload(clerkUserId, uploadSessionId);
+        } catch (Exception e) {
+            log.warn("Failed to cancel staged upload session {} after document persistence failure: {}",
+                    uploadSessionId, e.getMessage());
         }
     }
 

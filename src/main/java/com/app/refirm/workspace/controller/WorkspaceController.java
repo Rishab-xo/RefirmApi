@@ -396,9 +396,7 @@ public class WorkspaceController {
             @RequestBody WorkspacePromptRequest request,
             @RequestHeader(value = "X-User-Id", required = false) String headerUserId
     ) {
-        String clerkUserId = headerUserId != null && !headerUserId.isBlank()
-                ? headerUserId
-                : getAuthenticatedUserId();
+        String clerkUserId = resolveUserWithTestFallback(headerUserId);
 
         UUID workspaceId = null;
         if (workspaceIdStr != null && !workspaceIdStr.isBlank() && !"new".equalsIgnoreCase(workspaceIdStr)) {
@@ -443,9 +441,7 @@ public class WorkspaceController {
             @RequestParam(value = "documentType", defaultValue = "EVIDENCE_OTHER") DocumentType documentType,
             @RequestHeader(value = "X-User-Id", required = false) String headerUserId
     ) {
-        String clerkUserId = headerUserId != null && !headerUserId.isBlank()
-                ? headerUserId
-                : getAuthenticatedUserId();
+        String clerkUserId = resolveUserWithTestFallback(headerUserId);
 
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File must not be empty");
@@ -482,9 +478,7 @@ public class WorkspaceController {
             @PathVariable UUID workspaceId,
             @RequestHeader(value = "X-User-Id", required = false) String headerUserId
     ) {
-        String clerkUserId = headerUserId != null && !headerUserId.isBlank()
-                ? headerUserId
-                : getAuthenticatedUserId();
+        String clerkUserId = resolveUserWithTestFallback(headerUserId);
         try {
             return ResponseEntity.ok(orchestratorService.listWorkspaceDocuments(workspaceId, clerkUserId));
         } catch (IllegalArgumentException e) {
@@ -494,40 +488,35 @@ public class WorkspaceController {
 
     /**
      * POST /api/v1.0/workspaces/{workspaceId}/documents/upload-url
-     * Issues a 15-minute Cloudflare R2 presigned PUT URL for direct browser uploads.
+     * Issues a constrained presigned PUT URL targeting staging S3 via {@code UniversalUploadService}.
      */
     @PostMapping("/{workspaceId}/documents/upload-url")
     public ResponseEntity<PresignedUploadUrlResponse> createUploadUrl(
             @PathVariable UUID workspaceId,
-            @RequestBody CreateUploadUrlRequest request,
-            @RequestHeader(value = "X-User-Id", required = false) String headerUserId
+            @RequestBody CreateUploadUrlRequest request
     ) {
         if (asyncIngestionService == null) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Async R2 ingestion service not configured");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Async ingestion service not configured");
         }
-        String clerkUserId = headerUserId != null && !headerUserId.isBlank()
-                ? headerUserId
-                : getAuthenticatedUserId();
+        String clerkUserId = requireAuthenticatedUserId();
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(asyncIngestionService.createPresignedUpload(workspaceId, clerkUserId, request));
     }
 
     /**
      * POST /api/v1.0/workspaces/{workspaceId}/documents/{documentId}/confirm-upload
-     * Verifies uploaded object in R2 via headObject, transitions UPLOADING -> PENDING, and queues async OCR.
+     * Confirms staged upload via {@code UniversalUploadService}, promotes to permanent key,
+     * transitions UPLOADING -> PENDING, and queues async OCR.
      */
     @PostMapping("/{workspaceId}/documents/{documentId}/confirm-upload")
     public ResponseEntity<WorkspaceDocumentDTO> confirmUpload(
             @PathVariable UUID workspaceId,
-            @PathVariable UUID documentId,
-            @RequestHeader(value = "X-User-Id", required = false) String headerUserId
+            @PathVariable UUID documentId
     ) {
         if (asyncIngestionService == null) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Async R2 ingestion service not configured");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Async ingestion service not configured");
         }
-        String clerkUserId = headerUserId != null && !headerUserId.isBlank()
-                ? headerUserId
-                : getAuthenticatedUserId();
+        String clerkUserId = requireAuthenticatedUserId();
         return ResponseEntity.accepted()
                 .body(asyncIngestionService.confirmUploadAndQueue(workspaceId, documentId, clerkUserId));
     }
@@ -542,9 +531,7 @@ public class WorkspaceController {
             @PathVariable UUID documentId,
             @RequestHeader(value = "X-User-Id", required = false) String headerUserId
     ) {
-        String clerkUserId = headerUserId != null && !headerUserId.isBlank()
-                ? headerUserId
-                : getAuthenticatedUserId();
+        String clerkUserId = resolveUserWithTestFallback(headerUserId);
 
         return ResponseEntity.ok(orchestratorService.getDocumentSummary(workspaceId, documentId, clerkUserId));
     }
@@ -559,9 +546,7 @@ public class WorkspaceController {
             @RequestBody WorkspaceChatRequest request,
             @RequestHeader(value = "X-User-Id", required = false) String headerUserId
     ) {
-        String clerkUserId = headerUserId != null && !headerUserId.isBlank()
-                ? headerUserId
-                : getAuthenticatedUserId();
+        String clerkUserId = resolveUserWithTestFallback(headerUserId);
 
         if (assistantService == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Workspace assistant service not initialized");
@@ -584,6 +569,33 @@ public class WorkspaceController {
             log.error("Error asking workspace assistant for workspace {}: {}", workspaceId, e.getMessage(), e);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Assistant error: " + e.getMessage());
         }
+    }
+
+    private String resolveUserWithTestFallback(String headerUserId) {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null
+                && authentication.isAuthenticated()
+                && authentication.getName() != null
+                && !authentication.getName().isBlank()
+                && !"anonymousUser".equalsIgnoreCase(authentication.getName().trim())) {
+            return authentication.getName().trim();
+        }
+        if (headerUserId != null && !headerUserId.isBlank()) {
+            return headerUserId.trim();
+        }
+        return "test_user_dev";
+    }
+
+    private String requireAuthenticatedUserId() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication.getName() == null
+                || authentication.getName().isBlank()
+                || "anonymousUser".equalsIgnoreCase(authentication.getName().trim())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+        return authentication.getName().trim();
     }
 
     private String getAuthenticatedUserId() {

@@ -11,10 +11,13 @@ import java.util.regex.Pattern;
 public final class DocumentStorageKeys {
 
     private static final String USERS_PREFIX = "users/";
+    private static final String STAGING_PREFIX = "staging/";
     private static final String WORKSPACES_PREFIX = "workspaces/";
     private static final Pattern SAFE_SEGMENT = Pattern.compile("^[A-Za-z0-9._-]+$");
     private static final Pattern USER_DOC_ORIGINAL_KEY =
             Pattern.compile("^users/[A-Za-z0-9._-]+/documents/[A-Za-z0-9._-]+/original$");
+    private static final Pattern STAGING_RAW_KEY =
+            Pattern.compile("^staging/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/raw$");
 
     private DocumentStorageKeys() {}
 
@@ -40,12 +43,41 @@ public final class DocumentStorageKeys {
     }
 
     /**
+     * Generates the authoritative S3 key for a staged upload's raw bytes:
+     * {@code staging/{clerkUserId}/{uploadSessionId}/raw}.
+     */
+    public static String stagingRawKey(String clerkUserId, UUID uploadSessionId) {
+        if (uploadSessionId == null) {
+            throw new IllegalArgumentException("uploadSessionId must not be null");
+        }
+        return stagingRawKey(clerkUserId, uploadSessionId.toString());
+    }
+
+    /**
+     * Generates the authoritative S3 key for a staged upload's raw bytes:
+     * {@code staging/{clerkUserId}/{uploadSessionId}/raw}.
+     */
+    public static String stagingRawKey(String clerkUserId, String uploadSessionId) {
+        String cleanUserId = validateSegment(clerkUserId, "clerkUserId");
+        String cleanSessionId = validateSegment(uploadSessionId, "uploadSessionId");
+        return STAGING_PREFIX + cleanUserId + "/" + cleanSessionId + "/raw";
+    }
+
+    /**
      * Returns true strictly for canonical user-document original keys
      * ({@code users/{clerkUserId}/documents/{documentId}/original}).
      * Rejects derived/, matter-nested, or multi-segment variants.
      */
     public static boolean isUserDocumentOriginalKey(String key) {
         return key != null && !key.contains("..") && USER_DOC_ORIGINAL_KEY.matcher(key).matches();
+    }
+
+    /**
+     * Returns true strictly for canonical staging raw keys
+     * ({@code staging/{clerkUserId}/{uploadSessionId}/raw}).
+     */
+    public static boolean isStagingRawKey(String key) {
+        return key != null && !key.contains("..") && STAGING_RAW_KEY.matcher(key).matches();
     }
 
     /**
@@ -60,11 +92,11 @@ public final class DocumentStorageKeys {
     }
 
     /**
-     * Returns true when the key is either a canonical user-document original key
-     * or a legacy workspace key.
+     * Returns true when the key is a canonical user-document original key,
+     * a canonical staging raw key, or a legacy workspace key.
      */
     public static boolean isValidStorageKey(String key) {
-        return isUserDocumentOriginalKey(key) || isLegacyWorkspaceKey(key);
+        return isUserDocumentOriginalKey(key) || isStagingRawKey(key) || isLegacyWorkspaceKey(key);
     }
 
     private static String validateSegment(String value, String fieldName) {

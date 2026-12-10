@@ -8,7 +8,9 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
@@ -77,16 +79,18 @@ public class S3WorkspaceStorageService implements WorkspaceStoragePort {
     public PresignedUpload generatePresignedPutUrl(String key, String contentType, long contentLength, Duration expiry) {
         requireConfigured();
         validateStorageKey(key);
+        if (contentLength <= 0L) {
+            throw new IllegalArgumentException("contentLength must be greater than 0");
+        }
         Duration effectiveExpiry = normalizeExpiry(expiry);
-        String normalizedContentType = (contentType != null && !contentType.isBlank())
-                ? contentType.trim()
-                : "application/octet-stream";
+        String normalizedContentType = normalizeContentType(contentType);
 
         try {
             PutObjectRequest putRequest = PutObjectRequest.builder()
                     .bucket(userDocsBucket)
                     .key(key)
                     .contentType(normalizedContentType)
+                    .contentLength(contentLength)
                     .build();
 
             PutObjectPresignRequest presignRequest = PutObjectPresignRequest.builder()
@@ -97,7 +101,10 @@ public class S3WorkspaceStorageService implements WorkspaceStoragePort {
             PresignedPutObjectRequest presigned = s3Presigner.presignPutObject(presignRequest);
             return new PresignedUpload(
                     presigned.url().toExternalForm(),
-                    Map.of("Content-Type", normalizedContentType),
+                    Map.of(
+                            "Content-Type", normalizedContentType,
+                            "Content-Length", String.valueOf(contentLength)
+                    ),
                     effectiveExpiry.getSeconds()
             );
         } catch (SdkException e) {
@@ -181,7 +188,7 @@ public class S3WorkspaceStorageService implements WorkspaceStoragePort {
                     .key(key)
                     .build());
             long bytes = head.contentLength() != null ? head.contentLength() : 0L;
-            return new StoredObjectHead(bytes, head.contentType());
+            return new StoredObjectHead(bytes, head.contentType(), head.eTag());
         } catch (NoSuchKeyException e) {
             throw new StorageObjectNotFoundException("Uploaded object not found in S3 at key: " + key, e);
         } catch (S3Exception e) {
@@ -230,6 +237,55 @@ public class S3WorkspaceStorageService implements WorkspaceStoragePort {
         }
     }
 
+    @Override
+    public void copyObject(String sourceKey, String destinationKey) {
+        requireConfigured();
+        validateStorageKey(sourceKey);
+        validateStorageKey(destinationKey);
+        if (sourceKey.equals(destinationKey)) {
+            headObject(sourceKey);
+            return;
+        }
+        try {
+            s3Client.copyObject(CopyObjectRequest.builder()
+                    .sourceBucket(userDocsBucket)
+                    .sourceKey(sourceKey)
+                    .destinationBucket(userDocsBucket)
+                    .destinationKey(destinationKey)
+                    .build());
+        } catch (NoSuchKeyException e) {
+            throw new StorageObjectNotFoundException("Source object not found in S3 at key: " + sourceKey, e);
+        } catch (S3Exception e) {
+            if (e.statusCode() == 404) {
+                throw new StorageObjectNotFoundException("Source object not found in S3 at key: " + sourceKey, e);
+            }
+            throw new DocumentStorageException(
+                    "Failed to copy S3 object from '" + sourceKey + "' to '" + destinationKey + "'", e);
+        } catch (SdkException e) {
+            throw new DocumentStorageException(
+                    "Failed to copy S3 object from '" + sourceKey + "' to '" + destinationKey + "'", e);
+        }
+    }
+
+    @Override
+    public void putObjectBytes(String key, String contentType, byte[] bytes) {
+        requireConfigured();
+        validateStorageKey(key);
+        byte[] payload = bytes != null ? bytes : new byte[0];
+        String normalizedContentType = normalizeContentType(contentType);
+        try {
+            PutObjectRequest putRequest = PutObjectRequest.builder()
+                    .bucket(userDocsBucket)
+                    .key(key)
+                    .contentType(normalizedContentType)
+                    .contentLength((long) payload.length)
+                    .build();
+            s3Client.putObject(putRequest, RequestBody.fromBytes(payload));
+        } catch (SdkException e) {
+            throw new DocumentStorageException("Failed to upload S3 object bytes at key: " + key, e);
+        }
+    }
+
     private void requireConfigured() {
         if (!isConfigured()) {
             throw new DocumentStorageException("Private AWS S3 workspace storage is not configured.");
@@ -239,9 +295,16 @@ public class S3WorkspaceStorageService implements WorkspaceStoragePort {
     private void validateStorageKey(String key) {
         if (!DocumentStorageKeys.isValidStorageKey(key)) {
             throw new IllegalArgumentException(
-                    "Invalid S3 storage key: must match 'users/{clerkUserId}/documents/{documentId}/original' or legacy 'workspaces/...'"
+                    "Invalid S3 storage key: must match 'users/{clerkUserId}/documents/{documentId}/original', "
+                            + "'staging/{clerkUserId}/{uploadSessionId}/raw', or legacy 'workspaces/...'"
             );
         }
+    }
+
+    private String normalizeContentType(String contentType) {
+        return (contentType != null && !contentType.isBlank())
+                ? contentType.trim()
+                : "application/octet-stream";
     }
 
     private Duration normalizeExpiry(Duration expiry) {

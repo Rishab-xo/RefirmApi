@@ -21,8 +21,13 @@ public interface WorkspaceStoragePort {
 
     record StoredObjectHead(
             long contentLengthBytes,
-            String contentType
-    ) {}
+            String contentType,
+            String eTag
+    ) {
+        public StoredObjectHead(long contentLengthBytes, String contentType) {
+            this(contentLengthBytes, contentType, null);
+        }
+    }
 
     boolean isConfigured();
 
@@ -64,6 +69,10 @@ public interface WorkspaceStoragePort {
     byte[] downloadBytes(String key);
 
     void deleteObject(String key);
+
+    default void copyObject(String sourceKey, String destinationKey) {
+        throw new UnsupportedOperationException("copyObject is not implemented by this WorkspaceStoragePort");
+    }
 
     default void putObjectBytes(String key, String contentType, byte[] bytes) {
         throw new UnsupportedOperationException("putObjectBytes is not implemented by this WorkspaceStoragePort");
