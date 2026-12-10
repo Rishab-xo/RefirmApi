@@ -33,6 +33,7 @@ import com.app.refirm.workspace.service.CaseReadinessService;
 import com.app.refirm.workspace.service.WorkspaceContextNoteService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -267,5 +268,44 @@ class WorkspaceContextNotesAndReadinessTest {
         assertThat(civilResult.particulars())
                 .containsEntry("defendant_name", "State of Maharashtra")
                 .containsEntry("plaintiff_name", "Arjun Mehta");
+    }
+
+    @Test
+    @DisplayName("Gate A Polish: TemplateFactResolver honors MANUAL courtName/clientName, extracts Prosecuting State, and blocks Civil fallback on Criminal")
+    void gateATemplateFactResolverPrecedenceAndCriminalForumSafety() {
+        TemplateManifest bail482 = registryService.getTemplateOrThrow("bnss_sec482_anticipatory_bail");
+
+        LegalWorkspace ws = new LegalWorkspace();
+        ws.setWorkspaceId(UUID.randomUUID());
+        ws.setPrimaryDomain(LegalDomain.CRIMINAL);
+        ws.setPartyPerspective(PartyPerspective.OPPOSITE_PARTY_RESPONDENT);
+        ws.setCourtName("High Court of Punjab and Haryana");
+        ws.setClientName("Fakeer Muhammad");
+        ws.setFactLedger(CaseFactLedger.initial(new ExtractedFacts(
+                LegalDomain.CRIMINAL,
+                new PartyEntity("State of Punjab", EntityRole.GOVERNMENT_BODY, RelationshipType.PRIMARY_CLAIMANT, FinancialRole.NONE),
+                null,
+                List.of(new PartyEntity("Fakeer Muhammad", EntityRole.OPPOSITE_PARTY, RelationshipType.OPPOSING_ENTITY, FinancialRole.NONE)),
+                List.of(),
+                0.0,
+                List.of(),
+                List.of("131 dated 12.12.2024"),
+                "Appropriate Civil Court",
+                "131 dated 12.12.2024",
+                "Sadar Ahmedgarh, District Malerkotla, Punjab",
+                null
+        ), null));
+
+        TemplateFactResolver.ResolutionResult res = factResolver.resolveParticularsWithWarnings(bail482, ws);
+        assertThat(res.warnings()).isEmpty();
+        assertThat(res.particulars())
+                .containsEntry("court_name", "High Court of Punjab and Haryana")
+                .containsEntry("applicant_name", "Fakeer Muhammad")
+                .containsEntry("respondent_state", "State of Punjab");
+
+        // When MANUAL courtName is absent, Criminal template must reject "Appropriate Civil Court" fallback
+        ws.setCourtName(null);
+        TemplateFactResolver.ResolutionResult noCourtRes = factResolver.resolveParticularsWithWarnings(bail482, ws);
+        assertThat(noCourtRes.particulars().get("court_name")).isNull();
     }
 }

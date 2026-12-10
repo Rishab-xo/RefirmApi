@@ -30,8 +30,32 @@ public class AuthorityFirewallSanitizer {
     public static final String BADGE_VERIFIED_CORPUS = "[Verified in Corpus]";
     public static final String BADGE_VERIFY_REPORTED = "[Verify against reported judgment before hearing]";
 
+    private static final String PARTY_TOKEN = "(?:[A-Z][A-Za-z0-9&.'-]*|\\([A-Za-z0-9 .,'&-]{2,32}\\))";
+    private static final String RIGHT_CONNECTOR = "(?:of|the|and|for|in|at|on|by|to|&)";
+    private static final String TRAILING_REPORTER_REGEX =
+            "(?:\\s*,?\\s*(?:"
+                    + "(?:\\[\\d{4}\\]|\\(\\d{4}\\))\\s*\\d+\\s*(?:S\\.?C\\.?R\\.?|S\\.?C\\.?C\\.?|S\\.?C\\.?A\\.?L\\.?E\\.?|Cr\\.?L\\.?J\\.?|A\\.?I\\.?R\\.?)\\s*\\d+"
+                    + "|\\d{4}\\s+INSC\\s+\\d+"
+                    + "|AIR\\s+\\d{4}\\s+[A-Z.]+\\s+\\d+"
+                    + "|\\(\\d{4}\\)"
+                    + "))";
+    private static final Pattern TRAILING_REPORTER_PATTERN = Pattern.compile("^" + TRAILING_REPORTER_REGEX, Pattern.CASE_INSENSITIVE);
     private static final Pattern CASE_CITATION_REGEX = Pattern.compile(
-            "(?i)(?:[A-Z][A-Za-z0-9&.,'\\s]{2,40}?\\s+(?:v\\.|vs\\.)\\s+[A-Z][A-Za-z0-9&.,'\\s]{2,40}?(?:\\s*\\(\\d{4}\\)|\\s*\\d{4})?(?:\\s*\\d*\\s*(?:SCC|AIR|SCR|SCALE)\\s*\\d*)?|\\(\\d{4}\\)\\s*\\d*\\s*(?:SCC|AIR|SCR|SCALE)\\s*\\d*|\\bAIR\\s+\\d{4}\\s+[A-Z]+\\s+\\d+)"
+            "(?:"
+                    + "\\b" + PARTY_TOKEN + "(?:\\s+(?:" + PARTY_TOKEN + "|" + RIGHT_CONNECTOR + ")){0,7}"
+                    + "\\s+(?i:v\\.|vs\\.|vs\\b|versus\\b)\\s+"
+                    + PARTY_TOKEN + "(?:\\s+(?:" + PARTY_TOKEN + "|" + RIGHT_CONNECTOR + ")){0,8}"
+                    + "(?i:" + TRAILING_REPORTER_REGEX + ")?"
+                    + "|(?i:(?:\\[\\d{4}\\]|\\(\\d{4}\\))\\s*\\d+\\s*(?:S\\.?C\\.?R\\.?|S\\.?C\\.?C\\.?|S\\.?C\\.?A\\.?L\\.?E\\.?|Cr\\.?L\\.?J\\.?|A\\.?I\\.?R\\.?)\\s*\\d+"
+                    + "|\\bAIR\\s+\\d{4}\\s+[A-Z.]+\\s+\\d+\\b"
+                    + "|\\b\\d{4}\\s+INSC\\s+\\d+\\b)"
+                    + ")"
+    );
+    private static final Pattern REPORTER_TOKEN_EXTRACT = Pattern.compile(
+            "(?:\\[\\d{4}\\]|\\(\\d{4}\\))\\s*\\d+\\s*(?:S\\.?C\\.?R\\.?|S\\.?C\\.?C\\.?|S\\.?C\\.?A\\.?L\\.?E\\.?|Cr\\.?L\\.?J\\.?|A\\.?I\\.?R\\.?)\\s*\\d+"
+                    + "|\\b\\d{4}\\s+INSC\\s+\\d+\\b"
+                    + "|\\bAIR\\s+\\d{4}\\s+[A-Z.]+\\s+\\d+\\b",
+            Pattern.CASE_INSENSITIVE
     );
 
     public ArgumentDossier sanitizeDossier(
@@ -277,17 +301,181 @@ public class AuthorityFirewallSanitizer {
     }
 
     private boolean isPrecedentAllowed(String precedentStr, List<String> allowedTitles) {
-        if (precedentStr == null || precedentStr.isBlank()) {
+        if (precedentStr == null || precedentStr.isBlank() || allowedTitles == null || allowedTitles.isEmpty()) {
             return false;
         }
-        String clean = precedentStr.trim().toLowerCase();
+        return matchesAnyAllowedAuthority(precedentStr, allowedTitles);
+    }
+
+    /**
+     * Shared canonical verifier matching case titles (`versus`/`vs.`/`v.`, `& Ors.`/`and Others`)
+     * or exact reporter/neutral citations (`[2020] 2 S.C.R. 1`, `(2020) 5 SCC 1`, `2020 INSC 106`)
+     * against an allowed precedent title-and-citation label.
+     */
+    public static boolean matchesAllowedAuthority(String candidateText, String allowedTitleAndCitation) {
+        if (candidateText == null || candidateText.isBlank()
+                || allowedTitleAndCitation == null || allowedTitleAndCitation.isBlank()) {
+            return false;
+        }
+
+        // 1. Exact reporter / neutral citation match
+        Set<String> allowedCites = extractNormalizedCitationTokens(allowedTitleAndCitation);
+        if (!allowedCites.isEmpty()) {
+            Set<String> candidateCites = extractNormalizedCitationTokens(candidateText);
+            for (String cite : candidateCites) {
+                if (allowedCites.contains(cite)) {
+                    return true;
+                }
+            }
+        }
+
+        // 2. Canonicalized case-title & core party-pair matching
+        String normAllowedTitle = normalizeCaseTitle(allowedTitleAndCitation);
+        String normCandidate = normalizeCaseTitle(candidateText);
+        if (!normAllowedTitle.isBlank() && !normCandidate.isBlank()) {
+            if (normCandidate.contains(normAllowedTitle) || normAllowedTitle.contains(normCandidate) && normCandidate.length() >= 8) {
+                return true;
+            }
+            String[] allowedParties = splitCanonicalParties(normAllowedTitle);
+            if (allowedParties != null) {
+                String leftCore = allowedParties[0];
+                String rightCore = allowedParties[1];
+                if (leftCore.length() >= 4 && rightCore.length() >= 4) {
+                    String corePair = leftCore + " v " + rightCore;
+                    if (normCandidate.contains(corePair) || hasOrderedPartyPair(normCandidate, leftCore, rightCore)) {
+                        return true;
+                    }
+                    // Also allow short single-party title match when leftCore >= 10 chars and right side starts with "state"
+                    String[] candParties = splitCanonicalParties(normCandidate);
+                    if (candParties != null && candParties[0].equals(leftCore)
+                            && (candParties[1].contains(rightCore) || rightCore.contains(candParties[1]))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * True only when leftCore sits just before a " v " separator and rightCore just after it (rejects swapped parties).
+     */
+    private static boolean hasOrderedPartyPair(String normCandidate, String leftCore, String rightCore) {
+        int from = 0;
+        while (true) {
+            int vIdx = normCandidate.indexOf(" v ", from);
+            if (vIdx < 0) {
+                return false;
+            }
+            int leftStart = Math.max(0, vIdx - leftCore.length() - 40);
+            int rightEnd = Math.min(normCandidate.length(), vIdx + 3 + rightCore.length() + 40);
+            if (normCandidate.substring(leftStart, vIdx).contains(leftCore)
+                    && normCandidate.substring(vIdx + 3, rightEnd).contains(rightCore)) {
+                return true;
+            }
+            from = vIdx + 3;
+        }
+    }
+
+    public static boolean matchesAnyAllowedAuthority(String candidateText, List<String> allowedTitles) {
+        if (allowedTitles == null || allowedTitles.isEmpty()) {
+            return false;
+        }
         for (String allowed : allowedTitles) {
-            String allowedClean = allowed.trim().toLowerCase();
-            if (clean.equals(allowedClean) || clean.contains(allowedClean) || allowedClean.contains(clean)) {
+            if (matchesAllowedAuthority(candidateText, allowed)) {
                 return true;
             }
         }
         return false;
+    }
+
+    public static Set<String> extractNormalizedCitationTokens(String text) {
+        if (text == null || text.isBlank()) {
+            return Set.of();
+        }
+        Set<String> tokens = new LinkedHashSet<>();
+        Matcher m = REPORTER_TOKEN_EXTRACT.matcher(text);
+        while (m.find()) {
+            String compact = m.group().toLowerCase(Locale.ROOT)
+                    .replace(".", "")
+                    .replaceAll("\\s+", "");
+            if (!compact.isEmpty()) {
+                tokens.add(compact);
+            }
+        }
+        return tokens;
+    }
+
+    public static String normalizeCaseTitle(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "";
+        }
+        String s = raw
+                .replace(BADGE_VERIFIED_CORPUS, " ")
+                .replace(BADGE_VERIFY_REPORTED, " ")
+                .replaceAll("(?i)\\(verify pin-cite before hearing\\)", " ");
+        s = REPORTER_TOKEN_EXTRACT.matcher(s).replaceAll(" ");
+        s = s.toLowerCase(Locale.ROOT)
+                .replaceAll("\\b(?:versus|vs\\.?|v\\.)\\b", " v ")
+                .replace("&", " and ")
+                .replaceAll("\\(\\s*\\)", " ")
+                .replaceAll("[.,'\"()\\[\\]:;!?]+", " ")
+                .replaceAll("\\s{2,}", " ")
+                .trim();
+        return s;
+    }
+
+    private static String[] splitCanonicalParties(String normalizedTitle) {
+        int vIdx = normalizedTitle.indexOf(" v ");
+        if (vIdx <= 0) {
+            return null;
+        }
+        String left = stripPartySuffixes(normalizedTitle.substring(0, vIdx));
+        String right = stripPartySuffixes(normalizedTitle.substring(vIdx + 3));
+        if (left.isEmpty() || right.isEmpty()) {
+            return null;
+        }
+        return new String[]{left, right};
+    }
+
+    private static String stripPartySuffixes(String side) {
+        if (side == null) return "";
+        String cleaned = side
+                .replaceAll("\\b(?:and\\s+(?:others|another|ors|anr)|ors|anr|others|another|etc)\\b", " ")
+                .replaceAll("\\s{2,}", " ")
+                .trim();
+        return cleaned;
+    }
+
+    private static int extendToSafeCitationEnd(String text, int rawEnd) {
+        int end = Math.min(rawEnd, text.length());
+        // Never break mid-word or mid-abbreviation
+        while (end < text.length()) {
+            char ch = text.charAt(end);
+            if (Character.isLetterOrDigit(ch)) {
+                end++;
+            } else if (ch == '.' && end + 1 < text.length() && Character.isLetter(text.charAt(end + 1))) {
+                // Keep dotted abbreviations like S.C.R., S.C.C., U.P., Pvt. together
+                end++;
+            } else {
+                break;
+            }
+        }
+        // Consume an immediately following reporter citation like ", [2024] 1 S.C.R. 99"
+        if (end < text.length()) {
+            Matcher trailing = TRAILING_REPORTER_PATTERN.matcher(text.substring(end));
+            if (trailing.find()) {
+                end += trailing.end();
+                while (end < text.length() && Character.isLetterOrDigit(text.charAt(end))) {
+                    end++;
+                }
+            }
+        }
+        // Trim trailing comma or period so punctuation stays outside the badge
+        while (end > 0 && (text.charAt(end - 1) == ',' || text.charAt(end - 1) == ';')) {
+            end--;
+        }
+        return end;
     }
 
     private String scrubUnverifiedCitations(String text, List<String> allowedTitles) {
@@ -308,76 +496,50 @@ public class AuthorityFirewallSanitizer {
             return text;
         }
 
-        // If an allowed precedent exists in text, protect it with sentinel tokens
-        Map<String, String> protectedMap = new HashMap<>();
-        String workingText = text;
-
-        if (allowedTitles != null && !allowedTitles.isEmpty()) {
-            int tokenIndex = 0;
-            for (String title : allowedTitles) {
-                if (title != null && !title.isBlank() && workingText.toLowerCase().contains(title.toLowerCase())) {
-                    String sentinel = "___PROTECTED_PRECEDENT_" + (tokenIndex++) + "___";
-                    // Case-insensitive literal replacement
-                    workingText = Pattern.compile(Pattern.quote(title), Pattern.CASE_INSENSITIVE)
-                            .matcher(workingText)
-                            .replaceAll(Matcher.quoteReplacement(sentinel));
-                    protectedMap.put(sentinel, title);
-                }
+        Matcher matcher = CASE_CITATION_REGEX.matcher(text);
+        StringBuilder sb = new StringBuilder(text.length() + 64);
+        int cursor = 0;
+        while (cursor < text.length() && matcher.find(cursor)) {
+            int matchStart = matcher.start();
+            int matchEnd = extendToSafeCitationEnd(text, matcher.end());
+            if (matchEnd <= matchStart) {
+                matchEnd = matcher.end();
             }
-        }
-
-        // Now, find any remaining citations matching citation patterns
-        Matcher matcher = CASE_CITATION_REGEX.matcher(workingText);
-        StringBuffer sb = new StringBuffer();
-        while (matcher.find()) {
-            String match = matcher.group();
+            sb.append(text, cursor, matchStart);
+            String match = text.substring(matchStart, matchEnd);
+            cursor = matchEnd;
 
             // 1. If match is obviously fabricated, strip and withhold it
             if (isObviouslyFabricated(match)) {
                 if (strippedCollector != null) {
                     strippedCollector.add(match.trim());
                 }
-                matcher.appendReplacement(sb, "[Authority citation withheld - unverified placeholder]");
+                sb.append("[Authority citation withheld - unverified placeholder]");
                 continue;
             }
 
-            // 2. Verify if the match is or contains any allowed title (Tier A)
-            boolean allowed = false;
-            if (allowedTitles != null) {
-                for (String t : allowedTitles) {
-                    if (match.toLowerCase().contains(t.toLowerCase()) || t.toLowerCase().contains(match.toLowerCase())) {
-                        allowed = true;
-                        break;
-                    }
-                }
-            }
-
-            if (allowed) {
-                matcher.appendReplacement(sb, Matcher.quoteReplacement(match));
+            // 2. Verify if the match corresponds to any allowed precedent via canonical normalization or citation token
+            if (matchesAnyAllowedAuthority(match, allowedTitles)) {
+                sb.append(match);
             } else if (unverifiedAuthoritiesCollector != null) {
                 String trimmed = match.trim();
                 if (!trimmed.isEmpty() && !unverifiedAuthoritiesCollector.contains(trimmed)) {
                     unverifiedAuthoritiesCollector.add(trimmed);
                 }
-                if (alreadyCarriesUnverifiedBadge(workingText, match, matcher.end())) {
-                    matcher.appendReplacement(sb, Matcher.quoteReplacement(match));
+                if (alreadyCarriesUnverifiedBadge(text, match, matchEnd)) {
+                    sb.append(match);
                 } else {
-                    matcher.appendReplacement(sb, Matcher.quoteReplacement(match + " " + BADGE_VERIFY_REPORTED));
+                    sb.append(match).append(' ').append(BADGE_VERIFY_REPORTED);
                 }
             } else {
-                // Tier B landmark authority: preserve it cleanly!
-                matcher.appendReplacement(sb, Matcher.quoteReplacement(match));
+                // Tier B landmark authority without badge collector: preserve cleanly
+                sb.append(match);
             }
         }
-        matcher.appendTail(sb);
-        String result = sb.toString();
-
-        // Restore protected sentinels
-        for (Map.Entry<String, String> entry : protectedMap.entrySet()) {
-            result = result.replace(entry.getKey(), entry.getValue());
+        if (cursor < text.length()) {
+            sb.append(text, cursor, text.length());
         }
-
-        return result;
+        return sb.toString();
     }
 
     private static boolean alreadyCarriesUnverifiedBadge(String workingText, String match, int matchEnd) {

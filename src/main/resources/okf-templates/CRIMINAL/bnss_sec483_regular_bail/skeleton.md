@@ -20,14 +20,14 @@
 
 **MOST RESPECTFULLY SHOWETH:**
 
-1. **Procedural History, Custody Timeline & Prior Rejection Orders:**  
+### PROCEDURAL HISTORY, CUSTODY TIMELINE & PRIOR REJECTION ORDERS
 The Applicant has been in continuous judicial custody since **{{FACT:arrest_date}}**.  
 {{AI_BLOCK:procedural_history_and_prior_orders}}
 
-2. **Grounds for Grant of Regular Bail under Section 483 BNSS:**  
+### GROUNDS FOR GRANT OF REGULAR BAIL UNDER SECTION 483 BNSS
 {{AI_BLOCK:grounds_under_sec483_bnss}}
 
-3. **Statutory Undertakings & Prayer:**  
+### STATUTORY UNDERTAKINGS & PRAYER
 {{AI_BLOCK:undertakings_and_prayer_sec483}}
 
 **Place:** {{FACT:place}}  

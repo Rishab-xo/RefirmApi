@@ -18,13 +18,13 @@
 
 **THE APPLICANT MOST RESPECTFULLY SHOWETH:**
 
-1. **Lawful Possession & Imminent Threat:**  
+### LAWFUL POSSESSION & IMMINENT THREAT
 {{AI_BLOCK:subject_matter_and_threat_of_alienation_or_waste}}
 
-2. **Prima Facie Case, Balance of Convenience & Irreparable Loss:**  
+### PRIMA FACIE CASE, BALANCE OF CONVENIENCE & IRREPARABLE LOSS
 {{AI_BLOCK:trinity_principles_of_injunction}}
 
-3. **Prayer for Interlocutory Protection:**  
+### PRAYER FOR INTERLOCUTORY PROTECTION
 {{AI_BLOCK:prayer_for_ex_parte_injunction}}
 
 **Place:** {{FACT:place}}  
@@ -32,7 +32,7 @@
 
 ___________________________  
 **APPLICANT / PLAINTIFF**  
-Through Counsel
+Filed Through: Advocate for the Applicant / Plaintiff (Enrolment No.: ________)
 
 ---
 

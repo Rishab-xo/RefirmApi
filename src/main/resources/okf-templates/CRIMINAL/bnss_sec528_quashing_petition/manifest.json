@@ -91,5 +91,7 @@
       "title": "Prayer for Quashing & Interim Relief",
       "draftingInstruction": "Draft formal prayer invoking inherent jurisdiction under Section 528 BNSS seeking quashing of FIR/Criminal Case No. {{FACT:fir_case_number}} and all consequential proceedings against the Petitioner, together with ad-interim stay of further coercive action/proceedings pending disposal."
     }
-  ]
+  ],
+  "annexurePrefix": "P-",
+  "forumTier": "HIGH_COURT"
 }

@@ -19,21 +19,27 @@
 
 **THE PLAINTIFF MOST RESPECTFULLY SHOWETH:**
 
-1. **Proprietary Rights & Brand Equity:**  
+### PROPRIETARY RIGHTS & BRAND EQUITY
 {{AI_BLOCK:plaintiff_proprietary_rights_and_reputation}}
 
-2. **Infringing Conduct & Cause of Action:**  
+### INFRINGING CONDUCT & CAUSE OF ACTION
 {{AI_BLOCK:cause_of_action_and_infringing_conduct}}
 
-3. **Prayers for Injunction & Rendition of Accounts:**  
+### PRAYERS FOR INJUNCTION & RENDITION OF ACCOUNTS
 {{AI_BLOCK:prayers_for_injunction_rendition_of_accounts_and_damages}}
+
+**Jurisdiction (Statutory & Territorial) and Pre-Institution Mediation Note:** That this Hon'ble Court has territorial and statutory jurisdiction to try the present suit under Section 134(2) of the Trade Marks Act, 1999, Section 62(2) of the Copyright Act, 1957 (where applicable), and Section 20 of the Code of Civil Procedure, 1908, as the Plaintiff carries on business/works for gain and/or the infringing goods or services are offered within this jurisdiction. As urgent interim injunctive relief is sought herein, exemption from pre-institution mediation under Section 12A(1) of the Commercial Courts Act, 2015 is respectfully prayed.
+
+**Limitation:** That the Defendant's infringing acts give rise to a recurring and continuing cause of action, and the suit is instituted strictly within the three-year limitation period under the Limitation Act, 1963.
+
+**No Prior Suit Declaration:** That the Plaintiff has not instituted any other prior civil suit or proceeding on the same cause of action against the Defendant.
 
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:filing_date}}
 
 ___________________________  
 **PLAINTIFF**  
-Through Counsel
+Filed Through: Advocate for the Plaintiff (Enrolment No.: ________)
 
 ---
 

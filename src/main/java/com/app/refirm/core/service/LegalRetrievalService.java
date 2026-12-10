@@ -548,7 +548,7 @@ public class LegalRetrievalService {
 
         List<Resource> candidateFolders = getCandidateFolders(actName, primaryDomain);
         String cleanSec = sectionId.trim().toLowerCase();
-        String rawSecNum = cleanSec.replace("section_", "").replace(".md", "");
+        String rawSecNum = cleanSec.replace("section_", "").replace("article_", "").replace(".md", "");
 
         for (Resource folderRes : candidateFolders) {
             Optional<StatuteFile> opt = loadSectionFromFolder(folderRes, cleanSec, rawSecNum);
@@ -842,6 +842,17 @@ public class LegalRetrievalService {
 
             if (maybeRule.isPresent() && statuteRuleEvaluator != null) {
                 StatuteRule rule = maybeRule.get();
+                if (rule.isRepealed()) {
+                    if (!isExplicitlyMentionedStatute(statuteName, rule, rawPrompt, keyTriggers)) {
+                        log.info("[Rules Gatekeeper] EXCLUDED repealed statute '{}'", statuteName);
+                        excludedStatuteNames.add(statuteName);
+                        continue;
+                    }
+                    if (rule.effectiveNote() != null && !rule.effectiveNote().isBlank()
+                            && !assumptionCaveats.contains(rule.effectiveNote())) {
+                        assumptionCaveats.add(rule.effectiveNote());
+                    }
+                }
                 EvaluationDecision decision = statuteRuleEvaluator.evaluateStatute(rule, evaluationFacts);
 
                 if (decision.status() == RuleEvaluationStatus.EXCLUDED) {
@@ -1196,46 +1207,10 @@ public class LegalRetrievalService {
         // BUCKET 2 & 3: ADVERSARIAL BAR, MAINTAINABILITY & CROSS-CUTTING SECTIONS
         // Evaluates active domain & universal cross-cutting rules purely from master_rules_engine.json
         // ═════════════════════════════════════════════════════════════════════
-        List<MaintainabilityBarRule> rulesToEvaluate = new ArrayList<>();
-        if (statuteRegistry != null) {
-            if (domain != null && domain != LegalCategory.UNKNOWN) {
-                rulesToEvaluate.addAll(statuteRegistry.getMaintainabilityBarRules(domain.name()));
-            }
-            rulesToEvaluate.addAll(statuteRegistry.getCrossCuttingBarRules());
-        }
-        if (rulesToEvaluate.isEmpty()) {
-            rulesToEvaluate.addAll(loadFallbackRules(domain));
-        }
+        List<MaintainabilityBarRule> rulesToEvaluate = resolveBarRulesForDomain(domain);
 
         for (MaintainabilityBarRule barRule : rulesToEvaluate) {
-            boolean dateMatched = false;
-            if (barRule.dateWindowTrigger() != null) {
-                DateWindowTrigger dwt = barRule.dateWindowTrigger();
-                if (dwt.startDate() != null && dwt.endDate() != null) {
-                    try {
-                        LocalDate start = LocalDate.parse(dwt.startDate().trim());
-                        LocalDate end = LocalDate.parse(dwt.endDate().trim());
-                        for (LocalDate d : parsedDates) {
-                            if (!d.isBefore(start) && !d.isAfter(end)) {
-                                dateMatched = true;
-                                break;
-                            }
-                        }
-                    } catch (Exception ignored) {}
-                }
-            }
-
-            boolean keywordMatched = false;
-            if (barRule.triggerKeywords() != null) {
-                for (String kw : barRule.triggerKeywords()) {
-                    if (kw != null && !kw.isBlank() && combinedQuery.contains(kw.toLowerCase().trim())) {
-                        keywordMatched = true;
-                        break;
-                    }
-                }
-            }
-
-            if (dateMatched || keywordMatched) {
+            if (matchesBarRule(barRule, combinedQuery, parsedDates)) {
                 String directive = barRule.resolveEffectiveDirective();
                 if (!directive.isBlank() && !triggeredBarDirectives.contains(directive)) {
                     triggeredBarDirectives.add(directive);
@@ -1303,7 +1278,7 @@ public class LegalRetrievalService {
     public Optional<StatuteFile> findStatuteFile(String actName, String sectionId, List<StatuteFile> preferredFiles) {
         if (sectionId == null || sectionId.isBlank()) return Optional.empty();
         String cleanSec = sectionId.trim().toLowerCase();
-        String rawSecNum = cleanSec.replace("section_", "").replace(".md", "");
+        String rawSecNum = cleanSec.replace("section_", "").replace("article_", "").replace(".md", "");
 
         // 1. Search in preferred files (domain files)
         if (preferredFiles != null) {
@@ -1622,6 +1597,135 @@ public class LegalRetrievalService {
 
     public String retrieveRelevantStatutes(String caseFacts, String legalDomain) {
         return retrieveRelevantStatutes(caseFacts, legalDomain, new ExtractedFactsDTO(null, null, null, null));
+    }
+
+    /**
+     * Evaluates domain + cross-cutting maintainability &amp; statutory bar directives in 0 tokens purely
+     * from {@code master_rules_engine.json} against combined matter/template text (including dates).
+     *
+     * @param domain       matter legal domain
+     * @param combinedText combined template basis, fact ledger, chronology, and instructions
+     * @return deduplicated list of triggered bar directives (capped at 6)
+     */
+    public List<String> evaluateMaintainabilityBarDirectives(LegalDomain domain, String combinedText) {
+        if (combinedText == null || combinedText.isBlank()) {
+            return List.of();
+        }
+        LegalCategory domainCat = domain != null ? LegalCategory.fromStringSafe(domain.name()) : LegalCategory.UNKNOWN;
+        List<MaintainabilityBarRule> rulesToEvaluate = resolveBarRulesForDomain(domainCat);
+        if (rulesToEvaluate.isEmpty()) {
+            return List.of();
+        }
+
+        String lowerQuery = combinedText.toLowerCase(Locale.ROOT);
+        List<LocalDate> parsedDates = parseDatesFromText(lowerQuery);
+        Set<String> matchedDirectives = new LinkedHashSet<>();
+
+        for (MaintainabilityBarRule barRule : rulesToEvaluate) {
+            if (matchesBarRule(barRule, lowerQuery, parsedDates)) {
+                String directive = barRule.resolveEffectiveDirective();
+                if (!directive.isBlank()) {
+                    matchedDirectives.add(directive);
+                    if (matchedDirectives.size() >= 6) {
+                        break;
+                    }
+                }
+            }
+        }
+        return List.copyOf(matchedDirectives);
+    }
+
+    private List<MaintainabilityBarRule> resolveBarRulesForDomain(LegalCategory domain) {
+        List<MaintainabilityBarRule> candidates = new ArrayList<>();
+        if (statuteRegistry != null) {
+            if (domain != null && domain != LegalCategory.UNKNOWN) {
+                candidates.addAll(statuteRegistry.getMaintainabilityBarRules(domain.name()));
+            }
+            candidates.addAll(statuteRegistry.getCrossCuttingBarRules());
+        }
+        if (candidates.isEmpty()) {
+            candidates.addAll(loadFallbackRules(domain));
+        }
+        if (domain == null || domain == LegalCategory.UNKNOWN) {
+            return candidates;
+        }
+        List<MaintainabilityBarRule> rulesToEvaluate = new ArrayList<>(candidates.size());
+        for (MaintainabilityBarRule rule : candidates) {
+            if (rule != null && !rule.isExcludedForDomain(domain.name())) {
+                rulesToEvaluate.add(rule);
+            }
+        }
+        return rulesToEvaluate;
+    }
+
+    private boolean matchesBarRule(MaintainabilityBarRule barRule, String lowerCombinedQuery, List<LocalDate> parsedDates) {
+        if (barRule == null) {
+            return false;
+        }
+        if (barRule.dateWindowTrigger() != null) {
+            DateWindowTrigger dwt = barRule.dateWindowTrigger();
+            if (dwt.startDate() != null && dwt.endDate() != null) {
+                try {
+                    LocalDate start = LocalDate.parse(dwt.startDate().trim());
+                    LocalDate end = LocalDate.parse(dwt.endDate().trim());
+                    for (LocalDate d : parsedDates) {
+                        if (!d.isBefore(start) && !d.isAfter(end)) {
+                            return true;
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+        if (barRule.triggerKeywords() != null) {
+            for (String kw : barRule.triggerKeywords()) {
+                if (kw != null && !kw.isBlank() && containsBarKeyword(lowerCombinedQuery, kw)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static final Map<String, Pattern> BAR_KEYWORD_PATTERN_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Whole-token bar keyword match: {@code "section 13"} matches {@code "section 13(2)"} but never {@code "section 138"}.
+     */
+    public static boolean containsBarKeyword(String lowerText, String keyword) {
+        if (lowerText == null || keyword == null) {
+            return false;
+        }
+        String kw = keyword.toLowerCase(Locale.ROOT).trim();
+        if (kw.isEmpty()) {
+            return false;
+        }
+        Pattern p = BAR_KEYWORD_PATTERN_CACHE.computeIfAbsent(kw,
+                k -> Pattern.compile("(?<![a-z0-9])" + Pattern.quote(k) + "(?![a-z0-9])"));
+        return p.matcher(lowerText.toLowerCase(Locale.ROOT)).find();
+    }
+
+    private boolean isExplicitlyMentionedStatute(
+            String statuteKey,
+            StatuteRule rule,
+            String rawPrompt,
+            List<String> keyTriggers
+    ) {
+        StringBuilder q = new StringBuilder();
+        if (rawPrompt != null) q.append(rawPrompt).append(' ');
+        if (keyTriggers != null) {
+            for (String t : keyTriggers) {
+                if (t != null) q.append(t).append(' ');
+            }
+        }
+        String normQuery = q.toString().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
+        if (normQuery.isEmpty()) {
+            return false;
+        }
+        String candidateName = (rule != null && rule.statuteName() != null) ? rule.statuteName() : statuteKey;
+        String normStatute = candidateName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
+        String normKey = statuteKey.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
+        return (!normStatute.isEmpty() && normQuery.contains(normStatute))
+                || (!normKey.isEmpty() && normQuery.contains(normKey));
     }
 
     public List<StatutePin> retrieveCrossStatutePinsForContention(String contention, LegalDomain primaryDomain, int limit) {

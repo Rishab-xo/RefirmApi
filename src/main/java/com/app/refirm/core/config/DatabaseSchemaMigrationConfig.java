@@ -44,13 +44,8 @@ public class DatabaseSchemaMigrationConfig {
                 DO $$
                 BEGIN
                     IF to_regclass('workspace_documents') IS NOT NULL THEN
+                        -- Legacy Hibernate check constraint lacked UPLOADING/FAILED; V2 chk_workspace_documents_ingestion_status is the single source of truth
                         ALTER TABLE workspace_documents DROP CONSTRAINT IF EXISTS workspace_documents_ingestion_status_check;
-                        ALTER TABLE workspace_documents ADD CONSTRAINT workspace_documents_ingestion_status_check
-                            CHECK (ingestion_status IN (
-                                'PENDING', 'PROCESSING', 'READY', 'READY_WITH_WARNINGS', 'FAILED_LOW_QUALITY',
-                                'FAILED_EMPTY_FILE', 'FAILED_PASSWORD_PROTECTED',
-                                'FAILED_CORRUPTED', 'FAILED_UNSUPPORTED_FORMAT'
-                            ));
                         CREATE INDEX IF NOT EXISTS idx_doc_user_sha256 ON workspace_documents (clerk_user_id, sha256_hash);
                         CREATE INDEX IF NOT EXISTS idx_doc_storage_object_key ON workspace_documents (storage_object_key);
                     END IF;

@@ -18,14 +18,16 @@
 
 **THE RESPONDENT MOST RESPECTFULLY SHOWETH:**
 
-1. **Preliminary Objections & Suppression of Facts:**  
+### PRELIMINARY OBJECTIONS & SUPPRESSION OF FACTS
 {{AI_BLOCK:preliminary_objections_and_concealment}}
 
-2. **Para-Wise Denial & Genuine Financial Status:**  
+### PARA-WISE DENIAL & GENUINE FINANCIAL STATUS
 {{AI_BLOCK:para_wise_reply_and_income_affidavit_defense}}
 
-3. **Prayer for Dismissal:**  
+### PRAYER FOR DISMISSAL
 {{AI_BLOCK:prayer_for_dismissal}}
+
+**Mandatory Asset & Income Disclosure Affidavit (*Rajnesh v. Neha*):** That in compliance with *Rajnesh v. Neha* (2021) 2 SCC 324, the Respondent is filing herewith their Affidavit of Disclosure of Assets and Liabilities together with supporting income/obligation records.
 
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:reply_date}}
@@ -33,7 +35,7 @@
 ___________________________  
 **{{FACT:respondent_name}}**  
 (Respondent)  
-Through Counsel
+Filed Through: Advocate for the Respondent (Enrolment No.: ________)
 
 ---
 

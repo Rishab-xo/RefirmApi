@@ -83,5 +83,7 @@
       "title": "Prayers for Injunction, Delivery Up & Damages",
       "draftingInstruction": "Draft comprehensive prayers for permanent injunction, destruction and delivery up of dies/stocks, rendition of accounts under Section 135, and damages of ₹{{FACT:suit_valuation_amount}}/-."
     }
-  ]
+  ],
+  "annexurePrefix": "P-",
+  "forumTier": "DISTRICT_COMMERCIAL"
 }

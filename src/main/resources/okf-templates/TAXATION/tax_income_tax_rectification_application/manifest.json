@@ -90,5 +90,7 @@
       "title": "Prayer for Rectification & Revised Refund",
       "draftingInstruction": "Draft formal prayer under Section 154 Income-tax Act seeking rectification of the mistake apparent from record, grant of full TDS/prepaid tax credit per Form 26AS/AIS, cancellation of erroneous demand of ₹{{FACT:rectification_amount}}/-, and issuance of lawful refund with statutory interest under Section 244A."
     }
-  ]
+  ],
+  "annexurePrefix": "A-",
+  "forumTier": "TAX_APPELLATE"
 }

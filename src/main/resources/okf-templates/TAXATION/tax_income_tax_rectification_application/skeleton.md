@@ -16,14 +16,16 @@ Respected Sir / Madam,
 
 The Assessee respectfully submits this application under Section 154 of the Income-tax Act, 1961:
 
-### 1. FACTUAL MATRIX & DETAILS OF INTIMATION:
+### FACTUAL MATRIX & DETAILS OF INTIMATION
 {{AI_BLOCK:factual_matrix_and_intimation_details}}
 
-### 2. MISTAKE APPARENT FROM THE RECORD:
+### MISTAKE APPARENT FROM THE RECORD
 {{AI_BLOCK:specification_of_mistake_apparent_from_record}}
 
-### 3. PRAYER FOR RECTIFICATION & REFUND:
+### PRAYER FOR RECTIFICATION & REFUND
 {{AI_BLOCK:prayer_for_rectification_and_refund}}
+
+**Limitation (4-Year Statutory Period):** That the present rectification application is filed strictly within the statutory limitation period of four (4) years from the end of the financial year in which the intimation/order sought to be rectified was passed under Section 154(7) of the Income-tax Act, 1961 (and corresponding Section 287(8) of the Income-tax Act, 2025 for Tax Year 2026-27 onwards).
 
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:application_date}}
@@ -31,4 +33,4 @@ The Assessee respectfully submits this application under Section 154 of the Inco
 ___________________________  
 **{{FACT:assessee_name}}**  
 PAN: {{FACT:pan_number}}  
-Assessee / Authorized Representative
+Assessee / Filed Through: Advocate / Authorized Representative

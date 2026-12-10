@@ -25,19 +25,19 @@ public class TemplateToBlockParser {
 
     private static final Pattern AI_BLOCK_LINE_PATTERN = Pattern.compile("\\{\\{AI_BLOCK:([^}]+)\\}\\}");
     private static final Pattern PARTY_KEYWORDS = Pattern.compile(
-            "(?i)(?:\\bIN THE MATTER OF:?\\b|\\bVERSUS\\b|\\bBETWEEN:?\\b|\\.\\.\\.(?:PETITIONER|RESPONDENT|COMPLAINANT|OPPOSITE PARTY|APPLICANT|ACCUSED|APPELLANT|PLAINTIFF|DEFENDANT))"
+            "(?i)(?:\\bIN THE MATTER OF:?\\b|\\bVERSUS\\b|\\bBETWEEN:?\\b|\\.\\.\\.\\*{0,3}(?:PETITIONER|RESPONDENT|COMPLAINANT|OPPOSITE PARTY|APPLICANT|ACCUSED|APPELLANT|PLAINTIFF|DEFENDANT))"
     );
     private static final Pattern COURT_HEADER_KEYWORDS = Pattern.compile(
             "(?i)(?:BEFORE THE HON'BLE|IN THE COURT OF|IN THE HIGH COURT|WRIT PETITION|CRIMINAL MISCELLANEOUS|ORIGINAL APPLICATION|CONSUMER COMPLAINT|SPECIAL LEAVE|SUIT NO\\.|CASE NO\\.|APPLICATION NO\\.)"
     );
     private static final Pattern AFFIDAVIT_KEYWORDS = Pattern.compile(
-            "(?i)(?:^#{1,4}\\s*AFFIDAVIT\\b|\\bsolemnly affirm\\b|\\*\\*DEPONENT\\*\\*)"
+            "(?i)(?:^#{1,4}\\s*(?:SUPPORTING\\s+)?AFFIDAVIT\\b|\\bsolemnly affirm\\b)"
     );
     private static final Pattern VERIFICATION_KEYWORDS = Pattern.compile(
             "(?i)(?:^#{1,4}\\s*VERIFICATION\\b|\\bVerified at\\b|\\bdo hereby verify\\b)"
     );
     private static final Pattern SIGNATURE_KEYWORDS = Pattern.compile(
-            "(?i)(?:_{5,}|\\*\\*(?:PETITIONER|APPLICANT|COMPLAINANT|RESPONDENT|COUNSEL|ADVOCATE|PARTIES|WITNESSES)\\*\\*|Through Counsel)"
+            "(?i)(?:_{5,}|\\*\\*(?:PETITIONER|APPLICANT|COMPLAINANT|RESPONDENT|COUNSEL|ADVOCATE|PARTIES|WITNESSES|DEPONENT)\\*\\*|Through Counsel)"
     );
 
     public List<DocumentBlock> parseSkeleton(TemplateManifest manifest) {

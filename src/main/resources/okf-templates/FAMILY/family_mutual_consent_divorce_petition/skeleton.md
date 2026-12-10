@@ -19,19 +19,23 @@
 
 **THE PETITIONERS MOST RESPECTFULLY SHOWETH:**
 
-1. **Solemnization of Marriage & Separation:**  
+### SOLEMNIZATION OF MARRIAGE & SEPARATION
 The Petitioners were married on **{{FACT:marriage_date}}** according to Hindu rites and ceremonies.  
 {{AI_BLOCK:marriage_and_separation_facts}}
 
-2. **Full & Final Settlement of Alimony and Custody:**  
+### FULL & FINAL SETTLEMENT OF ALIMONY AND CUSTODY
 Permanent Alimony / Maintenance Settlement: **{{FACT:permanent_alimony_amount}}** (in INR, or Nil/waived as mutually agreed).  
 {{AI_BLOCK:settlement_terms_custody_and_alimony}}
 
-3. **Mandatory Statutory Averments (Free Consent & Non-Collusion):**  
+### MANDATORY STATUTORY AVERMENTS (FREE CONSENT & NON-COLLUSION)
 {{AI_BLOCK:statutory_averments}}
 
 **PRAYER:**  
 Wherefore, the Petitioners jointly pray that this Hon'ble Court may graciously be pleased to pass a decree of divorce dissolving the marriage solemnized between Petitioner No. 1 and Petitioner No. 2 by mutual consent under Section 13B of the Hindu Marriage Act, 1955.
+
+**Territorial Jurisdiction (Section 19 Hindu Marriage Act, 1955):** That this Hon'ble Family Court has territorial jurisdiction under Section 19 of the Hindu Marriage Act, 1955 (read with Section 7 of the Family Courts Act, 1984) as the marriage was solemnized / the Petitioners last resided together within the jurisdiction of this Hon'ble Court.
+
+**Non-Filing & No-Collusion Declaration (Sections 20 & 23 HMA, 1955):** That this Joint Petition is not presented in collusion between the Petitioners, consent has not been obtained by force, fraud, or undue influence, and no other similar matrimonial petition has been filed or is pending before any other Court.
 
 **Place:** {{FACT:court_city}}  
 **Date:** {{FACT:petition_date}}
@@ -42,7 +46,9 @@ ___________________________
 
 ___________________________  
 **{{FACT:petitioner_two_name}}**  
-(Petitioner No. 2)
+(Petitioner No. 2)  
+
+Filed Through: Advocate for the Petitioners (Enrolment No.: ________)
 
 ---
 

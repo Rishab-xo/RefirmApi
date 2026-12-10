@@ -98,5 +98,7 @@
       "title": "Undertaking & Final Bail Prayer",
       "draftingInstruction": "Draft formal bail undertaking (ready to furnish sound surety bonds, appear on every hearing, not tamper with evidence or intimidate witnesses) followed by a clear lettered prayer seeking release of the Applicant/Accused on Regular Bail under Section 480/483 BNSS in FIR No. {{FACT:fir_number}} (PS {{FACT:police_station}})."
     }
-  ]
+  ],
+  "annexurePrefix": "A-",
+  "forumTier": "MAGISTRATE_SESSIONS"
 }

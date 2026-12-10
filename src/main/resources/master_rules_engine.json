@@ -2,7 +2,7 @@
   "BANKING": {
     "The_Banking_Regulation_Act_1949": {
       "statute_name": "The Banking Regulation Act, 1949",
-      "territorial_extent": "whole of India",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "banking company",
@@ -16,8 +16,8 @@
         ]
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
-        "minimum_threshold": 5000,
+        "has_limit": false,
+        "minimum_threshold": null,
         "maximum_threshold": null
       },
       "jurisdictional_routing": {
@@ -40,7 +40,8 @@
         "any law or, judgment delivered or decree or order of any court made",
         "bye-laws of a co-operative bank",
         "any other provisions of this Act"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Chit_Funds_Act_1982": {
       "statute_name": "The Chit Funds Act, 1982",
@@ -77,7 +78,8 @@
         "notwithstanding anything to the contrary contained in any other law for the time being in force or in the memorandum or articles of association or bye-laws or in any agreement or resolution",
         "Notwithstanding anything contained in any other law for the time being in force",
         "Notwithstanding such repeal"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Credit_Information_Companies_Regulation_Act_2005": {
       "statute_name": "The Credit Information Companies (Regulation) Act, 2005",
@@ -108,11 +110,12 @@
       },
       "non_obstante_overrides": [
         "any other law for the time being in force"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Foreign_Exchange_Management_Act_1999": {
       "statute_name": "The Foreign Exchange Management Act, 1999",
-      "territorial_extent": "whole of India",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "all branches, offices and agencies outside India owned or controlled by a person resident in India",
@@ -136,20 +139,21 @@
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": "Appellate Tribunal"
+        "designated_tribunal": "Adjudicating Authority / Appellate Tribunal for Foreign Exchange"
       },
       "statutory_preconditions": {
-        "requires_sanction_for_cognizance": true,
+        "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
       "non_obstante_overrides": [
         "Notwithstanding anything contained in any other law for the time being in force",
         "Notwithstanding such repeal"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_General_Insurance_Business_Nationalisation_Act_1972": {
       "statute_name": "The General Insurance Business (Nationalisation) Act, 1972",
-      "territorial_extent": "",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "Indian insurance company",
@@ -184,7 +188,8 @@
         "Companies Act or in its articles of association",
         "sub-section (1)",
         "any other law for the time being in force"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Insurance_Act_1938": {
       "statute_name": "The Insurance Act, 1938",
@@ -235,7 +240,8 @@
         "Save as provided in this section or in section 106, and notwithstanding anything contained in any other law for the time being in force [Section 52BB(10)]",
         "Notwithstanding anything contained in any other law [Section 53A]",
         "Notwithstanding anything contained in any other law for the time being in force [Section 118A]"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Insurance_Regulatory_and_Development_Authority_Act_1999": {
       "statute_name": "Insurance Regulatory and Development Authority Act, 1999",
@@ -262,7 +268,8 @@
       "non_obstante_overrides": [
         "Notwithstanding anything contained in sub-section (1) or sub-section (2)",
         "Notwithstanding anything contained in any other law for the time being in force"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Life_Insurance_Corporation_Act_1956": {
       "statute_name": "The Life Insurance Corporation Act, 1956",
@@ -302,7 +309,8 @@
         "Notwithstanding anything contained in the Securities Contracts (Regulation) Act, 1956 (42 of 1956) or any other law for the time being in force",
         "Notwithstanding anything contained in any other law for time being in force or in any disposition, whether testamentary or otherwise",
         "notwithstanding anything to the contrary contained in the [Companies Act, 2013 (18 of 2013)], or in any other law for the time being in force or in the memorandum, articles of association or any other instrument relating to the concern"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Multi-State_Co-operative_Societies_Act_2002": {
       "statute_name": "The Multi-State Co-operative Societies Act, 2002",
@@ -331,7 +339,8 @@
         "notwithstanding anything contained in the bye-laws or contract to the contrary",
         "notwithstanding anything contained in any other law for the time being in force",
         "Notwithstanding anything contained in any other law for the time being in force or any contract to the contrary"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Negotiable_Instruments_Act_1881": {
       "statute_name": "The Negotiable Instruments Act, 1881",
@@ -351,15 +360,16 @@
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
-        "statute_of_limitations_months": 1
+        "statute_of_limitations_months": null
       },
       "non_obstante_overrides": [
         "Code of Criminal Procedure, 1973 (2 of 1974)"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Recovery_Of_Debts_And_Bankruptcy_Act_1993": {
       "statute_name": "The Recovery of Debts and Bankruptcy Act, 1993",
-      "territorial_extent": "whole of India except the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "bank",
@@ -370,7 +380,7 @@
       },
       "pecuniary_jurisdiction": {
         "has_limit": true,
-        "minimum_threshold": 1000000,
+        "minimum_threshold": 2000000,
         "maximum_threshold": null
       },
       "jurisdictional_routing": {
@@ -386,7 +396,9 @@
         "Notwithstanding anything contained in any other law for the time being in force",
         "notwithstanding anything inconsistent therewith contained in any other law for the time being in force or in any instrument having effect by virtue of any law other than this Act",
         "Notwithstanding such repeal"
-      ]
+      ],
+      "statute_status": "ACTIVE",
+      "effective_note": "DRT pecuniary floor raised from Rs. 10 Lakhs to Rs. 20 Lakhs with no upper ceiling per Notification S.O. 4312(E) dated 06.09.2018."
     },
     "The_Reserve_Bank_of_India_Act_1934": {
       "statute_name": "Reserve Bank of India Act, 1934",
@@ -433,11 +445,12 @@
         "Notwithstanding anything contained in the Income-tax Act, 1961 (43 of 1961) or any other enactment for the time being in force relating to income-tax or super-tax",
         "Notwithstanding anything contained in any other law for the time being in force",
         "Notwithstanding anything contained in the Code of Criminal Procedure, 1973 (2 of 1974)"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Securities_and_Exchange_Board_of_India_Act_1992": {
       "statute_name": "The Securities and Exchange Board of India Act, 1992",
-      "territorial_extent": "whole of India",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "stock exchanges",
@@ -483,7 +496,8 @@
         "any other law for the time being in force",
         "the Wealth-tax Act, 1957 (27 of 1957), the Income-tax Act, 1961 (43 of 1961) or any other enactment for the time being in force relating to tax on wealth, income, profits or gains",
         "such repeal"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Securities_Contracts_Regulation_Act_1956": {
       "statute_name": "The Securities Contracts (Regulation) Act, 1956",
@@ -524,11 +538,12 @@
         "Notwithstanding anything to the contrary contained in any law or the rules or bye-laws of the recognised stock exchange the governing body of which is superseded under sub-section (1)",
         "Notwithstanding anything contained in any other law for the lime being in force",
         "Notwithstanding anything contained in sub-section (1)"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Securitisation_and_Reconstruction_of_Financial_Assets_and_Enforcement_of_Security_Interest_Act_2002": {
       "statute_name": "The Securitisation and Reconstruction of Financial Assets and Enforcement of Security Interest Act, 2002",
-      "territorial_extent": "whole of India",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "bank",
@@ -543,7 +558,10 @@
           "qualified buyer",
           "debenture trustee"
         ],
-        "exempted_entities": []
+        "exempted_entities": [
+          "agricultural land (Section 31(i))",
+          "security interest where amount due is <= Rs. 1 lakh (Section 31(h)) or < 20% of principal and interest (Section 31(j))"
+        ]
       },
       "pecuniary_jurisdiction": {
         "has_limit": true,
@@ -555,7 +573,7 @@
         "designated_tribunal": "Debts Recovery Tribunal"
       },
       "statutory_preconditions": {
-        "requires_sanction_for_cognizance": true,
+        "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
       "non_obstante_overrides": [
@@ -565,11 +583,12 @@
         "section 69 or section 69A of the Transfer of Property Act, 1882 (4 of 1882)",
         "any other law for the time being in force",
         "any other law for the time being in force or any instrument having effect by virtue of any such law"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Banking_Companies_Acquisition_and_Transfer_of_Undertakings_Act_1970": {
       "statute_name": "The Banking Companies (Acquisition and Transfer of Undertakings) Act, 1970",
-      "territorial_extent": null,
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "banking companies"
@@ -584,14 +603,15 @@
         "maximum_threshold": null
       },
       "jurisdictional_routing": {
-        "civil_courts_barred": true,
+        "civil_courts_barred": false,
         "designated_tribunal": null
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Depositories_Act_1996": {
       "statute_name": "The Depositories Act, 1996",
@@ -613,7 +633,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Foreign_Contribution_Regulation_Act_2010": {
       "statute_name": "The Foreign Contribution (Regulation) Act, 2010",
@@ -638,7 +659,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Prevention_of_Money-Laundering_Act_2002": {
       "statute_name": "The Prevention of Money-Laundering Act, 2002",
@@ -654,7 +676,7 @@
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": "Appellate Tribunal"
+        "designated_tribunal": "Special Court (Trial/Bail) / Adjudicating Authority (Attachment)"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": true,
@@ -662,7 +684,8 @@
       },
       "non_obstante_overrides": [
         "The provisions of this Act shall have effect notwithstanding anything inconsistent therewith contained in any other law for the time being in force."
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "maintainability_and_bar_checks": [
       {
@@ -723,6 +746,37 @@
           "bar_warning_directive": "STATUTORY BAR: Alleged default occurred between 25.03.2020 and 25.03.2021 (IBC Section 10A blackout period). Initiation of CIRP is permanently barred under Section 10A proviso for defaults occurring in this period. Submissions must establish default occurred outside this window or rely on distinct continuing defaults."
         },
         "bar_warning_directive": "STATUTORY BAR: Section 10A bars initiation of CIRP for defaults occurring between 25.03.2020 and 25.03.2021."
+      },
+      {
+        "rule_id": "SARFAESI_SECTION_17_45_DAY_LIMITATION",
+        "act_name": "The_Securitisation_and_Reconstruction_of_Financial_Assets_and_Enforcement_of_Security_Interest_Act_2002",
+        "section_ids": [
+          "section_17.md"
+        ],
+        "trigger_keywords": [
+          "section 17",
+          "securitisation application",
+          "possession notice",
+          "section 13(4)",
+          "45 days",
+          "drt"
+        ],
+        "bar_warning_directive": "STRICT LIMITATION BAR: Under Section 17(1) SARFAESI Act, an aggrieved borrower/person must file a Securitisation Application before DRT within 45 days from the date on which s.13(4) measure (e.g., symbolic/physical possession or auction notice) was taken."
+      },
+      {
+        "rule_id": "SARFAESI_SECTION_18_DRAT_PRE_DEPOSIT",
+        "act_name": "The_Securitisation_and_Reconstruction_of_Financial_Assets_and_Enforcement_of_Security_Interest_Act_2002",
+        "section_ids": [
+          "section_18.md"
+        ],
+        "trigger_keywords": [
+          "section 18",
+          "drat",
+          "pre-deposit",
+          "appeal against drt",
+          "30 days"
+        ],
+        "bar_warning_directive": "APPEAL & PRE-DEPOSIT BAR: Under Section 18 SARFAESI Act, appeal to DRAT lies within 30 days of DRT order and CANNOT be entertained unless the borrower deposits 50% of debt due as claimed by secured creditor or determined by DRT (reducible to not less than 25% for reasons recorded in writing)."
       }
     ]
   },
@@ -760,7 +814,7 @@
         ]
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
+        "has_limit": false,
         "minimum_threshold": null,
         "maximum_threshold": null
       },
@@ -775,7 +829,8 @@
       "non_obstante_overrides": [
         "notwithstanding anything contained in any other law for the time being in force or Rule",
         "Notwithstanding anything contained in any other law for the time being in force"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Arbitration_and_Conciliation_Act_1996": {
       "statute_name": "The Arbitration and Conciliation Act, 1996",
@@ -790,14 +845,15 @@
         "maximum_threshold": null
       },
       "jurisdictional_routing": {
-        "civil_courts_barred": true,
-        "designated_tribunal": null
+        "civil_courts_barred": false,
+        "designated_tribunal": "Arbitral Tribunal (Principal Civil Court / High Court for ss. 9, 34, 36, 37)"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Delhi_Rent_Control_Act_1958": {
       "statute_name": "The Delhi Rent Control Act, 1958",
@@ -812,21 +868,23 @@
         ]
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
+        "has_limit": false,
         "minimum_threshold": null,
-        "maximum_threshold": 3500
+        "maximum_threshold": null
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": "Controller"
+        "designated_tribunal": "Rent Controller"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
-        "statute_of_limitations_months": 3
+        "statute_of_limitations_months": null
       },
       "non_obstante_overrides": [
         "The provisions of this Chapter or any rule made thereunder shall have effect notwithstanding anything inconsistent therewith contained elsewhere in this Act or in any other law for the time being in force."
-      ]
+      ],
+      "statute_status": "ACTIVE",
+      "effective_note": "Act exempts premises whose monthly rent exceeds Rs. 3,500 per s.3(c). Threshold is monthly rent, NOT total arrears or suit valuation."
     },
     "The_Indian_Contract_Act_1872": {
       "statute_name": "The Indian Contract Act, 1872",
@@ -848,7 +906,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Indian_Easements_Act_1882": {
       "statute_name": "The Indian Easements Act, 1882",
@@ -870,7 +929,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Insolvency_and_Bankruptcy_Code_2016": {
       "statute_name": "The Insolvency and Bankruptcy Code, 2016",
@@ -889,7 +949,7 @@
       },
       "pecuniary_jurisdiction": {
         "has_limit": true,
-        "minimum_threshold": 1000000,
+        "minimum_threshold": 10000000,
         "maximum_threshold": null
       },
       "jurisdictional_routing": {
@@ -900,7 +960,9 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE",
+      "effective_note": "Minimum default threshold is Rs. 1 Crore (10,000,000) per s.4 IBC notification S.O. 1205(E) dated 24.03.2020; personal insolvency/PIRP thresholds vary by part."
     },
     "The_Karnataka_Rent_Act_1999": {
       "statute_name": "The Karnataka Rent Act, 1999",
@@ -923,33 +985,25 @@
         ]
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
+        "has_limit": false,
         "minimum_threshold": null,
-        "maximum_threshold": 3500,
-        "geographic_tiers": [
-          {
-            "zone_classification": "Part A (Municipal Corporations)",
-            "maximum_threshold": 3500
-          },
-          {
-            "zone_classification": "Part B (Other Local Areas)",
-            "maximum_threshold": 2000
-          }
-        ]
+        "maximum_threshold": null
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": "Controller"
+        "designated_tribunal": "Rent Controller"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE",
+      "effective_note": "Act exempts premises whose deemed/standard monthly rent exceeds Rs. 3,500 (Part A Municipal Corporations) or Rs. 2,000 (Part B other areas) per s.2(3)(e). Ceiling is monthly rent, NOT total arrears."
     },
     "The_Land_Acquisition_Act_1894": {
       "statute_name": "The Land Acquisition Act, 1894",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -967,7 +1021,9 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "REPEALED",
+      "effective_note": "Repealed and replaced by the Right to Fair Compensation and Transparency in Land Acquisition, Rehabilitation and Resettlement Act, 2013 (w.e.f. 01.01.2014). Applies only to saved pending awards under s.24(1)."
     },
     "The_Limitation_Act_1963": {
       "statute_name": "The Limitation Act, 1963",
@@ -989,7 +1045,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Maharashtra_Rent_Control_Act_1999": {
       "statute_name": "The Maharashtra Rent Control Act, 1999",
@@ -1020,7 +1077,7 @@
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": null
+        "designated_tribunal": "Court of Small Causes (Mumbai) / Competent Civil Judge Junior Division"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
@@ -1028,7 +1085,8 @@
       },
       "non_obstante_overrides": [
         "Provisions of this Chapter to have overriding effect"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Partition_Act_1893": {
       "statute_name": "The Partition Act, 1893",
@@ -1052,7 +1110,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Prohibition_of_Benami_Property_Transactions_Act_1988": {
       "statute_name": "The Prohibition of Benami Property Transactions Act, 1988",
@@ -1078,11 +1137,12 @@
       },
       "non_obstante_overrides": [
         "The provisions of this Act shall have effect, notwithstanding anything inconsistent therewith contained in any other law for the time being in force."
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Real_Estate_Regulation_and_Development_Act_2016": {
       "statute_name": "The Real Estate (Regulation and Development) Act, 2016",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "promoter",
@@ -1104,31 +1164,32 @@
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": "Appellate Tribunal"
+        "designated_tribunal": "Real Estate Regulatory Authority (RERA) / Adjudicating Officer"
       },
       "statutory_preconditions": {
-        "requires_sanction_for_cognizance": true,
+        "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
       "non_obstante_overrides": [
         "The provisions of this Act shall have effect, notwithstanding anything inconsistent therewith contained in any other law for the time being in force."
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Recovery_Of_Debts_And_Bankruptcy_Act_1993": {
-      "statute_name": "The Recovery Of Debts And Bankruptcy Act, 1993",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir",
+      "statute_name": "The Recovery of Debts and Bankruptcy Act, 1993",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
-          "banks",
-          "financial institutions",
+          "bank",
+          "financial institution",
           "consortium of banks or financial institutions"
         ],
         "exempted_entities": []
       },
       "pecuniary_jurisdiction": {
         "has_limit": true,
-        "minimum_threshold": 100000,
-        "maximum_threshold": 1000000
+        "minimum_threshold": 2000000,
+        "maximum_threshold": null
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
@@ -1139,8 +1200,13 @@
         "statute_of_limitations_months": null
       },
       "non_obstante_overrides": [
-        "the provisions of this Act shall have effect notwithstanding anything inconsistent therewith contained in any other law for the time being in force"
-      ]
+        "Notwithstanding anything contained in sub-section (1)",
+        "Notwithstanding anything contained in any other law for the time being in force",
+        "notwithstanding anything inconsistent therewith contained in any other law for the time being in force or in any instrument having effect by virtue of any law other than this Act",
+        "Notwithstanding such repeal"
+      ],
+      "statute_status": "ACTIVE",
+      "effective_note": "DRT pecuniary floor raised from Rs. 10 Lakhs to Rs. 20 Lakhs with no upper ceiling per Notification S.O. 4312(E) dated 06.09.2018."
     },
     "The_Registration_Act_1908": {
       "statute_name": "The Registration Act, 1908",
@@ -1150,8 +1216,8 @@
         "exempted_entities": []
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
-        "minimum_threshold": 100,
+        "has_limit": false,
+        "minimum_threshold": null,
         "maximum_threshold": null
       },
       "jurisdictional_routing": {
@@ -1162,7 +1228,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Right_to_Fair_Compensation_and_Transparency_in_Land_Acquisition_Rehabilitation_and_Resettlement_Act_2013": {
       "statute_name": "The Right to Fair Compensation and Transparency in Land Acquisition, Rehabilitation and Resettlement Act, 2013",
@@ -1190,7 +1257,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Sale_of_Goods_Act_1930": {
       "statute_name": "The Sale of Goods Act, 1930",
@@ -1212,7 +1280,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Specific_Relief_Act_1963": {
       "statute_name": "The Specific Relief Act, 1963",
@@ -1234,11 +1303,12 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Transfer_of_Property_Act_1882": {
       "statute_name": "The Transfer of Property Act, 1882",
-      "territorial_extent": "It extends in the first instance to the whole of India, except the territories which, immediately before the 1st November, 1956, were comprised in Part B States or in the States of Bombay, Punjab and Delhi.",
+      "territorial_extent": "the whole of India (subject to State Government extension notifications for areas formerly excluded under Part B States)",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -1256,7 +1326,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Urban_Land_Ceiling_and_Regulation_Repeal_Act_1999": {
       "statute_name": "The Urban Land (Ceiling and Regulation) Repeal Act, 1999",
@@ -1278,7 +1349,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "maintainability_and_bar_checks": [
       {
@@ -1315,9 +1387,7 @@
       {
         "rule_id": "COMMERCIAL_COURTS_SECTION_12A_PRE_INSTITUTION_MEDIATION",
         "act_name": "The_Commercial_Courts_Act_2015",
-        "section_ids": [
-          "section_12A.md"
-        ],
+        "section_ids": [],
         "trigger_keywords": [
           "commercial dispute",
           "commercial suit",
@@ -1327,8 +1397,67 @@
           "urgent interim relief"
         ],
         "bar_warning_directive": "MANDATORY PROCEDURAL BAR: Under Section 12A of the Commercial Courts Act, 2015 (as affirmed in Patil Automation), pre-institution mediation is mandatory unless urgent interim relief is genuinely contemplated. Plaint is liable to rejection under Order VII Rule 11 CPC for non-compliance."
+      },
+      {
+        "rule_id": "ARBITRATION_SECTION_34_3_NON_CONDONABLE_LIMITATION",
+        "act_name": "The_Arbitration_and_Conciliation_Act_1996",
+        "section_ids": [
+          "section_34.md"
+        ],
+        "trigger_keywords": [
+          "section 34",
+          "setting aside award",
+          "arbitral award",
+          "challenge award",
+          "120 days",
+          "3 months"
+        ],
+        "bar_warning_directive": "NON-CONDONABLE LIMITATION BAR: Under Section 34(3) Arbitration & Conciliation Act, 1996, application to set aside award MUST be filed within 3 months from receipt of signed award; Court may condone max 30 additional days on sufficient cause 'but not thereafter' (Section 5 Limitation Act excluded per Popular Construction / Simplex Infrastructure)."
+      },
+      {
+        "rule_id": "PARTNERSHIP_SECTION_69_UNREGISTERED_FIRM_BAR",
+        "act_name": "The_Indian_Partnership_Act_1932",
+        "section_ids": [
+          "section_69.md"
+        ],
+        "trigger_keywords": [
+          "partnership firm",
+          "unregistered firm",
+          "section 69",
+          "register of firms"
+        ],
+        "bar_warning_directive": "MAINTAINABILITY BAR: Under Section 69(1)-(2) Indian Partnership Act, 1932, NO suit to enforce a right arising from a contract can be instituted by an unregistered partnership firm (or a partner not shown in the Register of Firms) against third parties or co-partners; defect cannot be cured by subsequent registration."
       }
-    ]
+    ],
+    "The_Commercial_Courts_Act_2015": {
+      "statute_name": "The Commercial Courts Act, 2015",
+      "territorial_extent": "the whole of India",
+      "application": {
+        "applicable_entities": [
+          "parties to commercial disputes under s.2(1)(c)"
+        ],
+        "exempted_entities": []
+      },
+      "pecuniary_jurisdiction": {
+        "has_limit": true,
+        "minimum_threshold": 300000,
+        "maximum_threshold": null
+      },
+      "jurisdictional_routing": {
+        "civil_courts_barred": false,
+        "designated_tribunal": "Commercial Court / Commercial Division of High Court"
+      },
+      "statutory_preconditions": {
+        "requires_sanction_for_cognizance": false,
+        "statute_of_limitations_months": null
+      },
+      "non_obstante_overrides": [
+        "Code of Civil Procedure, 1908 (as amended by Schedule)",
+        "Section 12A mandatory pre-institution mediation unless urgent interim relief contemplated"
+      ],
+      "statute_status": "ACTIVE",
+      "effective_note": "Minimum Specified Value is Rs. 3,00,000 (s.2(1)(i)). Mandatory pre-institution mediation under s.12A unless urgent interim relief is genuinely contemplated (Patil Automation)."
+    }
   },
   "CONSTITUTIONAL": {
     "The_Administrative_Tribunals_Act_1985": {
@@ -1359,7 +1488,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Constitution_of_India": {
       "statute_name": "The Constitution of India",
@@ -1381,7 +1511,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Lokpal_and_Lokayuktas_Act_2013": {
       "statute_name": "The Lokpal and Lokayuktas Act, 2013",
@@ -1407,11 +1538,12 @@
       },
       "non_obstante_overrides": [
         "The provisions of this Act shall have effect notwithstanding anything inconsistent therewith contained in any enactment other than this Act or in any instrument having effect by virtue of any enactment other than this Act."
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_National_Green_Tribunal_Act_2010": {
       "statute_name": "The National Green Tribunal Act, 2010",
-      "territorial_extent": null,
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -1426,12 +1558,14 @@
         "designated_tribunal": "National Green Tribunal"
       },
       "statutory_preconditions": {
-        "requires_sanction_for_cognizance": true,
-        "statute_of_limitations_months": 30
+        "requires_sanction_for_cognizance": false,
+        "statute_of_limitations_months": 6
       },
       "non_obstante_overrides": [
         "The provisions of this Act, shall have effect notwithstanding anything inconsistent contained in any other law for the time being in force."
-      ]
+      ],
+      "statute_status": "ACTIVE",
+      "effective_note": "Limitation under s.14 original application is 6 months (+60 days condonable); s.15 victim compensation/restitution is 5 years; s.16 appeal is 30 days."
     },
     "The_Official_Secrets_Act_1923": {
       "statute_name": "The Official Secrets Act, 1923",
@@ -1456,7 +1590,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Prevention_of_Corruption_Act_1988": {
       "statute_name": "The Prevention of Corruption Act, 1988",
@@ -1490,11 +1625,12 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Representation_of_the_People_Act_1951": {
       "statute_name": "The Representation of the People Act, 1951",
-      "territorial_extent": null,
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -1512,11 +1648,12 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Requisitioning_and_Acquisition_of_Immovable_Property_Act_1952": {
       "statute_name": "The Requisitioning and Acquisition of Immovable Property Act, 1952",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -1534,7 +1671,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Right_to_Information_Act_2005": {
       "statute_name": "The Right to Information Act, 2005",
@@ -1565,15 +1703,16 @@
       },
       "non_obstante_overrides": [
         "Official Secrets Act, 1923"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "maintainability_and_bar_checks": [
       {
         "rule_id": "WRIT_ALTERNATIVE_STATUTORY_REMEDY_BAR",
         "act_name": "The_Constitution_of_India",
         "section_ids": [
-          "article_226.md",
-          "article_32.md"
+          "section_226.md",
+          "section_32.md"
         ],
         "trigger_keywords": [
           "alternative remedy",
@@ -1591,7 +1730,7 @@
         "rule_id": "WRIT_DISPUTED_QUESTIONS_OF_FACT_BAR",
         "act_name": "The_Constitution_of_India",
         "section_ids": [
-          "article_226.md"
+          "section_226.md"
         ],
         "trigger_keywords": [
           "disputed facts",
@@ -1625,23 +1764,24 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Competition_Act_2002": {
       "statute_name": "The Competition Act, 2002",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
-        "minimum_threshold": 1000,
-        "maximum_threshold": 3000
+        "has_limit": false,
+        "minimum_threshold": null,
+        "maximum_threshold": null
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": "Appellate Tribunal"
+        "designated_tribunal": "Competition Commission of India"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
@@ -1649,11 +1789,12 @@
       },
       "non_obstante_overrides": [
         "The provisions of this Act shall have effect notwithstanding anything inconsistent therewith contained in any other law for the time being in force."
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Consumer_Protection_Act_2019": {
       "statute_name": "The Consumer Protection Act, 2019",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -1681,14 +1822,16 @@
         ]
       },
       "jurisdictional_routing": {
-        "civil_courts_barred": true,
-        "designated_tribunal": "District Commission"
+        "civil_courts_barred": false,
+        "designated_tribunal": "District Commission / State Commission / National Commission (Concurrent under s.100)"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": 24
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE",
+      "effective_note": "Pecuniary limits (DCDRC <= Rs. 50L, SCDRC Rs. 50L-2Cr, NCDRC > Rs. 2Cr under 2021 Rules) are governed by value of goods/services PAID AS CONSIDERATION, not total compensation claimed; unfair contract challenges follow Rs. 10 Crore split under ss.47(1)(a)(ii) & 58(1)(a)(ii)."
     },
     "The_Drugs_and_Cosmetics_Act_1940": {
       "statute_name": "The Drugs and Cosmetics Act, 1940",
@@ -1705,14 +1848,15 @@
         "maximum_threshold": null
       },
       "jurisdictional_routing": {
-        "civil_courts_barred": true,
+        "civil_courts_barred": false,
         "designated_tribunal": null
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Drugs_and_Magic_Remedies_Objectionable_Advertisement_Act_1954": {
       "statute_name": "The Drugs and Magic Remedies (Objectionable Advertisement) Act, 1954",
@@ -1737,7 +1881,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Food_Safety_and_Standards_Act_2006": {
       "statute_name": "The Food Safety and Standards Act, 2006",
@@ -1770,7 +1915,8 @@
       },
       "non_obstante_overrides": [
         "The provisions of this Act shall have effect notwithstanding anything inconsistent therewith contained in any other law for the time being in force."
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Information_Technology_Act_2000": {
       "statute_name": "The Information Technology Act, 2000",
@@ -1780,13 +1926,13 @@
         "exempted_entities": []
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
+        "has_limit": false,
         "minimum_threshold": null,
-        "maximum_threshold": 50000000
+        "maximum_threshold": null
       },
       "jurisdictional_routing": {
-        "civil_courts_barred": true,
-        "designated_tribunal": "Appellate Tribunal"
+        "civil_courts_barred": false,
+        "designated_tribunal": "Adjudicating Officer (up to ₹5 Crore) / Competent Civil Court (above ₹5 Crore)"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
@@ -1795,7 +1941,9 @@
       "non_obstante_overrides": [
         "Copyright Act, 1957",
         "Patents Act, 1970"
-      ]
+      ],
+      "statute_status": "ACTIVE",
+      "effective_note": "Adjudicating Officer s.46 handles compensation claims up to Rs. 5 Crore; claims above Rs. 5 Crore lie before Competent Civil Court. IT Act s.43A remains transitional pending full 18-month DPDP Rules, 2025 Data Fiduciary compliance window (May 2027) and s.44(2) DPDP Act commencement."
     },
     "The_Legal_Metrology_Act_2009": {
       "statute_name": "The Legal Metrology Act, 2009",
@@ -1820,7 +1968,7 @@
         "maximum_threshold": null
       },
       "jurisdictional_routing": {
-        "civil_courts_barred": true,
+        "civil_courts_barred": false,
         "designated_tribunal": null
       },
       "statutory_preconditions": {
@@ -1829,7 +1977,8 @@
       },
       "non_obstante_overrides": [
         "The provisions of this Act shall have effect notwithstanding anything inconsistent therewith contained in any enactment other than this Act or in any instrument having effect by virtue of any enactment other than this Act."
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Payment_and_Settlement_Systems_Act_2007": {
       "statute_name": "The Payment and Settlement Systems Act, 2007",
@@ -1864,7 +2013,8 @@
       },
       "non_obstante_overrides": [
         "The provisions of this Act shall have effect notwithstanding anything inconsistent therewith contained in any other law for the time being in force."
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Prevention_of_Food_Adulteration_Act_1954": {
       "statute_name": "The Prevention of Food Adulteration Act, 1954",
@@ -1886,7 +2036,9 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "REPEALED",
+      "effective_note": "Repealed by the Food Safety and Standards Act, 2006 (s.97 w.e.f. 05.08.2011)."
     },
     "The_Prize_Chits_and_Money_Circulation_Schemes_Banning_Act_1978": {
       "statute_name": "The Prize Chits and Money Circulation Schemes (Banning) Act, 1978",
@@ -1919,7 +2071,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Telecom_Regulatory_Authority_of_India_Act_1997": {
       "statute_name": "The Telecom Regulatory Authority of India Act, 1997",
@@ -1941,7 +2094,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "maintainability_and_bar_checks": [
       {
@@ -2001,29 +2155,30 @@
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": "Tribunal"
+        "designated_tribunal": "National Company Law Tribunal"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Competition_Act_2002": {
       "statute_name": "The Competition Act, 2002",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
-        "minimum_threshold": 1000,
-        "maximum_threshold": 12000
+        "has_limit": false,
+        "minimum_threshold": null,
+        "maximum_threshold": null
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": "Appellate Tribunal"
+        "designated_tribunal": "Competition Commission of India"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
@@ -2031,7 +2186,8 @@
       },
       "non_obstante_overrides": [
         "The provisions of this Act shall have effect notwithstanding anything inconsistent therewith contained in any other law for the time being in force."
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Essential_Commodities_Act_1955": {
       "statute_name": "The Essential Commodities Act, 1955",
@@ -2053,7 +2209,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Foreign_Exchange_Management_Act_1999": {
       "statute_name": "The Foreign Exchange Management Act, 1999",
@@ -2061,9 +2218,18 @@
       "application": {
         "applicable_entities": [
           "all branches, offices and agencies outside India owned or controlled by a person resident in India",
-          "any person to whom this Act applies"
+          "any person to whom this Act applies",
+          "an individual",
+          "a Hindu undivided family",
+          "a company",
+          "a firm",
+          "an association of persons or a body of individuals, whether incorporated or not",
+          "every artificial juridical person",
+          "any agency, office or branch owned or controlled by such person"
         ],
-        "exempted_entities": []
+        "exempted_entities": [
+          "International Financial Services Centre set up under sub-section (1) of section 18 of the Special Economic Zones Act, 2005"
+        ]
       },
       "pecuniary_jurisdiction": {
         "has_limit": false,
@@ -2072,13 +2238,17 @@
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": "Appellate Tribunal"
+        "designated_tribunal": "Adjudicating Authority / Appellate Tribunal for Foreign Exchange"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [
+        "Notwithstanding anything contained in any other law for the time being in force",
+        "Notwithstanding such repeal"
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Indian_Partnership_Act_1932": {
       "statute_name": "The Indian Partnership Act, 1932",
@@ -2100,17 +2270,18 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Insolvency_and_Bankruptcy_Code_2016": {
       "statute_name": "The Insolvency and Bankruptcy Code, 2016",
       "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
-          "any company incorporated under the Companies Act, 2013",
-          "any other company governed by any special Act",
+          "any company incorporated under the Companies Act, 2013 or under any previous company law",
+          "any other company governed by any special Act for the time being in force, except in so far as the said provisions are inconsistent with the provisions of such special Act",
           "any Limited Liability Partnership incorporated under the Limited Liability Partnership Act, 2008",
-          "such other body incorporated under any law as specified by the Central Government",
+          "such other body incorporated under any law for the time being in force, as the Central Government may, by notification, specify",
           "personal guarantors to corporate debtors",
           "partnership firms and proprietorship firms",
           "individuals, other than persons referred to in clause (e)"
@@ -2119,7 +2290,7 @@
       },
       "pecuniary_jurisdiction": {
         "has_limit": true,
-        "minimum_threshold": 1000000,
+        "minimum_threshold": 10000000,
         "maximum_threshold": null
       },
       "jurisdictional_routing": {
@@ -2130,7 +2301,9 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE",
+      "effective_note": "Minimum default threshold is Rs. 1 Crore (10,000,000) per s.4 IBC notification S.O. 1205(E) dated 24.03.2020; personal insolvency/PIRP thresholds vary by part."
     },
     "The_Limited_Liability_Partnership_Act_2008": {
       "statute_name": "The Limited Liability Partnership Act, 2008",
@@ -2144,9 +2317,9 @@
         "exempted_entities": []
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
-        "minimum_threshold": 2500000,
-        "maximum_threshold": 50000000
+        "has_limit": false,
+        "minimum_threshold": null,
+        "maximum_threshold": null
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
@@ -2154,15 +2327,39 @@
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": true,
-        "statute_of_limitations_months": 60
+        "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Securities_and_Exchange_Board_of_India_Act_1992": {
       "statute_name": "The Securities and Exchange Board of India Act, 1992",
       "territorial_extent": "the whole of India",
       "application": {
-        "applicable_entities": [],
+        "applicable_entities": [
+          "stock exchanges",
+          "stock brokers",
+          "sub-brokers",
+          "share transfer agents",
+          "bankers to an issue",
+          "trustees of trust deeds",
+          "registrars to an issue",
+          "merchant bankers",
+          "underwriters",
+          "portfolio managers",
+          "investment advisers",
+          "depositories",
+          "participants",
+          "custodians of securities",
+          "foreign institutional investors",
+          "credit rating agencies",
+          "venture capital funds",
+          "collective investment schemes",
+          "mutual funds",
+          "self-regulatory organisations",
+          "listed public companies",
+          "public companies intending to get securities listed on any recognised stock exchange"
+        ],
         "exempted_entities": []
       },
       "pecuniary_jurisdiction": {
@@ -2178,7 +2375,13 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [
+        "sub-section (1)",
+        "any other law for the time being in force",
+        "the Wealth-tax Act, 1957 (27 of 1957), the Income-tax Act, 1961 (43 of 1961) or any other enactment for the time being in force relating to tax on wealth, income, profits or gains",
+        "such repeal"
+      ],
+      "statute_status": "ACTIVE"
     },
     "maintainability_and_bar_checks": [
       {
@@ -2269,11 +2472,12 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Bharatiya_Nagarik_Suraksha_Sanhita_2023": {
       "statute_name": "The Bharatiya Nagarik Suraksha Sanhita, 2023",
-      "territorial_extent": null,
+      "territorial_extent": "the whole of India (except Chapter IX, XI, XII maintenance/preventive application in Nagaland and tribal areas unless notified per s.1(2))",
       "application": {
         "applicable_entities": [],
         "exempted_entities": [
@@ -2294,7 +2498,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Bharatiya_Nyaya_Sanhita_2023": {
       "statute_name": "The Bharatiya Nyaya Sanhita, 2023",
@@ -2321,11 +2526,12 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Bharatiya_Sakshya_Adhiniyam_2023": {
       "statute_name": "The Bharatiya Sakshya Adhiniyam, 2023",
-      "territorial_extent": null,
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "all judicial proceedings in or before any Court",
@@ -2349,11 +2555,12 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Code_of_Criminal_Procedure_1973": {
       "statute_name": "The Code of Criminal Procedure, 1973",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir, and the State of Nagaland and tribal areas unless notified otherwise",
+      "territorial_extent": "the whole of India, and the State of Nagaland and tribal areas unless notified otherwise",
       "application": {
         "applicable_entities": [],
         "exempted_entities": [
@@ -2375,7 +2582,9 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "BNSS s.531(2)(a): applies only to inquiries, trials, and appeals pending immediately before 1 July 2024; replaced by BNSS 2023 for fresh applications/FIRs on or after 1 July 2024."
     },
     "The_Conservation_of_Foreign_Exchange_and_Prevention_of_Smuggling_Activities_Act_1974": {
       "statute_name": "The Conservation of Foreign Exchange and Prevention of Smuggling Activities Act, 1974",
@@ -2397,7 +2606,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Explosives_Act_1884": {
       "statute_name": "The Explosives Act, 1884",
@@ -2424,11 +2634,12 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Indian_Evidence_Act_1872": {
       "statute_name": "The Indian Evidence Act, 1872",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "all judicial proceedings in or before any Court",
@@ -2456,11 +2667,13 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "BSA s.170(2): applies only to proceedings pending immediately before 1 July 2024; replaced by Bharatiya Sakshya Adhiniyam, 2023 (BSA) from 1 July 2024."
     },
     "The_Indian_Penal_Code_1860": {
       "statute_name": "The Indian Penal Code, 1860",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -2478,7 +2691,9 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "BNS s.358 & GCA s.6: governs substantive offences committed before 1 July 2024; replaced by Bharatiya Nyaya Sanhita, 2023 (BNS) from 1 July 2024."
     },
     "The_Juvenile_Justice_Care_and_Protection_of_Children_Act_2015": {
       "statute_name": "The Juvenile Justice (Care and Protection of Children) Act, 2015",
@@ -2503,7 +2718,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Narcotic_Drugs_and_Psychotropic_Substances_Act_1985": {
       "statute_name": "The Narcotic Drugs and Psychotropic Substances Act, 1985",
@@ -2528,7 +2744,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_National_Security_Act_1980": {
       "statute_name": "The National Security Act, 1980",
@@ -2553,7 +2770,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Prevention_of_Corruption_Act_1988": {
       "statute_name": "The Prevention of Corruption Act, 1988",
@@ -2568,8 +2786,8 @@
           "persons authorized by a court of justice",
           "arbitrators",
           "office-bearers of registered co-operative societies",
-          "members of Service Commissions or Boards",
-          "teachers or employees of Universities",
+          "members or employees of any Service Commission or Board",
+          "teachers or employees of any University",
           "office-bearers or employees of educational, scientific, social, cultural or other institutions"
         ],
         "exempted_entities": []
@@ -2587,7 +2805,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Prevention_of_Money-Laundering_Act_2002": {
       "statute_name": "The Prevention of Money-Laundering Act, 2002",
@@ -2603,7 +2822,7 @@
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": "Appellate Tribunal"
+        "designated_tribunal": "Special Court (Trial/Bail) / Adjudicating Authority (Attachment)"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": true,
@@ -2611,7 +2830,8 @@
       },
       "non_obstante_overrides": [
         "The provisions of this Act shall have effect notwithstanding anything inconsistent therewith contained in any other law for the time being in force."
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Probation_of_Offenders_Act_1958": {
       "statute_name": "The Probation of Offenders Act, 1958",
@@ -2635,7 +2855,8 @@
       },
       "non_obstante_overrides": [
         "notwithstanding anything contained in any other law for the time being in force"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Protection_of_Children_from_Sexual_Offences_Act_2012": {
       "statute_name": "The Protection of Children from Sexual Offences Act, 2012",
@@ -2657,7 +2878,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Scheduled_Castes_and_the_Scheduled_Tribes_Prevention_of_Atrocities_Act_1989": {
       "statute_name": "The Scheduled Castes and the Scheduled Tribes (Prevention of Atrocities) Act, 1989",
@@ -2681,7 +2903,8 @@
       },
       "non_obstante_overrides": [
         "the provisions of this Act shall have effect notwithstanding anything inconsistent therewith contained in any other law for the time being in force or any custom or usage or any instrument having effect by virtue of any such law"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Unlawful_Activities_Prevention_Act_1967": {
       "statute_name": "The Unlawful Activities (Prevention) Act, 1967",
@@ -2707,7 +2930,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "maintainability_and_bar_checks": [
       {
@@ -2717,14 +2941,15 @@
           "section_468.md"
         ],
         "trigger_keywords": [
-          "limitation",
-          "cognizance",
-          "barred by time",
           "section 468",
-          "delay in fir",
+          "section 514",
+          "bnss 514",
+          "514 bnss",
+          "barred by time",
+          "cognizance barred",
           "period of limitation for taking cognizance"
         ],
-        "bar_warning_directive": "STATUTORY COGNIZANCE BAR: Under Section 468 CrPC / corresponding BNSS provision, taking cognizance is barred after expiry of: (a) 6 months if offence is punishable with fine only; (b) 1 year if imprisonment <= 1 year; (c) 3 years if imprisonment <= 3 years."
+        "bar_warning_directive": "STATUTORY COGNIZANCE BAR: Under Section 468 CrPC / Section 514 BNSS, taking cognizance is barred after expiry of: (a) 6 months if punishable with fine only; (b) 1 year if imprisonment <= 1 year; (c) 3 years if imprisonment > 1 year and <= 3 years. Under BNSS s.514 Explanation, period is computed from date of filing complaint/making first information to police (affirming Sarah Mathew)."
       },
       {
         "rule_id": "SANCTION_SECTION_197_BAR",
@@ -2737,9 +2962,127 @@
           "public servant",
           "section 197",
           "discharge of official duty",
-          "prior sanction"
+          "prior sanction",
+          "section 218",
+          "bnss 218",
+          "120 days",
+          "deemed sanction"
         ],
-        "bar_warning_directive": "STATUTORY MANDATE: Under Section 197 CrPC / BNSS, prior prosecution sanction from the appropriate Government is a condition precedent before any court can take cognizance of an offence alleged against a public servant acting in discharge of official duty."
+        "bar_warning_directive": "STATUTORY MANDATE: Under Section 197 CrPC / Section 218 BNSS, prior prosecution sanction from the appropriate Government is mandatory before cognizance against a public servant for acts in discharge of official duty. Note BNSS s.218 proviso: Government must decide within 120 days from receipt of request, failing which sanction is deemed accorded."
+      },
+      {
+        "rule_id": "SC_ST_POA_SECTION_18_ANTICIPATORY_BAIL_BAR",
+        "act_name": "The_Scheduled_Castes_and_the_Scheduled_Tribes_Prevention_of_Atrocities_Act_1989",
+        "section_ids": [
+          "section_18.md",
+          "section_18A.md"
+        ],
+        "trigger_keywords": [
+          "sc/st",
+          "sc st",
+          "scheduled caste",
+          "scheduled tribe",
+          "atrocities",
+          "poa act",
+          "section 18a",
+          "section 18 of sc"
+        ],
+        "bar_warning_directive": "STATUTORY ANTICIPATORY BAIL BAR: Under Sections 18 & 18A of the SC/ST (Prevention of Atrocities) Act, 1989, anticipatory bail (s.438 CrPC / s.482 BNSS) is barred unless the court is satisfied on a bare reading of the FIR/complaint that no prima facie offence under the Act is made out (Prathvi Raj Chauhan v. Union of India)."
+      },
+      {
+        "rule_id": "NDPS_SECTION_37_TWIN_CONDITIONS_BAR",
+        "act_name": "The_Narcotic_Drugs_and_Psychotropic_Substances_Act_1985",
+        "section_ids": [
+          "section_37.md"
+        ],
+        "trigger_keywords": [
+          "ndps",
+          "commercial quantity",
+          "section 37",
+          "narcotic",
+          "contraband"
+        ],
+        "bar_warning_directive": "TWIN CONDITIONS BAIL BAR: Under Section 37(1)(b) NDPS Act, bail for offences involving commercial quantity (or ss.19/24/27A) is barred unless the Public Prosecutor is heard AND the court records satisfaction of (i) reasonable grounds for believing accused is not guilty AND (ii) not likely to commit any offence while on bail."
+      },
+      {
+        "rule_id": "PMLA_SECTION_45_TWIN_CONDITIONS_BAR",
+        "act_name": "The_Prevention_of_Money-Laundering_Act_2002",
+        "section_ids": [
+          "section_45.md"
+        ],
+        "trigger_keywords": [
+          "pmla",
+          "money laundering",
+          "proceeds of crime",
+          "section 45",
+          "enforcement directorate",
+          "ecir"
+        ],
+        "bar_warning_directive": "TWIN CONDITIONS BAIL BAR: Under Section 45 PMLA (upheld in Vijay Madanlal Choudhary), bail requires PP opportunity + reasonable grounds of not guilty and not likely to commit offence — subject to statutory proviso exceptions for persons under 16 years, women, sick/infirm persons, or alleged money laundering < Rs. 1 Crore."
+      },
+      {
+        "rule_id": "UAPA_SECTION_43D5_BAIL_BAR",
+        "act_name": "The_Unlawful_Activities_Prevention_Act_1967",
+        "section_ids": [
+          "section_43D.md"
+        ],
+        "trigger_keywords": [
+          "uapa",
+          "unlawful activities",
+          "section 43d",
+          "43d(5)",
+          "terrorist"
+        ],
+        "bar_warning_directive": "STATUTORY BAIL BAR: Under Section 43D(5) UAPA proviso (NIA v. Zahoor Ahmad Shah Watali), bail cannot be granted if accusation appears prima facie true from case diary/report; however constitutional courts retain Art. 21 bail power for prolonged incarceration without trial (Union of India v. K.A. Najeeb)."
+      },
+      {
+        "rule_id": "BNSS_SECTION_482_4_ANTICIPATORY_BAIL_EXCLUSION",
+        "act_name": "The_Bharatiya_Nagarik_Suraksha_Sanhita_2023",
+        "section_ids": [
+          "section_482.md"
+        ],
+        "trigger_keywords": [
+          "482(4)",
+          "438(4)",
+          "section 65",
+          "section 70(2)",
+          "gang rape",
+          "under sixteen",
+          "under twelve"
+        ],
+        "bar_warning_directive": "STATUTORY EXCLUSION: Under Section 482(4) BNSS, anticipatory bail does NOT apply to accusations involving arrest for offences under Section 65 or Section 70(2) of the Bharatiya Nyaya Sanhita, 2023."
+      },
+      {
+        "rule_id": "BNSS_SECTION_175_3_PRIYANKA_SRIVASTAVA_BAR",
+        "act_name": "The_Bharatiya_Nagarik_Suraksha_Sanhita_2023",
+        "section_ids": [
+          "section_175.md"
+        ],
+        "trigger_keywords": [
+          "section 175(3)",
+          "175(3)",
+          "156(3)",
+          "magistrate investigation",
+          "priyanka srivastava",
+          "sworn affidavit"
+        ],
+        "bar_warning_directive": "MANDATORY PRECONDITION BAR: Under Section 175(3) BNSS (codifying Priyanka Srivastava), an application to Magistrate for police investigation is not maintainable without: (1) prior complaint to SHO & SP/DCP under s.173(4) BNSS, (2) duly sworn affidavit, and (3) Magistrate considering submissions made by the police officer."
+      },
+      {
+        "rule_id": "BNSS_SECTION_218_SANCTION_AND_514_LIMITATION",
+        "act_name": "The_Bharatiya_Nagarik_Suraksha_Sanhita_2023",
+        "section_ids": [
+          "section_218.md",
+          "section_514.md"
+        ],
+        "trigger_keywords": [
+          "section 218",
+          "section 514",
+          "sanction under bnss",
+          "120 days sanction",
+          "public servant"
+        ],
+        "bar_warning_directive": "BNSS MAINTAINABILITY CHECKS: Section 218 BNSS mandates prior sanction for public servants (120-day deemed sanction proviso); Section 514 BNSS sets cognizance limitation (6m/1y/3y) computed from complaint/FIR date per Explanation."
       }
     ]
   },
@@ -2764,7 +3107,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Digital_Personal_Data_Protection_Act_2023": {
       "statute_name": "The Digital Personal Data Protection Act, 2023",
@@ -2793,7 +3137,9 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "DPDP Rules, 2025 (G.S.R. 846(E)) notified Nov 13-14, 2025: DPBI rules effective immediately, Consent Managers 12 months, and core Data Fiduciary obligations (Rules 3, 5-16, 22-23) effective 18 months post-publication (May 2027); verify DPDP Act s.44(2) commencement status for IT Act s.43A repeal."
     },
     "The_Indian_Telegraph_Act_1885": {
       "statute_name": "The Indian Telegraph Act, 1885",
@@ -2815,7 +3161,9 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "REPEALED",
+      "effective_note": "Repealed and replaced by the Telecommunications Act, 2023 (partial provisions commenced w.e.f. 26.06.2024 & 05.07.2024; check saving rules)."
     },
     "The_Indian_Wireless_Telegraphy_Act_1933": {
       "statute_name": "The Indian Wireless Telegraphy Act, 1933",
@@ -2837,7 +3185,9 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "REPEALED",
+      "effective_note": "Repealed and replaced by the Telecommunications Act, 2023."
     },
     "The_Information_Technology_Act_2000": {
       "statute_name": "The Information Technology Act, 2000",
@@ -2847,13 +3197,13 @@
         "exempted_entities": []
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
+        "has_limit": false,
         "minimum_threshold": null,
-        "maximum_threshold": 50000000
+        "maximum_threshold": null
       },
       "jurisdictional_routing": {
-        "civil_courts_barred": true,
-        "designated_tribunal": "Appellate Tribunal"
+        "civil_courts_barred": false,
+        "designated_tribunal": "Adjudicating Officer (up to ₹5 Crore) / Competent Civil Court (above ₹5 Crore)"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
@@ -2862,7 +3212,9 @@
       "non_obstante_overrides": [
         "Copyright Act, 1957",
         "Patents Act, 1970"
-      ]
+      ],
+      "statute_status": "ACTIVE",
+      "effective_note": "Adjudicating Officer s.46 handles compensation claims up to Rs. 5 Crore; claims above Rs. 5 Crore lie before Competent Civil Court. IT Act s.43A remains transitional pending full 18-month DPDP Rules, 2025 Data Fiduciary compliance window (May 2027) and s.44(2) DPDP Act commencement."
     },
     "The_Telecom_Regulatory_Authority_of_India_Act_1997": {
       "statute_name": "The Telecom Regulatory Authority of India Act, 1997",
@@ -2884,7 +3236,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "maintainability_and_bar_checks": [
       {
@@ -2947,7 +3300,9 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": 3
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "Legacy Act being subsumed into the 4 Labour Codes (Code on Wages 2019, Industrial Relations Code 2020, Social Security Code 2020, OSHWC Code 2020) — notified 21 Nov 2025, Central Rules 8 May 2026, staggered State rules implementation; verify State commencement."
     },
     "Employees_State_Insurance_Act_1948": {
       "statute_name": "Employees' State Insurance Act, 1948",
@@ -2973,7 +3328,9 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "Legacy Act being subsumed into the 4 Labour Codes (Code on Wages 2019, Industrial Relations Code 2020, Social Security Code 2020, OSHWC Code 2020) — notified 21 Nov 2025, Central Rules 8 May 2026, staggered State rules implementation; verify State commencement."
     },
     "Industrial_Disputes_Act_1947": {
       "statute_name": "Industrial Disputes Act, 1947",
@@ -3005,7 +3362,9 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "Legacy Act being subsumed into the 4 Labour Codes (Code on Wages 2019, Industrial Relations Code 2020, Social Security Code 2020, OSHWC Code 2020) — notified 21 Nov 2025, Central Rules 8 May 2026, staggered State rules implementation; verify State commencement."
     },
     "Maternity_Benefit_Act_1961": {
       "statute_name": "Maternity Benefit Act, 1961",
@@ -3034,11 +3393,13 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": 12
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "Legacy Act being subsumed into the 4 Labour Codes (Code on Wages 2019, Industrial Relations Code 2020, Social Security Code 2020, OSHWC Code 2020) — notified 21 Nov 2025, Central Rules 8 May 2026, staggered State rules implementation; verify State commencement."
     },
     "Payment_of_Gratuity_Act_1972": {
       "statute_name": "Payment of Gratuity Act, 1972",
-      "territorial_extent": "the whole of India, except for plantations or ports in the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "every factory",
@@ -3058,7 +3419,7 @@
       },
       "jurisdictional_routing": {
         "civil_courts_barred": false,
-        "designated_tribunal": null
+        "designated_tribunal": "Controlling Authority / Appellate Authority"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": true,
@@ -3066,7 +3427,9 @@
       },
       "non_obstante_overrides": [
         "The provisions of this Act or any rule made thereunder shall have effect notwithstanding anything inconsistent therewith contained in any enactment other than this Act or in any instrument or contract having effect by virtue of any enactment other than this Act."
-      ]
+      ],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "Legacy Act being subsumed into the 4 Labour Codes (Code on Wages 2019, Industrial Relations Code 2020, Social Security Code 2020, OSHWC Code 2020) — notified 21 Nov 2025, Central Rules 8 May 2026, staggered State rules implementation; verify State commencement."
     },
     "The_Apprentices_Act_1961": {
       "statute_name": "The Apprentices Act, 1961",
@@ -3091,7 +3454,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": 6
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Bonded_Labour_System_Abolition_Act_1976": {
       "statute_name": "The Bonded Labour System (Abolition) Act, 1976",
@@ -3115,7 +3479,8 @@
       },
       "non_obstante_overrides": [
         "notwithstanding anything inconsistent therewith contained in any enactment other than this Act, or in any instrument having effect by virtue of any enactment other than this Act"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Child_Labour_Prohibition_and_Regulation_Act_1986": {
       "statute_name": "The Child Labour (Prohibition and Regulation) Act, 1986",
@@ -3137,7 +3502,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Code_on_Social_Security_2020": {
       "statute_name": "The Code on Social Security, 2020",
@@ -3164,7 +3530,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Code_on_Wages_2019": {
       "statute_name": "The Code on Wages, 2019",
@@ -3206,13 +3573,14 @@
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": "Metropolitan Magistrate or Judicial Magistrate of the first class"
+        "designated_tribunal": "Authority under Section 45 (Civil Wage Claims)"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": true,
-        "statute_of_limitations_months": null
+        "statute_of_limitations_months": 36
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Equal_Remuneration_Act_1976": {
       "statute_name": "The Equal Remuneration Act, 1976",
@@ -3239,11 +3607,13 @@
       },
       "non_obstante_overrides": [
         "notwithstanding anything inconsistent therewith contained in any other law or in the terms of any award, agreement or contract of service"
-      ]
+      ],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "Legacy Act being subsumed into the 4 Labour Codes (Code on Wages 2019, Industrial Relations Code 2020, Social Security Code 2020, OSHWC Code 2020) — notified 21 Nov 2025, Central Rules 8 May 2026, staggered State rules implementation; verify State commencement."
     },
     "The_Factories_Act_1948": {
       "statute_name": "The Factories Act, 1948",
-      "territorial_extent": "Dadra and Nagar Haveli and Daman and Diu",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -3261,7 +3631,9 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "Legacy Act being subsumed into the 4 Labour Codes (Code on Wages 2019, Industrial Relations Code 2020, Social Security Code 2020, OSHWC Code 2020) — notified 21 Nov 2025, Central Rules 8 May 2026, staggered State rules implementation; verify State commencement."
     },
     "The_Industrial_Employment_Standing_Orders_Act_1946": {
       "statute_name": "The Industrial Employment (Standing Orders) Act, 1946",
@@ -3289,7 +3661,9 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "Legacy Act being subsumed into the 4 Labour Codes (Code on Wages 2019, Industrial Relations Code 2020, Social Security Code 2020, OSHWC Code 2020) — notified 21 Nov 2025, Central Rules 8 May 2026, staggered State rules implementation; verify State commencement."
     },
     "The_Industrial_Relations_Code_2020": {
       "statute_name": "The Industrial Relations Code, 2020",
@@ -3311,11 +3685,12 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Minimum_Wages_Act_1948": {
       "statute_name": "The Minimum Wages Act, 1948",
-      "territorial_extent": null,
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -3333,11 +3708,13 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "Legacy Act being subsumed into the 4 Labour Codes (Code on Wages 2019, Industrial Relations Code 2020, Social Security Code 2020, OSHWC Code 2020) — notified 21 Nov 2025, Central Rules 8 May 2026, staggered State rules implementation; verify State commencement."
     },
     "The_Occupational_Safety_Health_and_Working_Conditions_Code_2020": {
       "statute_name": "The Occupational Safety, Health and Working Conditions Code, 2020",
-      "territorial_extent": null,
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "establishments carried on by or under the authority of the Central Government",
@@ -3375,7 +3752,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": 6
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Payment_of_Bonus_Act_1965": {
       "statute_name": "The Payment of Bonus Act, 1965",
@@ -3406,9 +3784,9 @@
         ]
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
-        "minimum_threshold": 100,
-        "maximum_threshold": 20
+        "has_limit": false,
+        "minimum_threshold": null,
+        "maximum_threshold": null
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
@@ -3418,19 +3796,21 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": 12
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "Legacy Act being subsumed into the 4 Labour Codes (Code on Wages 2019, Industrial Relations Code 2020, Social Security Code 2020, OSHWC Code 2020) — notified 21 Nov 2025, Central Rules 8 May 2026, staggered State rules implementation; verify State commencement."
     },
     "The_Payment_of_Wages_Act_1936": {
       "statute_name": "The Payment of Wages Act, 1936",
-      "territorial_extent": null,
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
-        "minimum_threshold": 0,
-        "maximum_threshold": 1600
+        "has_limit": false,
+        "minimum_threshold": null,
+        "maximum_threshold": null
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
@@ -3440,7 +3820,9 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "Legacy Act being subsumed into the 4 Labour Codes (Code on Wages 2019, Industrial Relations Code 2020, Social Security Code 2020, OSHWC Code 2020) — notified 21 Nov 2025, Central Rules 8 May 2026, staggered State rules implementation; verify State commencement."
     },
     "The_Sexual_Harassment_of_Women_at_Workplace_Prevention_Prohibition_and_Redressal_Act_2013": {
       "statute_name": "The Sexual Harassment of Women at Workplace (Prevention, Prohibition and Redressal) Act, 2013",
@@ -3469,7 +3851,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Telangana_Shops_and_Establishments_Act_1988": {
       "statute_name": "The Telangana Shops and Establishments Act, 1988",
@@ -3517,11 +3900,12 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": 12
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Trade_Unions_Act_1926": {
       "statute_name": "The Trade Unions Act, 1926",
-      "territorial_extent": "Dadra Nagar Haveli and Daman Diu",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -3539,14 +3923,15 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "Legacy Act being subsumed into the 4 Labour Codes (Code on Wages 2019, Industrial Relations Code 2020, Social Security Code 2020, OSHWC Code 2020) — notified 21 Nov 2025, Central Rules 8 May 2026, staggered State rules implementation; verify State commencement."
     },
     "maintainability_and_bar_checks": [
       {
         "rule_id": "IDA_SECTION_2A_LIMITATION_BAR",
-        "act_name": "The_Industrial_Disputes_Act_1947",
+        "act_name": "Industrial_Disputes_Act_1947",
         "section_ids": [
-          "section_2A.md",
           "section_10.md"
         ],
         "trigger_keywords": [
@@ -3561,7 +3946,7 @@
       },
       {
         "rule_id": "IDA_SECTION_2S_WORKMAN_EXCLUSION_BAR",
-        "act_name": "The_Industrial_Disputes_Act_1947",
+        "act_name": "Industrial_Disputes_Act_1947",
         "section_ids": [
           "section_2.md"
         ],
@@ -3595,9 +3980,10 @@
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": true,
-        "statute_of_limitations_months": 2
+        "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Biological_Diversity_Act_2002": {
       "statute_name": "The Biological Diversity Act, 2002",
@@ -3626,7 +4012,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Environment_Protection_Act_1986": {
       "statute_name": "The Environment (Protection) Act, 1986",
@@ -3646,13 +4033,14 @@
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": true,
-        "statute_of_limitations_months": 2
+        "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Forest_Conservation_Act_1980": {
       "statute_name": "The Forest (Conservation) Act, 1980",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -3670,22 +4058,17 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Indian_Forest_Act_1927": {
       "statute_name": "The Indian Forest Act, 1927",
-      "territorial_extent": "The whole of India except the territories which, immediately before the 1st November, 1956, were comprised in Part B States.",
+      "territorial_extent": "the whole of India (subject to State adaptations and Indian Forest state amendments)",
       "application": {
         "applicable_entities": [
-          "Bihar",
-          "Bombay",
-          "Coorg",
-          "Delhi",
-          "Madhya Pradesh",
-          "Orissa",
-          "Punjab",
-          "Uttar Pradesh",
-          "West Bengal"
+          "State Governments",
+          "Forest Officers",
+          "forest dwellers and rights claimants"
         ],
         "exempted_entities": []
       },
@@ -3702,11 +4085,12 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_National_Green_Tribunal_Act_2010": {
       "statute_name": "The National Green Tribunal Act, 2010",
-      "territorial_extent": null,
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -3721,31 +4105,23 @@
         "designated_tribunal": "National Green Tribunal"
       },
       "statutory_preconditions": {
-        "requires_sanction_for_cognizance": true,
-        "statute_of_limitations_months": 30
+        "requires_sanction_for_cognizance": false,
+        "statute_of_limitations_months": 6
       },
       "non_obstante_overrides": [
         "The provisions of this Act, shall have effect notwithstanding anything inconsistent contained in any other law for the time being in force."
-      ]
+      ],
+      "statute_status": "ACTIVE",
+      "effective_note": "Limitation under s.14 original application is 6 months (+60 days condonable); s.15 victim compensation/restitution is 5 years; s.16 appeal is 30 days."
     },
     "The_Water_Prevention_and_Control_of_Pollution_Act_1974": {
       "statute_name": "The Water (Prevention and Control of Pollution) Act, 1974",
-      "territorial_extent": "Assam, Bihar, Gujarat, Haryana, Himachal Pradesh, Jammu and Kashmir, Karnataka, Kerala, Madhya Pradesh, Rajasthan, Tripura, West Bengal and the Union territories; and it shall apply to such other State which adopts this Act by resolution passed in that behalf under clause (1) of article 252 of the Constitution.",
+      "territorial_extent": "the whole of India (adopted across States under Article 252 of the Constitution)",
       "application": {
         "applicable_entities": [
-          "States of Assam",
-          "Bihar",
-          "Gujarat",
-          "Haryana",
-          "Himachal Pradesh",
-          "Jammu and Kashmir",
-          "Karnataka",
-          "Kerala",
-          "Madhya Pradesh",
-          "Rajasthan",
-          "Tripura",
-          "West Bengal",
-          "Union territories"
+          "Central Pollution Control Board",
+          "State Pollution Control Boards",
+          "industrial establishments and local authorities"
         ],
         "exempted_entities": []
       },
@@ -3764,7 +4140,8 @@
       },
       "non_obstante_overrides": [
         "The provisions of this Act shall have effect notwithstanding anything inconsistent therewith contained in any enactment other than this Act."
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Wild_Life_Protection_Act_1972": {
       "statute_name": "The Wild Life (Protection) Act, 1972",
@@ -3786,7 +4163,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "maintainability_and_bar_checks": [
       {
@@ -3809,38 +4187,9 @@
     ]
   },
   "FAMILY": {
-    "Maternity_Benefit_Act_1961": {
-      "statute_name": "Maternity Benefit Act, 1961",
-      "territorial_extent": "the whole of India",
-      "application": {
-        "applicable_entities": [
-          "every establishment being a factory",
-          "mine",
-          "plantation",
-          "establishment wherein persons are employed for the exhibition of equestrian, acrobatic and other performances"
-        ],
-        "exempted_entities": [
-          "any factory or other establishment to which the provisions of the Employees' State Insurance Act, 1948 apply"
-        ]
-      },
-      "pecuniary_jurisdiction": {
-        "has_limit": false,
-        "minimum_threshold": null,
-        "maximum_threshold": null
-      },
-      "jurisdictional_routing": {
-        "civil_courts_barred": true,
-        "designated_tribunal": null
-      },
-      "statutory_preconditions": {
-        "requires_sanction_for_cognizance": true,
-        "statute_of_limitations_months": 12
-      },
-      "non_obstante_overrides": []
-    },
     "The_Divorce_Act_1869": {
       "statute_name": "The Divorce Act, 1869",
-      "territorial_extent": "the whole of India except the state of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "petitioner professes the Christian religion",
@@ -3863,7 +4212,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Dowry_Prohibition_Act_1961": {
       "statute_name": "The Dowry Prohibition Act, 1961",
@@ -3878,14 +4228,15 @@
         "maximum_threshold": null
       },
       "jurisdictional_routing": {
-        "civil_courts_barred": true,
+        "civil_courts_barred": false,
         "designated_tribunal": null
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Guardians_and_Wards_Act_1890": {
       "statute_name": "The Guardians and Wards Act, 1890",
@@ -3907,7 +4258,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Hindu_Adoptions_and_Maintenance_Act_1956": {
       "statute_name": "The Hindu Adoptions and Maintenance Act, 1956",
@@ -3940,11 +4292,12 @@
       "non_obstante_overrides": [
         "any text, rule or interpretation of Hindu law or any custom or usage as part of that law in force immediately before the commencement of this Act shall cease to have effect",
         "any other law in force immediately before the commencement of this Act shall cease to apply to Hindus in so far as it is inconsistent with any of the provisions contained in this Act"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Hindu_Marriage_Act_1955": {
       "statute_name": "The Hindu Marriage Act, 1955",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "Hindus by religion in any of its forms or developments",
@@ -3973,7 +4326,8 @@
       "non_obstante_overrides": [
         "any text rule or interpretation of Hindu law or any custom or usage as part of that law in force immediately before the commencement of this Act shall cease to have effect",
         "any other law in force immediately before the commencement of this Act shall cease to have effect in so far as it is inconsistent with any of the provisions contained in this Act"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Hindu_Minority_and_Guardianship_Act_1956": {
       "statute_name": "The Hindu Minority and Guardianship Act, 1956",
@@ -4007,7 +4361,8 @@
       "non_obstante_overrides": [
         "any text, rule or interpretation of Hindu Law or any custom or usage as part of that law in force immediately before the commencement of this Act shall cease to have effect",
         "any other law in force immediately before the commencement of this Act shall cease to have effect in so far as it is inconsistent with any of the provisions contained in this Act"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Hindu_Succession_Act_1956": {
       "statute_name": "The Hindu Succession Act, 1956",
@@ -4040,39 +4395,37 @@
       "non_obstante_overrides": [
         "any text, rule or interpretation of Hindu law or any custom or usage as part of that law in force immediately before the commencement of this Act shall cease to have effect",
         "any other law in force immediately before the commencement of this Act shall cease to apply to Hindus in so far as it is inconsistent with any of the provisions contained in this Act"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Indian_Succession_Act_1925": {
       "statute_name": "The Indian Succession Act, 1925",
-      "territorial_extent": "India excluding the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
-          "Indian Christians",
-          "other persons not professing Hindu, Muhammadan, Buddhist, Sikh or Jaina religions"
+          "Indian Christians, Parsis, and persons not professing Hindu/Muslim/Buddhist/Sikh/Jain religions (Part V intestate succession)",
+          "Hindus, Buddhists, Sikhs, and Jains in specified territories for wills and probate under Section 57 (Part VI)"
         ],
         "exempted_entities": [
-          "Hindus",
-          "Muhammadans",
-          "Buddhists",
-          "Sikhs",
-          "Jainas",
-          "Parsies"
+          "Hindus, Muhammadans, Buddhists, Sikhs, and Jainas for Part V intestate succession only (s.29)"
         ]
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
-        "minimum_threshold": 5000,
+        "has_limit": false,
+        "minimum_threshold": null,
         "maximum_threshold": null
       },
       "jurisdictional_routing": {
-        "civil_courts_barred": true,
-        "designated_tribunal": "District Judge"
+        "civil_courts_barred": false,
+        "designated_tribunal": "District Judge / High Court (Testamentary & Intestate Jurisdiction)"
       },
       "statutory_preconditions": {
-        "requires_sanction_for_cognizance": true,
+        "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE",
+      "effective_note": "Part V intestate exclusion for Hindus/Buddhists/Sikhs/Jains does NOT apply to Part VI testamentary succession (wills/probate under s.57)."
     },
     "The_Maintenance_and_Welfare_of_Parents_and_Senior_Citizens_Act_2007": {
       "statute_name": "The Maintenance and Welfare of Parents and Senior Citizens Act, 2007",
@@ -4096,7 +4449,8 @@
       },
       "non_obstante_overrides": [
         "The provisions of this Act shall have effect notwithstanding anything inconsistent therewith contained in any enactment other than this Act, or in any instrument having effect by virtue of any enactment other than this Act."
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Muslim_Personal_Law_Shariat_Application_Act_1937": {
       "statute_name": "The Muslim Personal Law (Shariat) Application Act, 1937",
@@ -4120,7 +4474,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Muslim_Women_Protection_of_Rights_on_Divorce_Act_1986": {
       "statute_name": "The Muslim Women (Protection of Rights on Divorce) Act, 1986",
@@ -4142,11 +4497,12 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Muslim_Women_Protection_of_Rights_on_Marriage_Act_2019": {
       "statute_name": "The Muslim Women (Protection of Rights on Marriage) Act, 2019",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -4164,11 +4520,12 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Parsi_Marriage_and_Divorce_Act_1936": {
       "statute_name": "The Parsi Marriage and Divorce Act, 1936",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir and the Renoncants of the Union territory of Pondicherry",
+      "territorial_extent": "the whole of India except the Renoncants of the Union territory of Puducherry",
       "application": {
         "applicable_entities": [
           "Parsi individuals"
@@ -4188,7 +4545,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Pre-conception_and_Pre-natal_Diagnostic_Techniques_Prohibition_of_Sex_Selection_Act_1994": {
       "statute_name": "The Pre-conception and Pre-natal Diagnostic Techniques (Prohibition of Sex Selection) Act, 1994",
@@ -4218,7 +4576,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Prohibition_of_Child_Marriage_Act_2006": {
       "statute_name": "The Prohibition of Child Marriage Act, 2006",
@@ -4242,7 +4601,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Protection_of_Women_from_Domestic_Violence_Act_2005": {
       "statute_name": "The Protection of Women from Domestic Violence Act, 2005",
@@ -4250,7 +4610,7 @@
       "application": {
         "applicable_entities": [
           "women in domestic relationships",
-          "respondents (adult male persons)",
+          "respondents (any person or relative in a domestic relationship regardless of gender or age, per Hiral P. Harsora v. Kusum Narottamdas Harsora, 2016)",
           "Protection Officers",
           "service providers",
           "Magistrates",
@@ -4268,14 +4628,15 @@
         "designated_tribunal": null
       },
       "statutory_preconditions": {
-        "requires_sanction_for_cognizance": true,
+        "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Special_Marriage_Act_1954": {
       "statute_name": "The Special Marriage Act, 1954",
-      "territorial_extent": "the whole of India and applies also to citizens of India domiciled in the territories to which this Act extends who are in the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India and applies also to citizens of India domiciled in India wherever residing",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -4293,7 +4654,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "maintainability_and_bar_checks": [
       {
@@ -4311,8 +4673,67 @@
           "cooling off"
         ],
         "bar_warning_directive": "STATUTORY BAR: Section 14 of the Hindu Marriage Act, 1955 bars presentation of a divorce petition within one year from the date of marriage, unless leave is obtained from the court on ground of exceptional hardship suffered by petitioner or exceptional depravity of respondent."
+      },
+      {
+        "rule_id": "FAMILY_COURTS_ACT_SECTION_7_8_EXCLUSIVE_JURISDICTION",
+        "act_name": "The_Family_Courts_Act_1984",
+        "section_ids": [],
+        "trigger_keywords": [
+          "family court",
+          "matrimonial suit",
+          "custody",
+          "guardianship",
+          "section 7",
+          "section 8",
+          "divorce"
+        ],
+        "bar_warning_directive": "EXCLUSIVE JURISDICTION BAR: Under Sections 7 & 8 of the Family Courts Act, 1984, wherever a Family Court is established for an area, District/subordinate Civil Courts and Magistrates (under Chapter IX CrPC / Chapter X BNSS) are barred from exercising jurisdiction over suits/proceedings relating to marriage, maintenance, custody, or matrimonial property."
+      },
+      {
+        "rule_id": "RAJNESH_V_NEHA_MANDATORY_AFFIDAVIT",
+        "act_name": "The_Hindu_Marriage_Act_1955",
+        "section_ids": [],
+        "trigger_keywords": [
+          "maintenance",
+          "alimony",
+          "interim maintenance",
+          "section 125",
+          "section 144",
+          "section 24",
+          "affidavit of disclosure"
+        ],
+        "bar_warning_directive": "MANDATORY FILING REQUIREMENT: Per Rajnesh v. Neha ((2021) 2 SCC 324 / 2020 INSC 632), an Affidavit of Disclosure of Assets and Liabilities in the prescribed Enclosure format is mandatory from BOTH parties at threshold in all maintenance proceedings (BNSS s.144, HMA ss.24/25, DV Act s.20, HAMA)."
       }
-    ]
+    ],
+    "The_Family_Courts_Act_1984": {
+      "statute_name": "The Family Courts Act, 1984",
+      "territorial_extent": "the whole of India",
+      "application": {
+        "applicable_entities": [
+          "parties to matrimonial, custody, guardianship, and maintenance suits under s.7"
+        ],
+        "exempted_entities": []
+      },
+      "pecuniary_jurisdiction": {
+        "has_limit": false,
+        "minimum_threshold": null,
+        "maximum_threshold": null
+      },
+      "jurisdictional_routing": {
+        "civil_courts_barred": true,
+        "designated_tribunal": "Family Court"
+      },
+      "statutory_preconditions": {
+        "requires_sanction_for_cognizance": false,
+        "statute_of_limitations_months": null
+      },
+      "non_obstante_overrides": [
+        "Section 8 excludes District Court / subordinate Civil Court and Magistrate jurisdiction under Chapter IX CrPC / Chapter X BNSS where a Family Court is established",
+        "Section 20 overriding effect"
+      ],
+      "statute_status": "ACTIVE",
+      "effective_note": "Where a Family Court has been established for an area, s.8 confers exclusive jurisdiction on the Family Court over s.7 matters."
+    }
   },
   "IP": {
     "The_Copyright_Act_1957": {
@@ -4335,7 +4756,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Designs_Act_2000": {
       "statute_name": "The Designs Act, 2000",
@@ -4357,7 +4779,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Geographical_Indications_of_Goods_Registration_and_Protection_Act_1999": {
       "statute_name": "The Geographical Indications of Goods (Registration and Protection) Act, 1999",
@@ -4379,7 +4802,8 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Patents_Act_1970": {
       "statute_name": "The Patents Act, 1970",
@@ -4394,14 +4818,15 @@
         "maximum_threshold": null
       },
       "jurisdictional_routing": {
-        "civil_courts_barred": true,
-        "designated_tribunal": null
+        "civil_courts_barred": false,
+        "designated_tribunal": "District Court / High Court (Commercial Division)"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Semiconductor_Integrated_Circuits_Layout-Design_Act_2000": {
       "statute_name": "The Semiconductor Integrated Circuits Layout-Design Act, 2000",
@@ -4423,7 +4848,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Trade_Marks_Act_1999": {
       "statute_name": "The Trade Marks Act, 1999",
@@ -4438,14 +4864,15 @@
         "maximum_threshold": null
       },
       "jurisdictional_routing": {
-        "civil_courts_barred": true,
-        "designated_tribunal": null
+        "civil_courts_barred": false,
+        "designated_tribunal": "District Court / High Court (Commercial Division)"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "maintainability_and_bar_checks": [
       {
@@ -4487,7 +4914,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": 24
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Central_Excise_Act_1944": {
       "statute_name": "The Central Excise Act, 1944",
@@ -4509,7 +4937,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": 24
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Central_Goods_and_Services_Tax_Act_2017": {
       "statute_name": "The Central Goods and Services Tax Act, 2017",
@@ -4525,13 +4954,14 @@
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": null
+        "designated_tribunal": "GST Appellate Tribunal (GSTAT)"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": true,
-        "statute_of_limitations_months": 6
+        "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Customs_Act_1962": {
       "statute_name": "The Customs Act, 1962",
@@ -4553,33 +4983,12 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
-    },
-    "The_Finance_Act_1972": {
-      "statute_name": "The Finance Act, 1972",
-      "territorial_extent": null,
-      "application": {
-        "applicable_entities": [],
-        "exempted_entities": []
-      },
-      "pecuniary_jurisdiction": {
-        "has_limit": false,
-        "minimum_threshold": null,
-        "maximum_threshold": null
-      },
-      "jurisdictional_routing": {
-        "civil_courts_barred": false,
-        "designated_tribunal": null
-      },
-      "statutory_preconditions": {
-        "requires_sanction_for_cognizance": false,
-        "statute_of_limitations_months": null
-      },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Gift-tax_Act_1958": {
       "statute_name": "The Gift-tax Act, 1958",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -4597,7 +5006,9 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "REPEALED",
+      "effective_note": "Operation ceased for gifts made on or after 01.10.1998 per Finance (No. 2) Act, 1998; substituted by Income-tax Act s.56(2)(x) / Income-tax Act, 2025."
     },
     "The_Integrated_Goods_and_Services_Tax_Act_2017": {
       "statute_name": "The Integrated Goods and Services Tax Act, 2017",
@@ -4619,7 +5030,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Prohibition_of_Benami_Property_Transactions_Act_1988": {
       "statute_name": "The Prohibition of Benami Property Transactions Act, 1988",
@@ -4645,7 +5057,8 @@
       },
       "non_obstante_overrides": [
         "The provisions of this Act shall have effect, notwithstanding anything inconsistent therewith contained in any other law for the time being in force."
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Wealth-tax_Act_1957": {
       "statute_name": "The Wealth-tax Act, 1957",
@@ -4678,34 +5091,14 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
-    },
-    "Tripura_State_Goods_and_Services_Tax_Act_2017": {
-      "statute_name": "Tripura State Goods and Services Tax Act, 2017",
-      "territorial_extent": "Tripura",
-      "application": {
-        "applicable_entities": [],
-        "exempted_entities": []
-      },
-      "pecuniary_jurisdiction": {
-        "has_limit": false,
-        "minimum_threshold": null,
-        "maximum_threshold": null
-      },
-      "jurisdictional_routing": {
-        "civil_courts_barred": true,
-        "designated_tribunal": null
-      },
-      "statutory_preconditions": {
-        "requires_sanction_for_cognizance": true,
-        "statute_of_limitations_months": 6
-      },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "REPEALED",
+      "effective_note": "Abolished w.e.f. AY 2016-17 by the Finance Act, 2015; governs only legacy assessment years up to AY 2015-16."
     },
     "maintainability_and_bar_checks": [
       {
         "rule_id": "IT_ACT_SECTION_149_REASSESSMENT_TIME_BAR",
-        "act_name": "The_Income-Tax_Act_1961",
+        "act_name": "The_Income-tax_Act_1961",
         "section_ids": [
           "section_148.md",
           "section_149.md"
@@ -4717,11 +5110,86 @@
           "time limit",
           "3 years",
           "escaped income",
-          "50 lakhs"
+          "50 lakhs",
+          "section 148a",
+          "section 282",
+          "income-tax act 2025",
+          "5 years 3 months",
+          "3 years 3 months",
+          "section 280",
+          "section 281",
+          "4 years 3 months",
+          "6 years 3 months"
         ],
-        "bar_warning_directive": "STATUTORY LIMITATION BAR: Under Section 149 of the Income-tax Act, 1961 (post-Finance Act 2021), notice under Section 148 cannot be issued after 3 years from the end of relevant assessment year, unless escaped income is ₹50 Lakhs or more and approval of competent authority is obtained (10-year outer cap)."
+        "bar_warning_directive": "STATUTORY LIMITATION BAR: For tax years before 1 April 2026 (saved per s.536(2)(c) Income-tax Act, 2025), s.149 Income-tax Act, 1961 caps s.148 notice at 3 yrs 3 mos (5 yrs 3 mos if escaped income >= ₹50 Lakhs) and s.148A notice at 3 yrs / 5 yrs from end of assessment year. For Tax Year 2026-27 onwards, s.282 Income-tax Act, 2025 caps s.280 notice at 4 yrs 3 mos (6 yrs 3 mos if >= ₹50 Lakhs) and s.281 show-cause at 4 yrs / 6 yrs from end of tax year (barred within 1 year per s.282(3))."
       }
-    ]
+    ],
+    "The_Income_Tax_Act_2025": {
+      "statute_name": "The Income-tax Act, 2025",
+      "territorial_extent": "the whole of India",
+      "application": {
+        "applicable_entities": [
+          "assessee",
+          "individual",
+          "HUF",
+          "company",
+          "firm",
+          "AOP/BOI"
+        ],
+        "exempted_entities": []
+      },
+      "pecuniary_jurisdiction": {
+        "has_limit": false,
+        "minimum_threshold": null,
+        "maximum_threshold": null
+      },
+      "jurisdictional_routing": {
+        "civil_courts_barred": true,
+        "designated_tribunal": "Income Tax Appellate Tribunal (ITAT) / Assessing Officer"
+      },
+      "statutory_preconditions": {
+        "requires_sanction_for_cognizance": true,
+        "statute_of_limitations_months": null
+      },
+      "non_obstante_overrides": [
+        "Replaces Income-tax Act, 1961 for tax years commencing on or after 1 April 2026"
+      ],
+      "statute_status": "ACTIVE",
+      "effective_note": "Effective 1 April 2026 for Tax Year 2026-27 onwards; s.282 sets s.280 reassessment notice limits at 4 years 3 months (or 6 years 3 months if escaped income >= Rs. 50 Lakhs) from end of relevant tax year (s.281 show-cause: 4/6 years; no notice within 1 year per s.282(3)); s.536(2)(c) saves Income-tax Act, 1961 for tax years beginning before 1 April 2026."
+    },
+    "The_Income-tax_Act_1961": {
+      "statute_name": "The Income-tax Act, 1961",
+      "territorial_extent": "the whole of India",
+      "application": {
+        "applicable_entities": [
+          "assessee",
+          "individual",
+          "HUF",
+          "company",
+          "firm",
+          "AOP/BOI"
+        ],
+        "exempted_entities": []
+      },
+      "pecuniary_jurisdiction": {
+        "has_limit": false,
+        "minimum_threshold": null,
+        "maximum_threshold": null
+      },
+      "jurisdictional_routing": {
+        "civil_courts_barred": true,
+        "designated_tribunal": "Income Tax Appellate Tribunal (ITAT) / Assessing Officer"
+      },
+      "statutory_preconditions": {
+        "requires_sanction_for_cognizance": true,
+        "statute_of_limitations_months": null
+      },
+      "non_obstante_overrides": [
+        "Section 293 bars civil suits against assessment orders"
+      ],
+      "statute_status": "TRANSITIONAL",
+      "effective_note": "Repealed w.e.f. 1 April 2026 by the Income-tax Act, 2025, but explicitly preserved under s.536(2)(c) for assessment/reassessment and proceedings relating to pre-April 2026 tax/assessment years."
+    }
   },
   "TENANCY": {
     "The_Delhi_Apartment_Ownership_Act_1986": {
@@ -4747,7 +5215,8 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Delhi_Rent_Control_Act_1958": {
       "statute_name": "The Delhi Rent Control Act, 1958",
@@ -4762,21 +5231,23 @@
         ]
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
-        "minimum_threshold": 0,
-        "maximum_threshold": 3500
+        "has_limit": false,
+        "minimum_threshold": null,
+        "maximum_threshold": null
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": "Controller"
+        "designated_tribunal": "Rent Controller"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
-        "statute_of_limitations_months": 3
+        "statute_of_limitations_months": null
       },
       "non_obstante_overrides": [
         "The provisions of this Chapter or any rule made thereunder shall have effect notwithstanding anything inconsistent therewith contained elsewhere in this Act or in any other law for the time being in force."
-      ]
+      ],
+      "statute_status": "ACTIVE",
+      "effective_note": "Act exempts premises whose monthly rent exceeds Rs. 3,500 per s.3(c). Threshold is monthly rent, NOT total arrears or suit valuation."
     },
     "The_Karnataka_Rent_Act_1999": {
       "statute_name": "The Karnataka Rent Act, 1999",
@@ -4791,36 +5262,29 @@
           "Wakf",
           "Co-operative Society",
           "Market Committee",
+          "tenancy or other like relationship created by a grant from the State Government or the Central Government",
           "premises with deemed rent exceeding specified limits",
           "premises constructed or substantially renovated within fifteen years",
-          "premises used for non-residential purposes (with exceptions)",
+          "premises used for non-residential purpose except small commercial premises",
           "buildings exempted by the State Government"
         ]
       },
       "pecuniary_jurisdiction": {
-        "has_limit": true,
+        "has_limit": false,
         "minimum_threshold": null,
-        "maximum_threshold": 3500,
-        "geographic_tiers": [
-          {
-            "zone_classification": "Part A (Municipal Corporations)",
-            "maximum_threshold": 3500
-          },
-          {
-            "zone_classification": "Part B (Other Local Areas)",
-            "maximum_threshold": 2000
-          }
-        ]
+        "maximum_threshold": null
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": null
+        "designated_tribunal": "Rent Controller"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE",
+      "effective_note": "Act exempts premises whose deemed/standard monthly rent exceeds Rs. 3,500 (Part A Municipal Corporations) or Rs. 2,000 (Part B other areas) per s.2(3)(e). Ceiling is monthly rent, NOT total arrears."
     },
     "The_Maharashtra_Rent_Control_Act_1999": {
       "statute_name": "The Maharashtra Rent Control Act, 1999",
@@ -4851,7 +5315,7 @@
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": "Court of Small Causes, Mumbai"
+        "designated_tribunal": "Court of Small Causes (Mumbai) / Competent Civil Judge Junior Division"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
@@ -4859,11 +5323,12 @@
       },
       "non_obstante_overrides": [
         "Provisions of this Chapter to have overriding effect"
-      ]
+      ],
+      "statute_status": "ACTIVE"
     },
     "The_Real_Estate_Regulation_and_Development_Act_2016": {
       "statute_name": "The Real Estate (Regulation and Development) Act, 2016",
-      "territorial_extent": "the whole of India except the State of Jammu and Kashmir",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [
           "promoter",
@@ -4885,41 +5350,20 @@
       },
       "jurisdictional_routing": {
         "civil_courts_barred": true,
-        "designated_tribunal": "Appellate Tribunal"
-      },
-      "statutory_preconditions": {
-        "requires_sanction_for_cognizance": true,
-        "statute_of_limitations_months": null
-      },
-      "non_obstante_overrides": [
-        "The provisions of this Act shall have effect, notwithstanding anything inconsistent therewith contained in any other law for the time being in force."
-      ]
-    },
-    "The_Registration_Act_1908": {
-      "statute_name": "The Registration Act, 1908",
-      "territorial_extent": "the whole of India",
-      "application": {
-        "applicable_entities": [],
-        "exempted_entities": []
-      },
-      "pecuniary_jurisdiction": {
-        "has_limit": true,
-        "minimum_threshold": 100,
-        "maximum_threshold": null
-      },
-      "jurisdictional_routing": {
-        "civil_courts_barred": false,
-        "designated_tribunal": null
+        "designated_tribunal": "Real Estate Regulatory Authority (RERA) / Adjudicating Officer"
       },
       "statutory_preconditions": {
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [
+        "The provisions of this Act shall have effect, notwithstanding anything inconsistent therewith contained in any other law for the time being in force."
+      ],
+      "statute_status": "ACTIVE"
     },
-    "The_Transfer_of_Property_Act_1882": {
-      "statute_name": "The Transfer of Property Act, 1882",
-      "territorial_extent": "It extends in the first instance to the whole of India, except the territories which, immediately before the 1st November, 1956, were comprised in Part B States or in the States of Bombay, Punjab and Delhi.",
+    "The_Registration_Act_1908": {
+      "statute_name": "The Registration Act, 1908",
+      "territorial_extent": "the whole of India",
       "application": {
         "applicable_entities": [],
         "exempted_entities": []
@@ -4937,7 +5381,31 @@
         "requires_sanction_for_cognizance": false,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
+    },
+    "The_Transfer_of_Property_Act_1882": {
+      "statute_name": "The Transfer of Property Act, 1882",
+      "territorial_extent": "the whole of India (subject to State Government extension notifications for areas formerly excluded under Part B States)",
+      "application": {
+        "applicable_entities": [],
+        "exempted_entities": []
+      },
+      "pecuniary_jurisdiction": {
+        "has_limit": false,
+        "minimum_threshold": null,
+        "maximum_threshold": null
+      },
+      "jurisdictional_routing": {
+        "civil_courts_barred": false,
+        "designated_tribunal": null
+      },
+      "statutory_preconditions": {
+        "requires_sanction_for_cognizance": false,
+        "statute_of_limitations_months": null
+      },
+      "non_obstante_overrides": [],
+      "statute_status": "ACTIVE"
     },
     "The_Urban_Land_Ceiling_and_Regulation_Act_1976": {
       "statute_name": "The Urban Land (Ceiling and Regulation) Act, 1976",
@@ -4987,7 +5455,9 @@
         "requires_sanction_for_cognizance": true,
         "statute_of_limitations_months": null
       },
-      "non_obstante_overrides": []
+      "non_obstante_overrides": [],
+      "statute_status": "REPEALED",
+      "effective_note": "Repealed by the Urban Land (Ceiling and Regulation) Repeal Act, 1999 (adopted by most States; check State-specific adoption/saving)."
     },
     "maintainability_and_bar_checks": [
       {
@@ -5004,7 +5474,7 @@
           "standard rent",
           "section 106 notice"
         ],
-        "bar_warning_directive": "JURISDICTIONAL BAR: Where premises fall within the pecuniary or territorial protection of State Rent Control legislation, Civil Court jurisdiction to entertain eviction suits is completely barred, and proceedings lie exclusively before Rent Controller / Tribunal."
+        "bar_warning_directive": "JURISDICTIONAL BAR: Where premises fall within the pecuniary or territorial protection of State Rent Control legislation, Civil Court jurisdiction to entertain eviction suits is completely barred, and proceedings lie exclusively before Rent Controller / Tribunal. Verify statutory monthly rent ceiling exemption first (e.g., Rs. 3,500/month under s.3(c) Delhi Rent Control Act; Rs. 3,500/Rs. 2,000/month under s.2(3)(e) Karnataka Rent Act). Above threshold, TPA Civil Court eviction applies. Verify statutory monthly rent ceiling exemption first (e.g., Rs. 3,500/month under s.3(c) Delhi Rent Control Act; Rs. 3,500/Rs. 2,000/month under s.2(3)(e) Karnataka Rent Act). Above threshold, TPA Civil Court eviction applies."
       },
       {
         "rule_id": "TPA_SECTION_106_MANDATORY_NOTICE_TO_QUIT",
@@ -5035,12 +5505,16 @@
         "trigger_keywords": [
           "limitation",
           "time barred",
-          "3 years",
-          "delay",
+          "barred by limitation",
+          "condonation of delay",
           "article 137",
-          "article 113"
+          "article 113",
+          "3 years"
         ],
-        "bar_warning_directive": "STATUTORY BAR: Section 3(1) of the Limitation Act, 1963 mandates that every suit instituted or application made after the prescribed period shall be dismissed, although limitation has not been set up as a defence, subject to Sections 4 to 24 (written acknowledgments, part payments, condonation)."
+        "bar_warning_directive": "STATUTORY BAR: Section 3(1) of the Limitation Act, 1963 mandates that every suit instituted or application made after the prescribed period shall be dismissed, although limitation has not been set up as a defence, subject to Sections 4 to 24 (written acknowledgments, part payments, condonation).",
+        "excluded_domains": [
+          "CRIMINAL"
+        ]
       },
       {
         "rule_id": "COVID_SUPREME_COURT_EXCLUSION_WINDOW",
@@ -5061,7 +5535,10 @@
           "end_date": "2022-02-28",
           "bar_warning_directive": "COVID EXCLUSION DIRECTIVE: Supreme Court of India in In Re: Cognizance for Extension of Limitation (Suo Motu W.P. (C) No. 3/2020) excluded the entire period from 15.03.2020 to 28.02.2022 from computation of limitation for any suit, appeal, application, or proceeding."
         },
-        "bar_warning_directive": "COVID EXCLUSION DIRECTIVE: Period between 15.03.2020 and 28.02.2022 is excluded from limitation under Supreme Court Suo Motu WP (C) No. 3/2020."
+        "bar_warning_directive": "COVID EXCLUSION DIRECTIVE: Period between 15.03.2020 and 28.02.2022 is excluded from limitation under Supreme Court Suo Motu WP (C) No. 3/2020.",
+        "excluded_domains": [
+          "CRIMINAL"
+        ]
       },
       {
         "rule_id": "BSA_ELECTRONIC_RECORDS_MANDATORY_CERTIFICATE",
@@ -5075,8 +5552,7 @@
           "emails",
           "whatsapp",
           "computer output",
-          "certificate",
-          "section 65b",
+          "section 63 certificate",
           "section 63",
           "balance sheet"
         ],
@@ -5099,7 +5575,6 @@
       },
       {
         "rule_id": "LIMITATION_ACT_SECTION_18_ACKNOWLEDGMENT",
-        "act_slug": "The_Limitation_Act_1963",
         "section_ids": [
           "section_18.md"
         ],
@@ -5112,11 +5587,14 @@
           "section 18",
           "admission of debt"
         ],
-        "bar_warning_directive": "Section 18 [Effect of acknowledgment in writing; fresh period of limitation before expiration of prescribed period]"
+        "bar_warning_directive": "Section 18 [Effect of acknowledgment in writing; fresh period of limitation before expiration of prescribed period]",
+        "act_name": "The_Limitation_Act_1963",
+        "excluded_domains": [
+          "CRIMINAL"
+        ]
       },
       {
         "rule_id": "LIMITATION_ACT_SECTION_19_PART_PAYMENT",
-        "act_slug": "The_Limitation_Act_1963",
         "section_ids": [
           "section_19.md"
         ],
@@ -5127,11 +5605,14 @@
           "deposit",
           "section 19"
         ],
-        "bar_warning_directive": "Section 19 [Effect of payment on account of debt or interest before expiration of prescribed period]"
+        "bar_warning_directive": "Section 19 [Effect of payment on account of debt or interest before expiration of prescribed period]",
+        "act_name": "The_Limitation_Act_1963",
+        "excluded_domains": [
+          "CRIMINAL"
+        ]
       },
       {
         "rule_id": "LIMITATION_ACT_SECTION_5_CONDONATION_OF_DELAY",
-        "act_slug": "The_Limitation_Act_1963",
         "section_ids": [
           "section_5.md"
         ],
@@ -5141,11 +5622,14 @@
           "sufficient cause",
           "section 5"
         ],
-        "bar_warning_directive": "Section 5 [Extension of prescribed period in certain cases on proof of sufficient cause]"
+        "bar_warning_directive": "Section 5 [Extension of prescribed period in certain cases on proof of sufficient cause]",
+        "act_name": "The_Limitation_Act_1963",
+        "excluded_domains": [
+          "CRIMINAL"
+        ]
       },
       {
         "rule_id": "EVIDENCE_ACT_SECTION_65B_ELECTRONIC_RECORDS",
-        "act_slug": "The_Indian_Evidence_Act_1872",
         "section_ids": [
           "section_65B.md"
         ],
@@ -5160,16 +5644,11 @@
           "evidence act 1872",
           "evidence act, 1872"
         ],
-        "date_window_trigger": {
-          "start_date": "1872-01-01",
-          "end_date": "2024-06-30",
-          "bar_warning_directive": "Section 65B [Admissibility of electronic records and mandatory Section 65B certificate under Indian Evidence Act, 1872 for pre-2024 proceedings]"
-        },
-        "bar_warning_directive": "Section 65B [Admissibility of electronic records and mandatory Section 65B certificate under Indian Evidence Act, 1872 for pre-2024 proceedings]"
+        "bar_warning_directive": "Section 65B [Admissibility of electronic records and mandatory Section 65B certificate under Indian Evidence Act, 1872 for proceedings pending immediately before 1 July 2024 per s.170(2) BSA]",
+        "act_name": "The_Indian_Evidence_Act_1872"
       },
       {
         "rule_id": "EVIDENCE_ACT_BURDEN_OF_PROOF_AND_PRESUMPTION",
-        "act_slug": "The_Indian_Evidence_Act_1872",
         "section_ids": [
           "section_101.md",
           "section_102.md",
@@ -5185,11 +5664,11 @@
           "course of business",
           "presumption"
         ],
-        "bar_warning_directive": "Section 101, 102 & 114 [Burden of proof on party asserting legal right or liability and court presumptions under Indian Evidence Act, 1872]"
+        "bar_warning_directive": "Section 101, 102 & 114 [Burden of proof on party asserting legal right or liability and court presumptions under Indian Evidence Act, 1872]",
+        "act_name": "The_Indian_Evidence_Act_1872"
       },
       {
         "rule_id": "CONTRACT_ACT_SETTLEMENT_NOVATION_AND_TIME_BARRED",
-        "act_slug": "The_Indian_Contract_Act_1872",
         "section_ids": [
           "section_62.md",
           "section_63.md",
@@ -5210,11 +5689,14 @@
           "time-barred debt",
           "time barred debt"
         ],
-        "bar_warning_directive": "Section 25, 62 & 63 [Novation, OTS remission of performance, and written promise to pay time-barred debt under Contract Act]"
+        "bar_warning_directive": "Section 25, 62 & 63 [Novation, OTS remission of performance, and written promise to pay time-barred debt under Contract Act]",
+        "act_name": "The_Indian_Contract_Act_1872",
+        "excluded_domains": [
+          "CRIMINAL"
+        ]
       },
       {
         "rule_id": "CONTRACT_ACT_AGENCY_GUARANTEE_AND_BREACH",
-        "act_slug": "The_Indian_Contract_Act_1872",
         "section_ids": [
           "section_182.md",
           "section_186.md",
@@ -5226,7 +5708,8 @@
         "trigger_keywords": [
           "agency",
           "agent",
-          "principal",
+          "principal debtor",
+          "principal borrower",
           "consortium",
           "consortium lead",
           "lead bank",
@@ -5236,7 +5719,8 @@
           "section 182",
           "section 186",
           "guarantee",
-          "surety",
+          "surety liability",
+          "contract of guarantee",
           "indemnity",
           "bank guarantee",
           "performance guarantee",
@@ -5254,11 +5738,14 @@
           "validity of agreement",
           "section 10"
         ],
-        "bar_warning_directive": "Contract Act Principles [Consortium agency (Sec 182/186), co-extensive guarantee liability (Sec 126/124), contract validity (Sec 10) and compensation for breach (Sec 73)]"
+        "bar_warning_directive": "Contract Act Principles [Consortium agency (Sec 182/186), co-extensive guarantee liability (Sec 126/124), contract validity (Sec 10) and compensation for breach (Sec 73)]",
+        "act_name": "The_Indian_Contract_Act_1872",
+        "excluded_domains": [
+          "CRIMINAL"
+        ]
       },
       {
         "rule_id": "CPC_INJUNCTIONS_AND_RES_JUDICATA",
-        "act_slug": "The_Code_of_Civil_Procedure_1908",
         "section_ids": [
           "section_94.md",
           "section_151.md",
@@ -5269,18 +5756,17 @@
         "trigger_keywords": [
           "injunction",
           "injunctions",
-          "stay",
-          "interim relief",
+          "stay of suit",
+          "temporary injunction",
+          "ad-interim injunction",
           "ad-interim",
           "restrain",
           "restraining",
           "order 39",
-          "temporary injunction",
           "section 94",
           "section 151",
           "res judicata",
           "res sub judice",
-          "stay of suit",
           "parallel proceeding",
           "parallel suit",
           "previously instituted",
@@ -5293,11 +5779,14 @@
           "maintainability of suit",
           "cpc"
         ],
-        "bar_warning_directive": "Civil Procedure Code [Supplemental interim injunctions (Sec 94/151), stay of parallel suit / res sub judice (Sec 10), res judicata (Sec 11), and civil court jurisdiction (Sec 9)]"
+        "bar_warning_directive": "Civil Procedure Code [Supplemental interim injunctions (Sec 94/151), stay of parallel suit / res sub judice (Sec 10), res judicata (Sec 11), and civil court jurisdiction (Sec 9)]",
+        "act_name": "The_Code_of_Civil_Procedure_1908",
+        "excluded_domains": [
+          "CRIMINAL"
+        ]
       },
       {
         "rule_id": "ARBITRATION_ACT_INTERIM_AND_REFERRAL",
-        "act_slug": "The_Arbitration_and_Conciliation_Act_1996",
         "section_ids": [
           "section_9.md",
           "section_8.md",
@@ -5320,7 +5809,11 @@
           "non-intervention",
           "kompetenz"
         ],
-        "bar_warning_directive": "Arbitration Act [Interim measures (Sec 9), reference to arbitration (Sec 8), arbitration agreement (Sec 7), judicial non-intervention (Sec 5), and tribunal jurisdiction (Sec 16)]"
+        "bar_warning_directive": "Arbitration Act [Interim measures (Sec 9), reference to arbitration (Sec 8), arbitration agreement (Sec 7), judicial non-intervention (Sec 5), and tribunal jurisdiction (Sec 16)]",
+        "act_name": "The_Arbitration_and_Conciliation_Act_1996",
+        "excluded_domains": [
+          "CRIMINAL"
+        ]
       }
     ]
   }

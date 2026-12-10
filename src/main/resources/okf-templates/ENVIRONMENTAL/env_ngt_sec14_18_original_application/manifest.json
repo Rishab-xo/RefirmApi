@@ -91,5 +91,7 @@
       "title": "Prayers for Remediation & Environmental Compensation",
       "draftingInstruction": "Draft prayers for immediate restraining orders, constitution of joint expert committee, and imposition of environmental compensation of ₹{{FACT:restitution_damages_amount}}/-."
     }
-  ]
+  ],
+  "annexurePrefix": "A-",
+  "forumTier": "TRIBUNAL"
 }

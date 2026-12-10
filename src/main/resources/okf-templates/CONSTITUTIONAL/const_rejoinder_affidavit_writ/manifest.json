@@ -75,5 +75,7 @@
       "title": "Affirmation & Traversal of New Pleas",
       "draftingInstruction": "Reaffirm all factual and legal averments made in the main Writ Petition and specifically deny any new, inconsistent, or misconceived pleas introduced in the Counter Affidavit. Do NOT draft a separate PRAYER heading as the template provides the Prayer footer."
     }
-  ]
+  ],
+  "annexurePrefix": "P-",
+  "forumTier": "HIGH_COURT"
 }

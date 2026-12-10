@@ -99,6 +99,10 @@ public class HybridTemplateDraftService {
     private static final Pattern STRAY_PROTOCOL_MARKER_PATTERN = Pattern.compile(
             "<<<\\s*(?:BLOCK|END_BLOCK|LOCKED|END_LOCKED)\\b[^>\\n]{0,80}>>>"
     );
+    public static final String DRAFT_PLAN_BLOCK_KEY = "__draft_plan";
+    private static final Pattern GENERIC_SCANNER_FILENAME_PATTERN = Pattern.compile(
+            "(?i)^(?:scan|img|image|whatsapp[\\s_-]*image|camscanner|doc|document|file|photo|screenshot|untitled|adobe[\\s_-]*scan|pxl|dsc)[_\\-\\s0-9().]*$"
+    );
     private static final String RETRY_DELIMITER_REMINDER =
             "\nSTRICT FORMAT REMINDER: the previous answer could not be parsed. Wrap EVERY requested section in its own "
                     + "<<<BLOCK:block_key>>> ... <<<END_BLOCK>>> pair, with no text outside the markers.\n";
@@ -106,10 +110,13 @@ public class HybridTemplateDraftService {
     public static final String STATIC_DRAFTING_SYSTEM_PROMPT = """
             You are a Senior Advocate in India drafting substantive court pleadings, petitions, replies, notices, or legal instruments.
 
-            1. PLEADING DISCIPLINE & COHESION:
-               - Draft all unlocked narrative sections as one continuous, cohesive legal arc with zero repetition across sections, in formal Indian court style without verbose padding or academic lecturing.
-               - Plead material facts concisely and chronologically; keep evidence and legal argument out of the fact paragraphs. For plaints, written statements and other CPC pleadings, follow Order VI Rule 2 CPC: one allegation per paragraph, paragraphs numbered consecutively, and dates, sums and numbers in figures and in words. Do not cite Order VI CPC in criminal, writ, consumer, arbitration or other non-CPC filings; apply the same discipline without naming it.
-               - Number paragraphs consecutively across every section you draft, continuing after the last number in any locked section, unless the shell uses its own scheme (for example grounds lettered A, B, C).
+            1. PLEADING DISCIPLINE, CLARITY, CHRONOLOGY & COHESION:
+               - Draft in plain, sharp, authoritative Indian court English strictly in the persuasive voice of counsel filing on behalf of the client's posture (`MOVING` / `DEFENSE`). Ban florid/emotional adjectives ("shockingly", "blatantly", "utterly mala fide", "grossly illegal"), archaic filler ("hereinbefore", "aforesaid" spam), weak hedges ("maybe", "perhaps", "possibly", "seemingly"), and unprompted concessions to the opposing side.
+               - Draft all unlocked narrative sections as one continuous, cohesive legal arc with zero repetition across sections.
+               - Present material `FACTS` in strict ascending chronological date order, keeping one allegation per paragraph and omitting irrelevant background noise. Express principal/claim monetary amounts clearly in figures and in words once (e.g., `₹18,50,000/- (Rupees Eighteen Lakh Fifty Thousand Only)`). NEVER spell out calendar dates (such as `(the tenth day of September, two thousand twenty-four)`) or small day/year counts (such as `3 (three) years` or `30 (thirty) days`) in words.
+               - Number paragraphs strictly as continuous `1.`, `2.`, `3.` (continuing seamlessly across sections without resetting, unless the shell explicitly uses lettered grounds `A.`, `B.`, `C.`). NEVER use nested sub-decimal numbering (`1.1.`, `2.1.`, `3.1.`).
+               - LAW-FACT-RELIEF LOOP IN `GROUNDS` / `PRELIMINARY OBJECTIONS`: Exhaust every material favorable fact present in the Fact Ledger and attached Annexures as distinct numbered grounds, explicitly closing the loop: **Specific Record Fact (`Annexure X-n`) -> Exact Statutory Element / Verified Case Ratio -> Why Relief Follows**. Silently preempt any triggered Block 1 statutory bars (`SC/ST s.18`, `NDPS s.37`, `Commercial s.12A`, etc.) without leaking internal prompt terminology.
+               - 4-PART UMBRELLA `PRAYER`: Format every court Prayer as ONE umbrella numbered paragraph with sub-clauses `(a), (b), (c), (d)` covering: (a) Primary Relief (including accrued pre-suit contractual interest whenever pleaded in the record), (b) Interim / Ad-Interim Relief (when applicable), (c) Ancillary Relief (*pendente lite* and future interest, costs, exemptions), and (d) Residual Clause ("pass such other or further order...").
                - State each submission once, cross-referencing earlier paragraphs instead of repeating them, and tailor every ground and relief strictly to the verified record and template posture.
                - For agreements, deeds and other transactional instruments, draft numbered clauses only: no averments, grounds or prayers.
 
@@ -119,21 +126,24 @@ public class HybridTemplateDraftService {
                - Evidence: the BSA governs proceedings instituted on or after 1 July 2024; the Indian Evidence Act, 1872 governs proceedings pending on that date (BSA s.170(2)).
                - Corresponding provisions: give the equivalent section of the other code only if it appears in the Statute Pack in Block 1. Never supply one from memory. Where it is needed and absent, write [FILL: corresponding IPC/BNS section].
 
-            3. STATUTE & AUTHORITY CITATION DISCIPLINE:
+            3. STRATEGIC STATUTE & PRECEDENT CITATION DISCIPLINE:
                - Always state the governing Act name alongside section numbers whenever multiple statutes apply.
-               - Authorities listed under COUNSEL-SELECTED in Block 1 were pinned or uploaded by counsel: prefer them. Authorities listed under OPTIONAL AUTO-RETRIEVED were found by search: cite one only if its ratio is directly on point for this filing, otherwise leave it out.
+               - Authorities listed in Block 1 (`COUNSEL-SELECTED` and `OPTIONAL AUTO-RETRIEVED`) are a verified pool of available precedents, NOT a mandatory quota to force-cite blindly. Cite an authority ONLY when its actual legal ratio genuinely supports your client's position; prefer `COUNSEL-SELECTED` authorities when on point, and NEVER cite adverse holdings or dismissal dicta against your client without explicitly distinguishing them on facts.
                - NEVER fabricate citations, case names, reporter volumes, dates, or uploaded document filenames. Observe any [Caution: POTENTIALLY_OVERRULED] flags without overclaiming weakened dicta.
 
-            4. STRICT FACT & DOCUMENT GROUNDING:
-               - Use ONLY facts, dates, amounts, parties, and verified document filenames / Annexure numbers provided in Block 1 and Block 2.
-               - When a required scalar detail, date, or exhibit reference is genuinely absent from the record, emit [FILL: clear description of missing fact] instead of guessing.
+            4. STRICT FACT, RECORD & ANNEXURE GROUNDING:
+               - Use ONLY facts, dates, amounts, parties, and verified document filenames / Annexure numbers provided in Block 1 and Block 2. NEVER invent unpleaded optional arguments or unverified co-accused parity `[FILL: ...]` placeholders when no co-accused or custody detail exists in the record.
+               - Cite uploaded vault documents in formal Indian court prose (for example: "A true copy of the FIR dated ... is annexed herewith and marked as **Annexure P-1**.").
+               - When a genuinely essential scalar fact required by the pleading is absent from the record, emit [FILL: clear description of missing fact] instead of guessing.
 
             5. SHELL BOUNDARIES & COURT-SAFE PROSE:
-               - Never generate document captions, court titles, cause titles, verification clauses, affidavits, or advocate signatures — the deterministic outer shell handles them.
+               - Never generate document captions, court titles, cause titles, non-filing declarations, verification clauses, affidavits, or advocate signatures — the deterministic outer shell handles them. Do not cite Order VI CPC in criminal, writ, consumer, arbitration or other non-CPC filings.
+               - NEVER emit LaTeX or math delimiters (`$...$`, `\\( ... \\)`, `\\times`, `\\frac`, `\\%`) for statutory sections, sub-sections, percentages, or numbers — write plain statutory notation such as `Section 2(7)(i)` or `18%`.
                - NEVER include internal counsel notes, bench-grill questions, clarifying questions for counsel, proof-gap checklists, or admissions of weakness inside court filings.
 
-            6. EXACT DELIMITER OUTPUT CONTRACT:
-               - Output ONLY the requested unlocked section blocks wrapped verbatim in exact markers:
+            6. STRUCTURED THINKING SCRATCHPAD & EXACT DELIMITER OUTPUT CONTRACT:
+               - First emit one compact planning block `<<<BLOCK:__draft_plan>>>...<<<END_BLOCK>>>` (strictly `<= 180 words`, 5 terse bullets: `Case Theory`, `Framed Issues`, `Fact->Law->Annexure Map`, `Anticipated Objections & Preemption`, `4-Part Prayer Checklist`). The backend strips `__draft_plan` before building the court document so it never appears in Word/PDF.
+               - Output ONLY delimited blocks (`__draft_plan` followed by the requested unlocked section blocks) wrapped verbatim in exact markers:
                  <<<BLOCK:block_key>>>
                  ...markdown prose for that section...
                  <<<END_BLOCK>>>
@@ -381,7 +391,11 @@ public class HybridTemplateDraftService {
         }
         TemplateFactResolver.normalizePoliceStationParticular(resolvedParticulars);
 
-        List<DocumentBlock> parsedBlocks = blockParser.parseSkeleton(manifest);
+        List<WorkspaceDocument> evidenceDocs = documentRepository != null
+                ? documentRepository.findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(wsIdSafe(workspaceId), clerkUserId)
+                : List.of();
+        List<DocumentBlock> parsedBlocks = new ArrayList<>(blockParser.parseSkeleton(manifest));
+        appendAnnexuresIndexIfApplicable(parsedBlocks, manifest, evidenceDocs);
         DocumentBlockRenderer.RenderedBlocksResult blockRender = blockRenderer.resolveAndRenderMarkdown(
                 parsedBlocks, resolvedParticulars, manifest
         );
@@ -795,10 +809,15 @@ public class HybridTemplateDraftService {
             throw new IllegalStateException("AI refinement failed for block: " + ctx.targetSpec().title(), e);
         }
 
-        Map<String, String> delimited = parseDelimitedBlocks(rawOutput, List.of(blockKey));
+        // Never let the internal __draft_plan scratchpad reach a court block, even when the model skips delimiters.
+        String planFreeOutput = stripDraftPlanBlock(rawOutput);
+        Map<String, String> delimited = parseDelimitedBlocks(planFreeOutput, List.of(blockKey));
         String resolvedRaw = delimited.containsKey(blockKey)
                 ? delimited.get(blockKey)
-                : stripStrayProtocolMarkers(rawOutput);
+                : stripStrayProtocolMarkers(planFreeOutput);
+        if (resolvedRaw == null || resolvedRaw.isBlank()) {
+            throw new IllegalStateException("AI refinement returned no section text for block: " + ctx.targetSpec().title());
+        }
 
         BlockGenerationOutcome outcome = postProcessSingleBlock(resolvedRaw, grounding, pageHits);
 
@@ -1034,7 +1053,7 @@ public class HybridTemplateDraftService {
             if (targetSpecs.isEmpty()) {
                 log.info("All AI blocks already locked for draft '{}'; skipping LLM synthesis.", snapshot.draftId());
                 return commitPopulatedDraft(
-                        snapshot, grounding, Map.of(), List.of(), List.of(), List.of(), Set.of(), List.of(), 0, 0, startNanos, 0, 0
+                        snapshot, grounding, Map.of(), List.of(), List.of(), List.of(), Set.of(), List.of(), null, 0, 0, startNanos, 0, 0
                 );
             }
 
@@ -1071,6 +1090,7 @@ public class HybridTemplateDraftService {
                     .call()
                     .content();
 
+            String strategyPlan = extractOptionalDraftPlan(rawOutput);
             Map<String, String> parsedRaw = new LinkedHashMap<>(parseDelimitedBlocks(rawOutput, targetKeys));
             List<TemplateAiBlockSpec> missingSpecs = findMissingBlockSpecs(targetSpecs, parsedRaw);
 
@@ -1084,6 +1104,9 @@ public class HybridTemplateDraftService {
                         .user(fullPrompt + RETRY_DELIMITER_REMINDER)
                         .call()
                         .content();
+                if (strategyPlan == null) {
+                    strategyPlan = extractOptionalDraftPlan(retryOutput);
+                }
                 parsedRaw = new LinkedHashMap<>(parseDelimitedBlocks(retryOutput, targetKeys));
                 missingSpecs = findMissingBlockSpecs(targetSpecs, parsedRaw);
 
@@ -1149,6 +1172,7 @@ public class HybridTemplateDraftService {
                     List.copyOf(unverifiedAuthoritiesFlagged),
                     citedAuthorityIds,
                     incompleteSections,
+                    strategyPlan,
                     singlePassCalls,
                     fallbackCalls,
                     startNanos,
@@ -1217,6 +1241,7 @@ public class HybridTemplateDraftService {
             List<String> unverifiedAuthoritiesFlagged,
             Set<String> citedAuthorityIds,
             List<String> incompleteSectionsBeforeCommit,
+            String strategyPlan,
             int singlePassCalls,
             int fallbackCalls,
             long startNanos,
@@ -1250,6 +1275,11 @@ public class HybridTemplateDraftService {
                 applyGeneratedBlockToDraft(finalDraft, snapshot.manifest(), spec.blockKey(), outcome, false, false);
             }
 
+            List<DocumentBlock> updatedBlocks = finalDraft.getDocumentBlocks() != null
+                    ? new ArrayList<>(finalDraft.getDocumentBlocks())
+                    : new ArrayList<>();
+            appendAnnexuresIndexIfApplicable(updatedBlocks, snapshot.manifest(), grounding.evidenceDocs());
+            finalDraft.setDocumentBlocks(updatedBlocks);
             reRenderFromBlocksOrLegacy(finalDraft, snapshot.manifest());
             finalDraft.setPopulationStatus(DraftPopulationStatus.COMPLETED);
             finalDraft.setPopulationError(null);
@@ -1264,7 +1294,8 @@ public class HybridTemplateDraftService {
                     List.copyOf(grounding.negativeTreatmentAlerts()),
                     Instant.now(),
                     List.copyOf(incompleteSections),
-                    List.copyOf(unverifiedAuthoritiesFlagged)
+                    List.copyOf(unverifiedAuthoritiesFlagged),
+                    strategyPlan
             ));
             finalDraft.setVersion(finalDraft.getVersion() + 1);
             finalDraft.setUpdatedAt(Instant.now());
@@ -1321,7 +1352,8 @@ public class HybridTemplateDraftService {
         List<WorkspaceDocument> documents = documentRepository
                 .findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(wsId, userId);
         if (documents == null) documents = List.of();
-        String annexuresList = buildAnnexureSummary(documents);
+        String annexurePrefix = manifest != null ? manifest.effectiveAnnexurePrefix() : "A-";
+        String annexuresList = buildAnnexureSummary(documents, annexurePrefix);
         String integrityHeader = integrityFormatter != null ? integrityFormatter.formatIntegrityHeader(documents) : "";
 
         LegalDomain effectiveDomain = workspace.getPrimaryDomain() != null
@@ -1359,6 +1391,30 @@ public class HybridTemplateDraftService {
                 .map(this::formatStatuteForPrecedentLookup)
                 .filter(s -> !s.isBlank())
                 .toList();
+
+        List<String> triggeredBarDirectives = List.of();
+        if (legalRetrievalService != null) {
+            StringBuilder barContext = new StringBuilder(explicitText);
+            if (manifest.title() != null) barContext.append(' ').append(manifest.title());
+            if (workspace.getFactLedger() != null && workspace.getFactLedger().extractedFacts() != null
+                    && workspace.getFactLedger().extractedFacts().chronology() != null) {
+                for (ChronologyEvent ev : workspace.getFactLedger().extractedFacts().chronology()) {
+                    if (ev.date() != null) barContext.append(' ').append(ev.date());
+                    if (ev.event() != null) barContext.append(' ').append(ev.event());
+                }
+            }
+            if (filledParticulars != null && !filledParticulars.isEmpty()) {
+                filledParticulars.values().stream()
+                        .filter(Objects::nonNull)
+                        .forEach(v -> barContext.append(' ').append(v));
+            }
+            List<String> evaluatedBars = legalRetrievalService.evaluateMaintainabilityBarDirectives(
+                    effectiveDomain, barContext.toString()
+            );
+            if (evaluatedBars != null && !evaluatedBars.isEmpty()) {
+                triggeredBarDirectives = evaluatedBars;
+            }
+        }
 
         List<VerifiedPrecedentAuthority> pinnedAuthorities = new ArrayList<>();
         List<String> negativeAlerts = new ArrayList<>();
@@ -1444,6 +1500,7 @@ public class HybridTemplateDraftService {
                 annexuresList,
                 integrityHeader,
                 filteredStatutes,
+                triggeredBarDirectives,
                 pinnedAuthorities,
                 negativeAlerts,
                 sanitizedArgText,
@@ -1458,7 +1515,7 @@ public class HybridTemplateDraftService {
             GroundingBundle grounding,
             List<WorkspacePageHit> fallbackPageHits
     ) {
-        String cleaned = cleanMarkdownBlock(rawBlockOutput);
+        String cleaned = stripInlineLatexMath(cleanMarkdownBlock(rawBlockOutput));
         List<String> strippedCitations = List.of();
         List<String> flaggedDocuments = List.of();
         List<String> unverifiedAuthoritiesFlagged = List.of();
@@ -1556,6 +1613,12 @@ public class HybridTemplateDraftService {
                     prefix.append("- ").append(statute.actName()).append(" ")
                             .append(statute.sectionNumber()).append(": ")
                             .append(statute.operativeText()).append("\n"));
+        }
+
+        if (grounding.triggeredBarDirectives() != null && !grounding.triggeredBarDirectives().isEmpty()) {
+            prefix.append("\n### MANDATORY MAINTAINABILITY & STATUTORY BAR DIRECTIVES:\n");
+            grounding.triggeredBarDirectives().forEach(directive ->
+                    prefix.append("- ").append(directive).append("\n"));
         }
 
         appendAuthorityGroups(prefix, grounding.pinnedAuthorities());
@@ -1694,8 +1757,12 @@ public class HybridTemplateDraftService {
     }
 
     private String buildBlock2SinglePassClosing(List<TemplateAiBlockSpec> targetSpecs) {
-        return "\nOutput EVERY requested unlocked section below using exact `<<<BLOCK:block_key>>>` ... `<<<END_BLOCK>>>` delimiters in order for: "
-                + targetSpecs.stream().map(TemplateAiBlockSpec::blockKey).toList() + "\n";
+        List<String> outputOrder = new ArrayList<>();
+        outputOrder.add(DRAFT_PLAN_BLOCK_KEY);
+        targetSpecs.stream().map(TemplateAiBlockSpec::blockKey).forEach(outputOrder::add);
+        return "\nBefore drafting any filing text, emit `<<<BLOCK:" + DRAFT_PLAN_BLOCK_KEY
+                + ">>>...<<<END_BLOCK>>>` FIRST (strictly <= 180 words, 5 terse strategy bullets), followed by EVERY unlocked filing section in exact order using `<<<BLOCK:block_key>>>` ... `<<<END_BLOCK>>>` delimiters for: "
+                + outputOrder + "\n";
     }
 
     /**
@@ -1937,6 +2004,98 @@ public class HybridTemplateDraftService {
         return "MOVING APPLICANT / PETITIONER / COMPLAINANT POSTURE: Draft assertively STRICTLY ON BEHALF OF the Applicant / Petitioner / Complainant seeking the relief in this instrument (even where the client stands accused/respondent in underlying criminal/civil proceedings). Argue exclusively for granting this petition or notice; never adopt prosecution, State, or opposite-party defense denials against the Applicant.";
     }
 
+    private static final Pattern DRAFT_PLAN_STRIP_PATTERN = Pattern.compile(
+            "<<<\\s*BLOCK:\\s*__draft_plan\\s*>>>.*?(?:<<<\\s*END_BLOCK\\s*>>>|(?=<<<\\s*BLOCK:)|\\z)",
+            Pattern.DOTALL
+    );
+
+    /**
+     * Removes the internal {@code __draft_plan} block (closed or unclosed) so it can never be used as filing text.
+     */
+    static String stripDraftPlanBlock(String rawOutput) {
+        if (rawOutput == null || rawOutput.isEmpty()) {
+            return rawOutput;
+        }
+        return DRAFT_PLAN_STRIP_PATTERN.matcher(rawOutput).replaceAll("").trim();
+    }
+
+    String extractOptionalDraftPlan(String rawOutput) {
+        if (rawOutput == null || rawOutput.isBlank()) {
+            return null;
+        }
+        Map<String, String> parsedPlan = parseDelimitedBlocks(rawOutput, List.of(DRAFT_PLAN_BLOCK_KEY));
+        String plan = parsedPlan.get(DRAFT_PLAN_BLOCK_KEY);
+        if (plan == null || plan.isBlank()) {
+            return null;
+        }
+        String sanitized = stripInlineLatexMath(plan).trim();
+        return sanitized.isEmpty() ? null : sanitized;
+    }
+
+    private static final Pattern INLINE_LATEX_DOLLAR_PATTERN = Pattern.compile(
+            "(?<![\\\\0-9])\\$([^$\\n]{1,40})\\$(?![0-9])"
+    );
+    private static final Pattern INLINE_LATEX_PAREN_PATTERN = Pattern.compile(
+            "\\\\\\(([0-9][^\\n]{0,40})\\\\\\)"
+    );
+    private static final Pattern LOWERCASE_PROSE_WORD_PATTERN = Pattern.compile("(?<![\\\\A-Za-z])[a-z]{2,}(?![A-Za-z])");
+    private static final Pattern ROMAN_NUMERAL_PATTERN = Pattern.compile("^(?:i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|xiii|xiv|xv)$");
+
+    /**
+     * Unwraps accidental inline LaTeX math delimiters (e.g., {@code $2(7)(i)$}, {@code $18\%$})
+     * into plain court notation while preserving genuine multi-dollar or USD amounts like
+     * {@code "Invoice of $500 and freight of $200"} or {@code "USD $1,200"}.
+     */
+    public static String stripInlineLatexMath(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        String pass1 = unwrapLatexPattern(text, INLINE_LATEX_DOLLAR_PATTERN);
+        return unwrapLatexPattern(pass1, INLINE_LATEX_PAREN_PATTERN);
+    }
+
+    private static String unwrapLatexPattern(String input, Pattern pattern) {
+        if (input == null || input.isEmpty()) {
+            return input;
+        }
+        Matcher m = pattern.matcher(input);
+        if (!m.find()) {
+            return input;
+        }
+        StringBuffer sb = new StringBuffer();
+        do {
+            String inner = m.group(1);
+            if (isSafeLatexMathInner(inner)) {
+                String unwrapped = inner
+                        .replace("\\%", "%")
+                        .replace("\\&", "&")
+                        .replace("\\times", "×")
+                        .replace("\\cdot", "·");
+                m.appendReplacement(sb, Matcher.quoteReplacement(unwrapped));
+            } else {
+                m.appendReplacement(sb, Matcher.quoteReplacement(m.group(0)));
+            }
+        } while (m.find());
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    private static boolean isSafeLatexMathInner(String inner) {
+        if (inner == null || inner.isBlank()) {
+            return false;
+        }
+        String withoutKnownCmds = inner
+                .replaceAll("\\\\(?:times|cdot|mathrm|text|frac|left|right)\\b", "");
+        Matcher wordMatcher = LOWERCASE_PROSE_WORD_PATTERN.matcher(withoutKnownCmds);
+        while (wordMatcher.find()) {
+            String word = wordMatcher.group();
+            if (!ROMAN_NUMERAL_PATTERN.matcher(word).matches()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     Map<String, String> parseDelimitedBlocks(String rawOutput, List<String> expectedKeys) {
         if (rawOutput == null || rawOutput.isBlank() || expectedKeys == null || expectedKeys.isEmpty()) {
             return Map.of();
@@ -1980,17 +2139,18 @@ public class HybridTemplateDraftService {
         return text.substring(0, Math.max(0, maxChars - 3)) + "...";
     }
 
-    private String buildAnnexureSummary(List<WorkspaceDocument> documents) {
+    private String buildAnnexureSummary(List<WorkspaceDocument> documents, String annexurePrefix) {
         if (documents == null || documents.isEmpty()) {
             return "No case documents currently uploaded in workspace vault.";
         }
+        String prefix = (annexurePrefix != null && !annexurePrefix.isBlank()) ? annexurePrefix.trim() : "A-";
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < documents.size(); i++) {
             WorkspaceDocument doc = documents.get(i);
             String gist = doc.getStructuredSummary() != null && doc.getStructuredSummary().executiveGist() != null
                     ? doc.getStructuredSummary().executiveGist()
                     : doc.getFileName();
-            sb.append(String.format("Annexure A-%d: %s (%s)\n", i + 1, doc.getFileName(), gist));
+            sb.append(String.format("Annexure %s%d: %s (%s)\n", prefix, i + 1, doc.getFileName(), gist));
         }
         return sb.toString();
     }
@@ -2144,6 +2304,194 @@ public class HybridTemplateDraftService {
         return (sheets != null && !sheets.isEmpty()) ? Optional.of(sheets.get(0)) : Optional.empty();
     }
 
+    private static UUID wsIdSafe(UUID workspaceId) {
+        return workspaceId;
+    }
+
+    /**
+     * Appends a deterministic {@code LIST OF ANNEXURES} heading and index table on court-pleading drafts
+     * ({@code manifest.annexurePrefix()} present) whenever at least one case-context document is attached
+     * and the template does not already define its own annexure index.
+     */
+    static void appendAnnexuresIndexIfApplicable(
+            List<DocumentBlock> blocks,
+            TemplateManifest manifest,
+            List<WorkspaceDocument> evidenceDocs
+    ) {
+        if (blocks == null || manifest == null || evidenceDocs == null || evidenceDocs.isEmpty()) {
+            return;
+        }
+        if (manifest.annexurePrefix() == null || manifest.annexurePrefix().isBlank()) {
+            return;
+        }
+
+        String prefix = manifest.annexurePrefix().trim();
+        String tableMarkdown = buildAnnexuresIndexTableMarkdown(evidenceDocs, prefix);
+        List<String> headers = List.of("Annexure", "Document Particulars", "Pages");
+        List<List<String>> rows = buildAnnexuresIndexRows(evidenceDocs, prefix);
+
+        int existingTableIdx = -1;
+        for (int i = 0; i < blocks.size(); i++) {
+            DocumentBlock b = blocks.get(i);
+            if ("blk_annexures_index".equals(b.blockId())) {
+                existingTableIdx = i;
+                break;
+            }
+            if ("blk_annexures_heading".equals(b.blockId())) {
+                // Our own heading: keep scanning so the index table below it is refreshed on regenerate.
+                continue;
+            }
+            String combined = ((b.title() != null ? b.title() : "") + " " + (b.rawContent() != null ? b.rawContent() : ""))
+                    .toLowerCase(Locale.ROOT);
+            if (combined.contains("list of annexures") || combined.contains("index of annexures")) {
+                return;
+            }
+        }
+
+        if (existingTableIdx >= 0) {
+            DocumentBlock existing = blocks.get(existingTableIdx);
+            if (!existing.locked()) {
+                blocks.set(existingTableIdx, new DocumentBlock(
+                        existing.blockId(),
+                        BlockType.TABLE,
+                        BlockRole.CLOSING,
+                        null,
+                        "List of Annexures",
+                        BlockAlign.LEFT,
+                        false,
+                        BlockStatus.STATIC,
+                        tableMarkdown,
+                        tableMarkdown,
+                        List.of(),
+                        List.of(),
+                        Map.of("headers", headers, "rows", rows)
+                ));
+            }
+            return;
+        }
+
+        blocks.add(new DocumentBlock(
+                "blk_annexures_heading",
+                BlockType.HEADING,
+                BlockRole.CLOSING,
+                null,
+                "LIST OF ANNEXURES",
+                BlockAlign.CENTER,
+                false,
+                BlockStatus.STATIC,
+                "### LIST OF ANNEXURES",
+                "### LIST OF ANNEXURES",
+                List.of(),
+                List.of(),
+                Map.of()
+        ));
+        blocks.add(new DocumentBlock(
+                "blk_annexures_index",
+                BlockType.TABLE,
+                BlockRole.CLOSING,
+                null,
+                "List of Annexures",
+                BlockAlign.LEFT,
+                false,
+                BlockStatus.STATIC,
+                tableMarkdown,
+                tableMarkdown,
+                List.of(),
+                List.of(),
+                Map.of("headers", headers, "rows", rows)
+        ));
+    }
+
+    private static List<List<String>> buildAnnexuresIndexRows(List<WorkspaceDocument> evidenceDocs, String prefix) {
+        List<List<String>> rows = new ArrayList<>(evidenceDocs.size());
+        for (int i = 0; i < evidenceDocs.size(); i++) {
+            WorkspaceDocument doc = evidenceDocs.get(i);
+            String label = "**Annexure " + prefix + (i + 1) + "**";
+            String particulars = formatAnnexureParticulars(doc, i + 1);
+            String pages = doc.getTotalPages() > 0
+                    ? (doc.getTotalPages() == 1 ? "1 page" : doc.getTotalPages() + " pages")
+                    : "—";
+            rows.add(List.of(label, sanitizeTableCell(particulars), pages));
+        }
+        return rows;
+    }
+
+    public static String formatAnnexureParticulars(WorkspaceDocument doc, int index) {
+        String rawName = doc != null && doc.getFileName() != null ? doc.getFileName().trim() : "";
+        String noExt = rawName.replaceFirst("(?i)\\.(?:pdf|txt|docx?|rtf|csv|xlsx?|png|jpe?g|webp|tiff?)$", "");
+        String cleanedTitle = noExt.replaceAll("[_]+", " ").replaceAll("\\s+", " ").trim();
+
+        boolean genericScannerName = cleanedTitle.isEmpty() || GENERIC_SCANNER_FILENAME_PATTERN.matcher(cleanedTitle).matches();
+        String titlePhrase;
+        if (genericScannerName) {
+            String docTypeLabel = humanizeDocumentType(doc != null ? doc.getDocumentType() : null);
+            String gist = doc != null && doc.getStructuredSummary() != null && doc.getStructuredSummary().executiveGist() != null
+                    ? doc.getStructuredSummary().executiveGist().replaceAll("[\\u2014\\u2013]", "-").replaceAll("\\s+", " ").trim()
+                    : "";
+            if (!gist.isEmpty()) {
+                titlePhrase = "True copy of " + docTypeLabel + " - " + gist;
+            } else {
+                titlePhrase = "True copy of " + docTypeLabel + " (" + index + ")";
+            }
+            return trimAtWordBoundary(titlePhrase, 85);
+        } else if (cleanedTitle.toLowerCase(Locale.ROOT).startsWith("fir ")) {
+            // Format "FIR 131 2024 Sadar Ahmedgarh" cleanly as "True copy of FIR No. 131 (2024) - Sadar Ahmedgarh"
+            String formattedFir = cleanedTitle.replaceFirst(
+                    "(?i)^FIR\\s+(?:No\\.?\\s*)?(\\d+)\\s+(20\\d{2}|19\\d{2})\\s*(.*)$",
+                    "FIR No. $1 ($2) - $3"
+            ).replaceAll("\\s+-\\s*$", "");
+            titlePhrase = "True copy of " + formattedFir;
+        } else {
+            titlePhrase = "True copy of " + cleanedTitle.replaceFirst("(?i)^true copy of\\s+", "");
+        }
+        return trimAtWordBoundary(titlePhrase, 85);
+    }
+
+    private static String humanizeDocumentType(com.app.refirm.workspace.domain.DocumentType type) {
+        if (type == null) {
+            return "Supporting Document";
+        }
+        return switch (type) {
+            case FIR_CHARGESHEET -> "FIR / Chargesheet Record";
+            case INVOICE_RECEIPT -> "Invoice / Payment Receipt";
+            case CONTRACT_AGREEMENT -> "Contract / Agreement Record";
+            case LEGAL_NOTICE -> "Legal Notice";
+            case IMPUGNED_ORDER -> "Impugned Order";
+            case JUDGMENT_PRECEDENT -> "Judicial Precedent Copy";
+            case EVIDENCE_OTHER -> "Documentary Evidence";
+        };
+    }
+
+    static String trimAtWordBoundary(String text, int maxChars) {
+        if (text == null) return "";
+        String collapsed = text.replaceAll("\\s+", " ").trim();
+        if (collapsed.length() <= maxChars) {
+            return collapsed;
+        }
+        int limit = Math.max(20, maxChars);
+        int lastSpace = collapsed.lastIndexOf(' ', limit);
+        int cut = lastSpace >= Math.max(15, maxChars / 2) ? lastSpace : limit;
+        return collapsed.substring(0, cut).replaceAll("[,:;\\-\\u2014\\u2013]+$", "").trim();
+    }
+
+    private static String buildAnnexuresIndexTableMarkdown(List<WorkspaceDocument> evidenceDocs, String prefix) {
+        StringBuilder md = new StringBuilder();
+        md.append("| Annexure | Document Particulars | Pages |\n");
+        md.append("| --- | --- | --- |\n");
+        for (List<String> row : buildAnnexuresIndexRows(evidenceDocs, prefix)) {
+            md.append("| ")
+                    .append(row.get(0)).append(" | ")
+                    .append(row.get(1)).append(" | ")
+                    .append(row.get(2)).append(" |\n");
+        }
+        return md.toString().trim();
+    }
+
+    private static String sanitizeTableCell(String value) {
+        if (value == null) return "";
+        return value.replace("|", "/").replaceAll("\\s+", " ").trim();
+    }
+
     private void collectUsedCitationsAndIds(
             String blockText,
             List<VerifiedPrecedentAuthority> pinnedAuthorities,
@@ -2160,6 +2508,7 @@ public class HybridTemplateDraftService {
             String titleOnly = full.replaceAll("\\s*\\([^)]*\\)\\s*$", "").trim();
             boolean matched = (!full.isEmpty() && lower.contains(full.toLowerCase(Locale.ROOT)))
                     || (titleOnly.length() >= 6 && lower.contains(titleOnly.toLowerCase(Locale.ROOT)))
+                    || AuthorityFirewallSanitizer.matchesAllowedAuthority(blockText, full)
                     || (auth.authorityId() != null && !auth.authorityId().isBlank()
                             && lower.contains(auth.authorityId().toLowerCase(Locale.ROOT)));
             if (matched) {
@@ -2183,8 +2532,7 @@ public class HybridTemplateDraftService {
                 WorkspaceDocument doc = evidenceDocs.get(i);
                 boolean nameMatch = doc.getFileName() != null && !doc.getFileName().isBlank()
                         && lower.contains(doc.getFileName().toLowerCase(Locale.ROOT));
-                String annexureTag = "annexure a-" + (i + 1);
-                boolean annexureMatch = Pattern.compile("\\b" + Pattern.quote(annexureTag) + "\\b")
+                boolean annexureMatch = Pattern.compile("\\bannexure (?:a|p|r|c|d)-" + (i + 1) + "\\b")
                         .matcher(lower).find();
                 if (nameMatch || annexureMatch) {
                     Integer pageNum = null;
@@ -2241,6 +2589,7 @@ public class HybridTemplateDraftService {
             String annexuresList,
             String integrityHeader,
             List<StatutePin> filteredStatutes,
+            List<String> triggeredBarDirectives,
             List<VerifiedPrecedentAuthority> pinnedAuthorities,
             List<String> negativeTreatmentAlerts,
             String sanitizedArgumentSubmissions,

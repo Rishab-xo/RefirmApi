@@ -20,21 +20,27 @@
 
 **THE PETITIONER MOST RESPECTFULLY SHOWETH:**
 
-1. **Facts Giving Rise to Infringement of Rights:**  
+### FACTS GIVING RISE TO INFRINGEMENT OF RIGHTS
 {{AI_BLOCK:facts_giving_rise_to_fundamental_rights_infringement}}
 
-2. **Grounds for Issuance of Prerogative Writ:**  
+### GROUNDS FOR ISSUANCE OF PREROGATIVE WRIT
 {{AI_BLOCK:grounds_for_issuance_of_prerogative_writ}}
 
-3. **Prayer for Reliefs & Interim Protection:**  
+### PRAYER FOR RELIEFS & INTERIM PROTECTION
 {{AI_BLOCK:prayer_for_mandamus_and_interim_stay}}
+
+**Territorial Jurisdiction (Article 226(2)):** That this Hon'ble High Court has territorial jurisdiction under Article 226(2) of the Constitution of India as the Respondents sit within, and the whole or part of the cause of action arose within, the territorial jurisdiction of this Hon'ble Court.
+
+**No Alternative Remedy & Non-Filing Declaration:** That the Petitioner has no other equally efficacious, speedy, or adequate statutory alternative remedy except to invoke the extraordinary writ jurisdiction of this Hon'ble Court, and no other similar writ petition has been filed or is pending before this Hon'ble Court or the Hon'ble Supreme Court of India on the same cause of action.
+
+**Limitation & Absence of Delay / Laches:** That the present Writ Petition is presented promptly within reasonable time without any undue delay or laches.
 
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:petition_date}}
 
 ___________________________  
 **PETITIONER**  
-Through Counsel
+Filed Through: Advocate for the Petitioner (Enrolment No.: ________)
 
 ---
 
