@@ -13,9 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useCallback, useId, useMemo, useState } from 'react';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { Dialog, DialogBody, DialogCard, DialogHeader } from '@/components/ui/Dialog';
 import { Input, Select } from '@/components/ui/Field';
 import { MatterDossierIcon } from '@/components/ui/RefirmIcons';
@@ -71,7 +69,13 @@ interface DraftingStudioProps {
 
 function templateMeta(template: TemplateManifest): string {
   const category = TEMPLATE_CATEGORY_LABELS[template.category] ?? template.category;
-  return [template.primaryDomain?.replace(/_/g, ' '), category].filter(Boolean).join(' · ');
+  const domain = template.primaryDomain
+    ? template.primaryDomain
+        .toLowerCase()
+        .replace(/_/g, ' ')
+        .replace(/\b\w/g, (ch) => ch.toUpperCase())
+    : null;
+  return [category, domain].filter(Boolean).join(' · ');
 }
 
 export function DraftingStudio({
@@ -230,17 +234,19 @@ export function DraftingStudio({
   if (selectedBlankId) {
     if (!activeBlankDraft) {
       return (
-        <StateView
-          kind="empty"
-          icon={<FileText size={24} aria-hidden="true" />}
-          title="Blank draft not found"
-          text="This local blank draft may have been cleared from browser storage."
-          action={
-            <Button variant="primary" size="md" onClick={onBackToHub}>
-              Back to Drafts
-            </Button>
-          }
-        />
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-10 sm:px-6">
+          <StateView
+            kind="empty"
+            icon={<FileText size={24} aria-hidden="true" />}
+            title="Blank draft not found"
+            text="This local blank draft may have been cleared from browser storage."
+            action={
+              <Button variant="primary" size="md" onClick={onBackToHub}>
+                Back to Drafts
+              </Button>
+            }
+          />
+        </div>
       );
     }
     return (
@@ -270,36 +276,42 @@ export function DraftingStudio({
     }
     if (draftResource.error) {
       return (
-        <StateView
-          kind="error"
-          title="Could not load draft"
-          text={draftResource.error}
-          action={
-            <div className="flex items-center gap-2">
-              <Button variant="secondary" size="sm" onClick={onBackToHub}>
-                Back to Drafts
-              </Button>
-              <Button variant="primary" size="sm" onClick={draftResource.reload}>
-                <RefreshCw size={14} aria-hidden="true" />
-                <span>Retry</span>
-              </Button>
-            </div>
-          }
-        />
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-10 sm:px-6">
+          <StateView
+            kind="error"
+            title="Could not load draft"
+            text={draftResource.error}
+            action={
+              <div className="flex items-center gap-2">
+                <Button variant="secondary" size="sm" onClick={onBackToHub}>
+                  Back to Drafts
+                </Button>
+                <Button variant="primary" size="sm" onClick={draftResource.reload}>
+                  <RefreshCw size={14} aria-hidden="true" />
+                  <span>Retry</span>
+                </Button>
+              </div>
+            }
+          />
+        </div>
       );
     }
-    return <StateView kind="loading" title="Loading draft…" />;
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-10 sm:px-6">
+        <StateView kind="loading" title="Loading draft…" />
+      </div>
+    );
   }
 
   // ─── 3. Draft Hub (Blank Draft · Draft from a Template · Recent Drafts) ──
   const suggestedTemplate = suggested.data ?? null;
   const templateSubtitle =
     templateCount !== null && templateCount > 0
-      ? `${templateCount} court-ready papers. Fill a form, see the paper.`
-      : 'Court-ready papers. Fill a form, see the paper.';
+      ? `${templateCount} court-ready templates`
+      : 'Start from a court-ready template';
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
+    <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 pb-12 sm:px-6 lg:px-8 xl:px-10">
       <div className="flex w-full flex-col gap-7">
         {suggestedTemplate && (
           <div
@@ -438,7 +450,7 @@ export function DraftingStudio({
                 : 'No drafts yet. Open a Blank draft or choose a court-ready template above.'}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filteredDrafts.map((item) => (
                 <button
                   key={item.draftId}
@@ -549,37 +561,42 @@ export function DraftingStudio({
                 : 'No templates available yet.'}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {mostUsedTemplates.map((template) => (
-                <button
-                  key={template.templateId}
-                  type="button"
-                  disabled={creatingTemplateId !== null}
-                  onClick={() => void createFromTemplate(template.templateId)}
-                  className="group flex min-h-[154px] flex-col justify-between rounded-2xl border border-white/85 bg-white/75 p-4 text-left shadow-[0_4px_16px_rgba(150,52,23,0.04)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-[#963417]/30 hover:bg-white/95 hover:shadow-[0_10px_24px_rgba(150,52,23,0.08)] disabled:opacity-50"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-[10px] font-semibold tracking-wider text-[#963417]/80 uppercase">
-                      {template.primaryDomain?.replace(/_/g, ' ') ?? 'Template'}
-                    </span>
-                    {creatingTemplateId === template.templateId && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {mostUsedTemplates.map((template) => {
+                const isCreating = creatingTemplateId === template.templateId;
+                return (
+                  <button
+                    key={template.templateId}
+                    type="button"
+                    disabled={creatingTemplateId !== null}
+                    onClick={() => void createFromTemplate(template.templateId)}
+                    title={template.whenToUse ?? template.title}
+                    className="group flex items-center justify-between gap-3 rounded-2xl border border-white/85 bg-white/80 px-4 py-3.5 text-left shadow-[0_4px_14px_rgba(150,52,23,0.04)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-[#963417]/30 hover:bg-white hover:shadow-[0_10px_22px_rgba(150,52,23,0.08)] disabled:opacity-50"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-1 text-[14px] font-medium text-[#111110]">
+                        {template.title}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-[#3A3A3A]/60">
+                        {templateMeta(template)}
+                      </p>
+                    </div>
+                    {isCreating ? (
                       <Loader2
-                        size={13}
+                        size={15}
                         className="spin shrink-0 text-[#963417]"
                         aria-hidden="true"
                       />
+                    ) : (
+                      <ArrowRight
+                        size={15}
+                        className="shrink-0 text-[#3A3A3A]/35 transition-transform group-hover:translate-x-0.5 group-hover:text-[#963417]"
+                        aria-hidden="true"
+                      />
                     )}
-                  </div>
-
-                  <p className="line-clamp-3 text-[13.5px] leading-snug font-semibold text-[#111110]">
-                    {template.title}
-                  </p>
-
-                  <div className="border-t border-[#E7E7E4]/70 pt-2 text-[11px] text-[#3A3A3A]/60">
-                    {TEMPLATE_CATEGORY_LABELS[template.category] ?? template.category}
-                  </div>
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </div>
           )}
         </section>
@@ -649,7 +666,7 @@ function TemplateCatalogDialog({
       open={open}
       onClose={onClose}
       labelledBy={titleId}
-      className="app-dialog w-[min(780px,calc(100vw-32px))]"
+      className="app-dialog w-[min(680px,calc(100vw-32px))]"
     >
       {open && (
         <TemplateCatalog
@@ -719,28 +736,30 @@ function TemplateCatalog({
   );
 
   return (
-    <DialogCard className="max-h-[85dvh]">
+    <DialogCard className="flex max-h-[85dvh] flex-col overflow-hidden bg-[#FCF8F5]/95 backdrop-blur-2xl">
       <DialogHeader
         title={
           <span className="flex items-center gap-2.5">
-            <BookOpen size={20} className="text-accent-600" aria-hidden="true" />
+            <BookOpen size={19} className="text-[#963417]" aria-hidden="true" />
             <span>
-              {pendingTemplate
-                ? `Select a matter for “${pendingTemplate.title}”`
-                : 'Court-Ready Template Catalog'}
+              {pendingTemplate ? `Select a matter for “${pendingTemplate.title}”` : 'Templates'}
             </span>
+            {!pendingTemplate && data && (
+              <span className="rounded-full bg-white/90 px-2 py-0.5 text-xs font-medium text-[#3A3A3A]/70 ring-1 ring-[#E7E7E4]">
+                {filtered.length}
+              </span>
+            )}
           </span>
         }
         titleId={titleId}
         onClose={onClose}
       />
 
-      <DialogBody className="min-h-0 flex-1 overflow-hidden">
+      <DialogBody className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
         {!hasActiveWorkspace && pendingTemplate ? (
-          <div className="flex flex-col gap-4 overflow-y-auto py-1">
-            <p className="text-sm text-gray-600">
-              Template drafts auto-fill particulars from a matter&apos;s facts. Pick a matter to
-              create this draft in:
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-1 pr-1">
+            <p className="text-sm text-[#3A3A3A]/80">
+              Pick a matter so Refirm can fill this draft from your case details:
             </p>
             {matters.length === 0 ? (
               <StateView
@@ -748,7 +767,7 @@ function TemplateCatalog({
                 compact
                 icon={<MatterDossierIcon size={20} aria-hidden="true" />}
                 title="No matters yet"
-                text="Create a matter first so Refirm can fill your template particulars."
+                text="Create a matter first so Refirm can fill your template."
                 action={
                   <Button variant="primary" size="md" onClick={onCreateMatter}>
                     Create new matter
@@ -763,16 +782,28 @@ function TemplateCatalog({
                     type="button"
                     disabled={creatingTemplateId !== null}
                     onClick={() => onChooseMatterForTemplate(matter.workspaceId)}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-[#E7E7E4] bg-white px-4 py-3 text-left transition-colors hover:border-[#963417]/35 hover:bg-[#FAF9F6] disabled:opacity-50"
+                    className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#E7E7E4] bg-white px-4 py-3 text-left transition-colors hover:border-[#963417]/35 hover:bg-[#FAF9F6] disabled:opacity-50"
                   >
-                    <span className="flex items-center gap-2.5 text-sm font-medium text-[#111110]">
-                      <MatterDossierIcon size={15} className="text-[#963417]" aria-hidden="true" />
-                      <span>{matter.title}</span>
+                    <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium text-[#111110]">
+                      <MatterDossierIcon
+                        size={15}
+                        className="shrink-0 text-[#963417]"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{matter.title}</span>
                     </span>
                     {creatingTemplateId ? (
-                      <Loader2 size={15} className="spin text-[#963417]" aria-hidden="true" />
+                      <Loader2
+                        size={15}
+                        className="spin shrink-0 text-[#963417]"
+                        aria-hidden="true"
+                      />
                     ) : (
-                      <ArrowRight size={15} className="text-gray-400" aria-hidden="true" />
+                      <ArrowRight
+                        size={15}
+                        className="shrink-0 text-[#3A3A3A]/40"
+                        aria-hidden="true"
+                      />
                     )}
                   </button>
                 ))}
@@ -787,7 +818,7 @@ function TemplateCatalog({
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_200px]">
+            <div className="grid shrink-0 grid-cols-1 gap-2.5 sm:grid-cols-[1fr_190px]">
               <Input
                 type="search"
                 placeholder="Search templates…"
@@ -830,40 +861,44 @@ function TemplateCatalog({
                   kind="empty"
                   compact
                   title="No matching templates"
-                  text="No templates match your filters."
+                  text="Try a different keyword or category."
                 />
               ) : (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {filtered.map((template) => (
-                    <Card
-                      key={template.templateId}
-                      interactive
-                      className="flex flex-col justify-between gap-3 p-4"
-                    >
-                      <div>
-                        <Badge variant="accent" className="mb-2">
-                          {templateMeta(template)}
-                        </Badge>
-                        <h4 className="text-base font-semibold text-gray-900">{template.title}</h4>
-                        {template.whenToUse && (
-                          <p className="mt-1 text-xs leading-normal text-gray-500">
-                            {template.whenToUse}
-                          </p>
-                        )}
-                      </div>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        className="self-start"
+                <div className="divide-y divide-[#E7E7E4]/75 overflow-hidden rounded-2xl border border-[#E7E7E4]/90 bg-white/90">
+                  {filtered.map((template) => {
+                    const isCreating = creatingTemplateId === template.templateId;
+                    return (
+                      <button
+                        key={template.templateId}
+                        type="button"
                         disabled={creatingTemplateId !== null}
                         onClick={() => onChoose(template.templateId)}
+                        title={template.whenToUse ?? template.title}
+                        className="group flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-[#FAF6F2] disabled:opacity-50"
                       >
-                        {creatingTemplateId === template.templateId
-                          ? 'Creating…'
-                          : `${template.particulars.length} particulars →`}
-                      </Button>
-                    </Card>
-                  ))}
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-[14px] font-medium text-[#111110]">
+                            {template.title}
+                          </div>
+                          <div className="mt-0.5 truncate text-xs text-[#3A3A3A]/60">
+                            {templateMeta(template)}
+                          </div>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[#3A3A3A]/60 transition-colors group-hover:text-[#963417]">
+                          <span>{isCreating ? 'Creating…' : 'Use'}</span>
+                          {isCreating ? (
+                            <Loader2 size={13} className="spin" aria-hidden="true" />
+                          ) : (
+                            <ArrowRight
+                              size={13}
+                              className="transition-transform group-hover:translate-x-0.5"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
