@@ -95,7 +95,7 @@ public class WorkspacePromptRouterService {
         String locationHint = request != null ? request.locationHint() : "";
 
         boolean hasVaultDocs = documentRepository != null
-                && documentRepository.countByWorkspaceId(workspace.getWorkspaceId()) > 0;
+                && documentRepository.countByWorkspaceIdAndDeletedAtIsNull(workspace.getWorkspaceId()) > 0;
         int wordCount = promptText.isBlank() ? 0 : promptText.split("\\s+").length;
 
         boolean isArgumentFollowUp = (mode == PromptExecutionMode.AUTO)

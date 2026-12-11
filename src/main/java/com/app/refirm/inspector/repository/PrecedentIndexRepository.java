@@ -127,7 +127,6 @@ public class PrecedentIndexRepository {
                 .addVarchar("iracJson", iracJson)
                 .addBoolean("hasFullText", record.hasFullText())
                 .addVarchar("r2ObjectKey", record.r2ObjectKey())
-                .addVarchar("r2Url", record.r2Url())
                 .addVarchar("parserVersion", record.parserVersion());
 
         String sqlTable1 = """
@@ -138,7 +137,7 @@ public class PrecedentIndexRepository {
                 primary_domain, secondary_domains, act_section_tuples, topic_slugs,
                 issue_tags, supporting_posture, disposal_nature, two_line_ratio,
                 legal_propositions, trigger_keywords, irac_json,
-                has_full_text, r2_object_key, r2_url, parser_version, updated_at
+                has_full_text, r2_object_key, parser_version, updated_at
             ) VALUES (
                 :authorityId, :canonicalDedupKey, :parquetDocId, :parquetShard,
                 :enrichmentStatus, :caseTitle, :courtCode, :courtName, :courtTierWeight,
@@ -146,7 +145,7 @@ public class PrecedentIndexRepository {
                 :primaryDomain, CAST(:secondaryDomains AS TEXT[]), CAST(:actSectionTuples AS TEXT[]), CAST(:topicSlugs AS TEXT[]),
                 CAST(:issueTags AS TEXT[]), :supportingPosture, :disposalNature, :twoLineRatio,
                 CAST(:legalPropositions AS TEXT[]), CAST(:triggerKeywords AS TEXT[]), CAST(:iracJson AS JSONB),
-                :hasFullText, :r2ObjectKey, :r2Url, :parserVersion, NOW()
+                :hasFullText, :r2ObjectKey, :parserVersion, NOW()
             )
             ON CONFLICT (canonical_dedup_key) DO UPDATE SET
                 authority_id = EXCLUDED.authority_id,
@@ -192,7 +191,6 @@ public class PrecedentIndexRepository {
                 END,
                 has_full_text = EXCLUDED.has_full_text OR legal_precedent_index.has_full_text,
                 r2_object_key = COALESCE(NULLIF(EXCLUDED.r2_object_key, ''), legal_precedent_index.r2_object_key),
-                r2_url = COALESCE(NULLIF(EXCLUDED.r2_url, ''), legal_precedent_index.r2_url),
                 parser_version = COALESCE(NULLIF(EXCLUDED.parser_version, ''), legal_precedent_index.parser_version),
                 updated_at = NOW()
         """;
@@ -350,32 +348,6 @@ public class PrecedentIndexRepository {
                         List<String> results = namedJdbcTemplate.query(sql, params, (rs, rowNum) -> rs.getString("pages_json"));
                         if (!results.isEmpty() && results.get(0) != null && !results.get(0).isBlank() && !results.get(0).trim().equals("[]")) {
                             return objectMapper.readValue(results.get(0), new TypeReference<List<DrawerPage>>() {});
-                        }
-
-                        // Fallback to Cloudflare R2 public URL if Table 2 is offloaded
-                        String r2Sql = "SELECT r2_url FROM legal_precedent_index WHERE authority_id = :authorityId";
-                        List<String> r2Urls = namedJdbcTemplate.query(r2Sql, params, (rs, rowNum) -> rs.getString("r2_url"));
-                        if (!r2Urls.isEmpty() && r2Urls.get(0) != null && !r2Urls.get(0).isBlank()) {
-                            String r2Url = r2Urls.get(0);
-                            try {
-                                java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
-                                        .connectTimeout(java.time.Duration.ofSeconds(3))
-                                        .build();
-                                java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder()
-                                        .uri(java.net.URI.create(r2Url))
-                                        .timeout(java.time.Duration.ofSeconds(5))
-                                        .GET()
-                                        .build();
-                                java.net.http.HttpResponse<byte[]> resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofByteArray());
-                                if (resp.statusCode() == 200 && resp.body() != null && resp.body().length > 0) {
-                                    List<DrawerPage> parsed = parseDrawerPagesPayload(objectMapper, resp.body(), r2Url.endsWith(".gz"));
-                                    if (!parsed.isEmpty()) {
-                                        return parsed;
-                                    }
-                                }
-                            } catch (Exception ex) {
-                                log.warn("Notice reading drawer pages from Cloudflare R2 ({}): {}", r2Url, ex.getMessage());
-                            }
                         }
                     } catch (RuntimeException runtimeEx) {
                         throw runtimeEx;
@@ -716,12 +688,6 @@ public class PrecedentIndexRepository {
             if (val != null) r2ObjectKey = val;
         } catch (SQLException ignored) {}
 
-        String r2Url = "";
-        try {
-            String val = rs.getString("r2_url");
-            if (val != null) r2Url = val;
-        } catch (SQLException ignored) {}
-
         String parserVersion = "sc-v1.0";
         try {
             String val = rs.getString("parser_version");
@@ -782,7 +748,6 @@ public class PrecedentIndexRepository {
                 iracBrief,
                 hasFullText,
                 r2ObjectKey,
-                r2Url,
                 parserVersion,
                 citedByCount,
                 benchCount,

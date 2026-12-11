@@ -243,7 +243,6 @@ public class PrecedentAsyncEnrichmentService {
                 enrichedBrief,
                 stubRecord.hasFullText(),
                 stubRecord.r2ObjectKey(),
-                stubRecord.r2Url(),
                 stubRecord.parserVersion()
         );
 

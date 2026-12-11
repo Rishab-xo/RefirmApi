@@ -203,4 +203,83 @@ class WorkspaceAsyncIngestionConcurrencyTest {
         assertThat(confirmed.ingestionStatus()).isEqualTo(IngestionStatus.PENDING);
         verify(directExec, times(1)).submit(any(Runnable.class));
     }
+
+    @Test
+    @DisplayName("SHA-256 cache hit ignores documents marked deleted or storage_delete_pending")
+    void sha256CacheIgnoresDeletedOrPendingCleanupObjects() {
+        UUID wsId = UUID.randomUUID();
+        UUID deletedDocId = UUID.randomUUID();
+        UUID newDocId = UUID.randomUUID();
+        String userId = "advocate_3";
+        byte[] content = "SAME_LEGAL_DOC_BYTES".getBytes(StandardCharsets.UTF_8);
+
+        LegalWorkspace ws = new LegalWorkspace();
+        ws.setWorkspaceId(wsId);
+        ws.setClerkUserId(userId);
+        ws.setFactLedger(CaseFactLedger.empty());
+
+        WorkspaceDocument pendingDeleteDoc = new WorkspaceDocument();
+        pendingDeleteDoc.setDocumentId(deletedDocId);
+        pendingDeleteDoc.setWorkspaceId(wsId);
+        pendingDeleteDoc.setClerkUserId(userId);
+        pendingDeleteDoc.setStorageObjectKey("users/" + userId + "/documents/" + deletedDocId + "/original");
+        pendingDeleteDoc.setIngestionStatus(IngestionStatus.READY);
+        pendingDeleteDoc.setStorageDeletePending(true);
+
+        WorkspaceDocument newDoc = new WorkspaceDocument();
+        newDoc.setDocumentId(newDocId);
+        newDoc.setWorkspaceId(wsId);
+        newDoc.setClerkUserId(userId);
+        newDoc.setFileName("fresh.pdf");
+        newDoc.setDocumentType(DocumentType.EVIDENCE_OTHER);
+        String newKey = "users/" + userId + "/documents/" + newDocId + "/original";
+        newDoc.setStorageObjectKey(newKey);
+        newDoc.setIngestionStatus(IngestionStatus.PENDING);
+
+        LegalWorkspaceRepository wsRepo = mock(LegalWorkspaceRepository.class);
+        when(wsRepo.findByWorkspaceIdAndClerkUserIdForUpdate(wsId, userId)).thenReturn(Optional.of(ws));
+        when(wsRepo.findByWorkspaceIdAndClerkUserId(wsId, userId)).thenReturn(Optional.of(ws));
+
+        WorkspaceDocumentRepository docRepo = mock(WorkspaceDocumentRepository.class);
+        when(docRepo.findByDocumentIdAndWorkspaceIdAndClerkUserId(newDocId, wsId, userId))
+                .thenReturn(Optional.of(newDoc));
+        when(docRepo.findFirstByClerkUserIdAndSha256HashAndIngestionStatusInOrderByCreatedAtDesc(
+                eq(userId), anyString(), anyCollection()))
+                .thenReturn(Optional.of(pendingDeleteDoc));
+        when(docRepo.save(any(WorkspaceDocument.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        WorkspaceDocumentPageRepository pageRepo = mock(WorkspaceDocumentPageRepository.class);
+        when(pageRepo.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        WorkspaceStoragePort storagePort = mock(WorkspaceStoragePort.class);
+        when(storagePort.isConfigured()).thenReturn(true);
+        when(storagePort.downloadBytes(newKey)).thenReturn(content);
+
+        DocumentPageExtractor extractor = mock(DocumentPageExtractor.class);
+        when(extractor.extractPages(eq("fresh.pdf"), any()))
+                .thenReturn(List.of(new ExtractedPage(
+                        1,
+                        "Fresh extracted legal petition text regarding commercial lease dispute, breach of covenant, "
+                                + "and interim injunction relief filed before the District Consumer Disputes Redressal Commission."
+                )));
+
+        DocumentOkfIndexer indexer = mock(DocumentOkfIndexer.class);
+        when(indexer.indexDocument(eq("fresh.pdf"), any(), any())).thenReturn(new DocumentOkfIndexer.IndexingOutput(
+                DocumentOkfManifest.empty(), null, null, null
+        ));
+
+        WorkspaceAsyncIngestionService svc = new WorkspaceAsyncIngestionService(
+                wsRepo, docRepo, pageRepo, new FactReconcilerService(), extractor,
+                new OcrQualityGate(), indexer, null, null, storagePort, null, null,
+                900L, Executors.newSingleThreadExecutor(), true
+        );
+
+        svc.processAsyncDocument(wsId, newDocId, userId);
+        svc.shutdownExecutor();
+
+        // Must NOT reuse pendingDeleteDoc's S3 key; must extract using its own newKey
+        assertThat(newDoc.getStorageObjectKey()).isEqualTo(newKey);
+        assertThat(newDoc.getIngestionStatus()).isEqualTo(IngestionStatus.READY);
+        verify(extractor, times(1)).extractPages(eq("fresh.pdf"), any());
+    }
 }

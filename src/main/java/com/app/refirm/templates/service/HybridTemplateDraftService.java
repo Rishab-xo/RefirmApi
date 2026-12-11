@@ -1349,9 +1349,11 @@ public class HybridTemplateDraftService {
         UUID wsId = workspace.getWorkspaceId();
         String userId = workspace.getClerkUserId();
 
-        List<WorkspaceDocument> documents = documentRepository
+        List<WorkspaceDocument> rawDocuments = documentRepository
                 .findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(wsId, userId);
-        if (documents == null) documents = List.of();
+        List<WorkspaceDocument> documents = rawDocuments == null
+                ? List.of()
+                : rawDocuments.stream().filter(WorkspaceDocument::isActive).toList();
         String annexurePrefix = manifest != null ? manifest.effectiveAnnexurePrefix() : "A-";
         String annexuresList = buildAnnexureSummary(documents, annexurePrefix);
         String integrityHeader = integrityFormatter != null ? integrityFormatter.formatIntegrityHeader(documents) : "";

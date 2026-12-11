@@ -300,7 +300,7 @@ public class InspectorService {
                 .findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(workspaceId, clerkUserId);
         if (vaultDocs != null) {
             for (WorkspaceDocument doc : vaultDocs) {
-                if (doc.getDocumentType() == DocumentType.JUDGMENT_PRECEDENT) {
+                if (doc.isActive() && doc.getDocumentType() == DocumentType.JUDGMENT_PRECEDENT) {
                     String authId = doc.getDocumentId().toString();
                     if (seenAuthorityIds.add(authId)) {
                         StructuredDocumentSummary summary = doc.getStructuredSummary();

@@ -563,13 +563,17 @@ public class TemplateDraftController {
     }
 
     private String getAuthenticatedUserId(String headerUserId) {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null
+                && authentication.isAuthenticated()
+                && authentication.getName() != null
+                && !authentication.getName().isBlank()
+                && !"anonymousUser".equalsIgnoreCase(authentication.getName().trim())) {
+            return authentication.getName().trim();
+        }
         if (headerUserId != null && !headerUserId.isBlank()) {
             return headerUserId.trim();
         }
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || authentication.getName() == null || "anonymousUser".equalsIgnoreCase(authentication.getName())) {
-            return "test_user_dev";
-        }
-        return authentication.getName();
+        return "test_user_dev";
     }
 }

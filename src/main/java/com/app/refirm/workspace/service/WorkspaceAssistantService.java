@@ -117,6 +117,7 @@ public class WorkspaceAssistantService {
         List<WorkspaceDocument> activeDocuments = documentRepository
                 .findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(workspaceId, clerkUserId)
                 .stream()
+                .filter(WorkspaceDocument::isActive)
                 .filter(doc -> doc.getIngestionStatus() != null && doc.getIngestionStatus().isUsable())
                 .toList();
 
