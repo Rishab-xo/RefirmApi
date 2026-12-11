@@ -272,9 +272,12 @@ public class SurgicalPrecedentWeaveService {
                     "Target block is locked; unlock it before weaving precedents.");
         }
 
-        List<WorkspaceDocument> evidenceDocs = documentRepository != null
+        List<WorkspaceDocument> rawEvidenceDocs = documentRepository != null
                 ? documentRepository.findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(
                         workspace.getWorkspaceId(), clerkUserId)
+                : List.of();
+        List<WorkspaceDocument> evidenceDocs = rawEvidenceDocs != null
+                ? rawEvidenceDocs.stream().filter(WorkspaceDocument::isActive).toList()
                 : List.of();
         List<WorkspaceSavedAuthority> savedAuthorities = savedAuthorityRepository != null
                 ? savedAuthorityRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtDesc(
@@ -361,9 +364,12 @@ public class SurgicalPrecedentWeaveService {
         List<WeaveCandidate> extraAllowed = persistCounselCitationsIdempotently(
                 workspace, clerkUserId, request.counselSuppliedCitations());
 
-        List<WorkspaceDocument> evidenceDocs = documentRepository != null
+        List<WorkspaceDocument> rawEvidenceDocs = documentRepository != null
                 ? documentRepository.findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(
                         workspace.getWorkspaceId(), clerkUserId)
+                : List.of();
+        List<WorkspaceDocument> evidenceDocs = rawEvidenceDocs != null
+                ? rawEvidenceDocs.stream().filter(WorkspaceDocument::isActive).toList()
                 : List.of();
         List<WorkspaceSavedAuthority> savedAuthorities = savedAuthorityRepository != null
                 ? savedAuthorityRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtDesc(

@@ -216,7 +216,7 @@ class WorkspaceFactProposalServiceTest {
         when(workspaceRepository.findByWorkspaceIdAndClerkUserIdForUpdate(wsId, userId)).thenReturn(Optional.of(targetMatter));
         when(workspaceRepository.findByWorkspaceIdAndClerkUserId(wsId, userId)).thenReturn(Optional.of(targetMatter));
         when(workspaceRepository.findByWorkspaceIdAndClerkUserId(sourceConsultId, userId)).thenReturn(Optional.of(sourceConsult));
-        when(documentRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(any(), eq(userId))).thenReturn(List.of());
+        when(documentRepository.findByWorkspaceIdAndClerkUserIdAndDeletedAtIsNullOrderByCreatedAtAsc(any(), eq(userId))).thenReturn(List.of());
         when(draftRepository.findByWorkspaceIdAndClerkUserIdOrderByUpdatedAtDesc(any(), eq(userId))).thenReturn(List.of());
         when(argumentSheetRepository.findByWorkspaceIdAndClerkUserIdOrderByUpdatedAtDesc(any(), eq(userId))).thenReturn(List.of());
         when(savedAuthorityRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtDesc(any(), eq(userId))).thenReturn(List.of());

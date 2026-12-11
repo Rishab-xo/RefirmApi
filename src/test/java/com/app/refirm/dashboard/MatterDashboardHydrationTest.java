@@ -84,7 +84,7 @@ class MatterDashboardHydrationTest {
         ws.setPrimaryDomain(com.app.refirm.triage.domain.LegalDomain.BANKING);
 
         when(workspaceRepository.findByWorkspaceIdAndClerkUserId(wsId, userId)).thenReturn(Optional.of(ws));
-        when(documentRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(wsId, userId)).thenReturn(List.of());
+        when(documentRepository.findByWorkspaceIdAndClerkUserIdAndDeletedAtIsNullOrderByCreatedAtAsc(wsId, userId)).thenReturn(List.of());
         when(draftRepository.findByWorkspaceIdAndClerkUserIdOrderByUpdatedAtDesc(wsId, userId)).thenReturn(List.of());
         when(argumentSheetRepository.findByWorkspaceIdAndClerkUserIdOrderByUpdatedAtDesc(wsId, userId)).thenReturn(List.of());
 
@@ -170,7 +170,7 @@ class MatterDashboardHydrationTest {
         assertThat(ws.getMetadataSource()).isEqualTo(MatterMetadataSource.MANUAL);
 
         when(workspaceRepository.findByWorkspaceIdAndClerkUserId(wsId, userId)).thenReturn(Optional.of(ws));
-        when(documentRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(wsId, userId)).thenReturn(List.of());
+        when(documentRepository.findByWorkspaceIdAndClerkUserIdAndDeletedAtIsNullOrderByCreatedAtAsc(wsId, userId)).thenReturn(List.of());
         when(draftRepository.findByWorkspaceIdAndClerkUserIdOrderByUpdatedAtDesc(wsId, userId)).thenReturn(List.of());
         when(argumentSheetRepository.findByWorkspaceIdAndClerkUserIdOrderByUpdatedAtDesc(wsId, userId)).thenReturn(List.of());
         when(savedAuthorityRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtDesc(wsId, userId)).thenReturn(List.of());
