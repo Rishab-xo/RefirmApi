@@ -220,7 +220,8 @@ public class WorkspaceOrchestratorService {
     public void deleteWorkspace(UUID workspaceId, String clerkUserId) {
         log.info("Permanently deleting workspace {} for clerk user {}", workspaceId, clerkUserId);
 
-        LegalWorkspace workspace = workspaceRepository.findByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId)
+        // Lock the workspace row first (workspace -> children), matching pin/apply/ingestion lock order.
+        LegalWorkspace workspace = workspaceRepository.findByWorkspaceIdAndClerkUserIdForUpdate(workspaceId, clerkUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workspace not found or access denied: " + workspaceId));
 
         Set<String> candidateBlobKeys = new LinkedHashSet<>();

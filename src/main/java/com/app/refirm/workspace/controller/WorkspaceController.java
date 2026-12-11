@@ -1,5 +1,6 @@
 package com.app.refirm.workspace.controller;
 
+import com.app.refirm.auth.AuthenticatedUserResolver;
 import com.app.refirm.arguments.repository.WorkspaceArgumentSheetRepository;
 import com.app.refirm.dashboard.dto.MatterDashboardDTOs;
 import com.app.refirm.dashboard.service.MatterDashboardService;
@@ -572,37 +573,14 @@ public class WorkspaceController {
     }
 
     private String resolveUserWithTestFallback(String headerUserId) {
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication != null
-                && authentication.isAuthenticated()
-                && authentication.getName() != null
-                && !authentication.getName().isBlank()
-                && !"anonymousUser".equalsIgnoreCase(authentication.getName().trim())) {
-            return authentication.getName().trim();
-        }
-        if (headerUserId != null && !headerUserId.isBlank()) {
-            return headerUserId.trim();
-        }
-        return "test_user_dev";
+        return AuthenticatedUserResolver.requireUserId(headerUserId);
     }
 
     private String requireAuthenticatedUserId() {
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || authentication.getName() == null
-                || authentication.getName().isBlank()
-                || "anonymousUser".equalsIgnoreCase(authentication.getName().trim())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName().trim();
+        return AuthenticatedUserResolver.requireUserId();
     }
 
     private String getAuthenticatedUserId() {
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || authentication.getName() == null || "anonymousUser".equalsIgnoreCase(authentication.getName())) {
-            return "test_user_dev";
-        }
-        return authentication.getName();
+        return AuthenticatedUserResolver.requireUserId();
     }
 }

@@ -56,6 +56,7 @@ public class ClerkJwtAuthFilter extends OncePerRequestFilter {
             return;
         }
 
+        UsernamePasswordAuthenticationToken authenticationToken;
         try {
             String token = authHeader.substring(7).trim();
             String[] chunks = token.split("\\.");
@@ -97,22 +98,32 @@ public class ClerkJwtAuthFilter extends OncePerRequestFilter {
             String clerkId = claims.getSubject();
             log.debug("Authenticated User ID: {}", clerkId);
 
-            UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
+            if (clerkId == null || clerkId.isBlank()) {
+                log.warn("JWT is missing the subject claim");
+                sendErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid token.");
+                return;
+            }
+
+            authenticationToken = new UsernamePasswordAuthenticationToken(
                     clerkId, null, Collections.singletonList(new SimpleGrantedAuthority("ROLE_ADMIN")));
-
-            SecurityContextHolder.getContext().setAuthentication(authenticationToken);
-            filterChain.doFilter(request, response);
-
         } catch (ExpiredJwtException e) {
             log.warn("JWT Token has expired: {}", e.getMessage());
             sendErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Token expired. Please refresh your session.");
+            return;
         } catch (JwtException | IllegalArgumentException | com.fasterxml.jackson.core.JsonProcessingException e) {
             log.warn("Invalid JWT Token: {}", e.getMessage());
             sendErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid token.");
+            return;
         } catch (Exception e) {
             log.error("Unexpected error during JWT authentication", e);
             sendErrorResponse(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Authentication processing error");
+            return;
         }
+
+        // Continue the chain OUTSIDE the try block so downstream controller/service exceptions are never
+        // misreported as token errors (401) or authentication failures (500).
+        SecurityContextHolder.getContext().setAuthentication(authenticationToken);
+        filterChain.doFilter(request, response);
     }
 
     private void sendErrorResponse(HttpServletResponse response, int status, String message) throws IOException {

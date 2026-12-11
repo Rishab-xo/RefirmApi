@@ -1,5 +1,6 @@
 package com.app.refirm.templates.controller;
 
+import com.app.refirm.auth.AuthenticatedUserResolver;
 import com.app.refirm.arguments.entity.WorkspaceArgumentSheet;
 import com.app.refirm.arguments.repository.WorkspaceArgumentSheetRepository;
 import com.app.refirm.templates.controller.dto.AiPopulateRequest;
@@ -563,17 +564,6 @@ public class TemplateDraftController {
     }
 
     private String getAuthenticatedUserId(String headerUserId) {
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication != null
-                && authentication.isAuthenticated()
-                && authentication.getName() != null
-                && !authentication.getName().isBlank()
-                && !"anonymousUser".equalsIgnoreCase(authentication.getName().trim())) {
-            return authentication.getName().trim();
-        }
-        if (headerUserId != null && !headerUserId.isBlank()) {
-            return headerUserId.trim();
-        }
-        return "test_user_dev";
+        return AuthenticatedUserResolver.requireUserId(headerUserId);
     }
 }

@@ -120,6 +120,9 @@ class Phase8SecurityAndE2EVerificationTest {
         fakeS3ContentTypes = new ConcurrentHashMap<>();
 
         workspaceRepository = mock(LegalWorkspaceRepository.class);
+        // deleteWorkspace now locks the workspace row first; mirror the ownership-scoped lookup.
+        when(workspaceRepository.findByWorkspaceIdAndClerkUserIdForUpdate(any(UUID.class), anyString()))
+                .thenAnswer(inv -> workspaceRepository.findByWorkspaceIdAndClerkUserId(inv.getArgument(0), inv.getArgument(1)));
         when(workspaceRepository.findByWorkspaceIdAndClerkUserId(any(UUID.class), anyString()))
                 .thenAnswer(inv -> {
                     UUID wsId = inv.getArgument(0);

@@ -134,11 +134,13 @@ class WorkspacePromotionTest {
         workspace.setClerkUserId(clerkUserId);
         workspace.setTitle("Quick Consult to Delete");
 
-        when(workspaceRepository.findByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId))
+        when(workspaceRepository.findByWorkspaceIdAndClerkUserIdForUpdate(workspaceId, clerkUserId))
                 .thenReturn(Optional.of(workspace));
 
         // When deleting workspace
         orchestratorService.deleteWorkspace(workspaceId, clerkUserId);
+        // deleteWorkspace must take the PESSIMISTIC_WRITE workspace lock (workspace -> children lock order).
+        verify(workspaceRepository).findByWorkspaceIdAndClerkUserIdForUpdate(workspaceId, clerkUserId);
 
         // Then verify all child records and workspace are purged
         verify(pageRepository).deleteByWorkspaceId(workspaceId);
@@ -152,7 +154,7 @@ class WorkspacePromotionTest {
     @Test
     @DisplayName("Throws ResponseStatusException when deleting non-existent or unauthorized workspace")
     void shouldThrowNotFoundWhenDeletingNonExistentOrUnauthorizedWorkspace() {
-        when(workspaceRepository.findByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId))
+        when(workspaceRepository.findByWorkspaceIdAndClerkUserIdForUpdate(workspaceId, clerkUserId))
                 .thenReturn(Optional.empty());
 
         org.junit.jupiter.api.Assertions.assertThrows(

@@ -1,5 +1,6 @@
 package com.app.refirm.templates.controller;
 
+import com.app.refirm.auth.AuthenticatedUserResolver;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PinPrecedentRequest;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PinPrecedentResponse;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PrecedentSearchHitDTO;
@@ -10,13 +11,8 @@ import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.WeavePrecedent
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.WeavePrecedentsPreviewResponse;
 import com.app.refirm.templates.service.PrecedentWorkspaceSearchAndRecommendService;
 import com.app.refirm.templates.service.SurgicalPrecedentWeaveService;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -128,25 +124,7 @@ public class PrecedentWeaveController {
         return ResponseEntity.ok(surgicalWeaveService.applyWeave(draftId, clerkUserId, workspaceId, request));
     }
 
-    /**
-     * Resolves the caller strictly from the authenticated JWT principal in the SecurityContext.
-     * The optional {@code X-Clerk-User-Id} header is never trusted as identity: when present it must
-     * match the authenticated principal, otherwise the request is rejected with 403.
-     */
     private String getAuthenticatedUserId(String headerUserId) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null
-                || authentication instanceof AnonymousAuthenticationToken
-                || !authentication.isAuthenticated()
-                || authentication.getName() == null
-                || authentication.getName().isBlank()
-                || "anonymousUser".equalsIgnoreCase(authentication.getName())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required.");
-        }
-        String principalUserId = authentication.getName().trim();
-        if (headerUserId != null && !headerUserId.isBlank() && !principalUserId.equals(headerUserId.trim())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "X-Clerk-User-Id does not match the authenticated user.");
-        }
-        return principalUserId;
+        return AuthenticatedUserResolver.requireUserId(headerUserId);
     }
 }

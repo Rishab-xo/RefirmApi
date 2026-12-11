@@ -1,5 +1,6 @@
 package com.app.refirm.arguments.controller;
 
+import com.app.refirm.auth.AuthenticatedUserResolver;
 import com.app.refirm.arguments.controller.dto.AppendRebuttalRequest;
 import com.app.refirm.arguments.controller.dto.ArgumentSheetResponse;
 import com.app.refirm.arguments.controller.dto.GenerateArgumentSheetRequest;
@@ -213,13 +214,6 @@ public class ArgumentPrepController {
     }
 
     private String getAuthenticatedUserId(String headerUserId) {
-        if (headerUserId != null && !headerUserId.isBlank()) {
-            return headerUserId.trim();
-        }
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || authentication.getName() == null || "anonymousUser".equalsIgnoreCase(authentication.getName())) {
-            return "test_user_dev";
-        }
-        return authentication.getName();
+        return AuthenticatedUserResolver.requireUserId(headerUserId);
     }
 }

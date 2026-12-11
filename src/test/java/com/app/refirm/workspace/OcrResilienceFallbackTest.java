@@ -292,6 +292,11 @@ class OcrResilienceFallbackTest {
                 "file", "scan.pdf", "application/pdf", new byte[]{'%', 'P', 'D', 'F', '-', '1', '.', '4'}
         );
 
+        // Controllers resolve the caller strictly from the authenticated principal.
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                        "advocate_http_test", null, List.of()));
+        try {
         mockMvc.perform(multipart("/api/v1.0/workspaces/" + wsId + "/documents")
                         .file(file)
                         .param("documentType", "EVIDENCE_OTHER")
@@ -304,6 +309,9 @@ class OcrResilienceFallbackTest {
                 .andExpect(jsonPath("$.message").value(
                         "Document scanning service is temporarily experiencing high demand. "
                                 + "Your file was not saved—please wait a moment and try uploading again."));
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
     }
 
     @Test

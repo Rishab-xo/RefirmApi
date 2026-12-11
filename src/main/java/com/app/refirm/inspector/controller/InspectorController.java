@@ -1,5 +1,6 @@
 package com.app.refirm.inspector.controller;
 
+import com.app.refirm.auth.AuthenticatedUserResolver;
 import com.app.refirm.inspector.dto.InspectorDTOs.InAppJudgmentDrawerResponse;
 import com.app.refirm.inspector.dto.InspectorDTOs.MutateDraftCitationRequest;
 import com.app.refirm.inspector.dto.InspectorDTOs.RightPaneInspectorResponse;
@@ -96,13 +97,6 @@ public class InspectorController {
     }
 
     private String getAuthenticatedUserId(String headerUserId) {
-        if (headerUserId != null && !headerUserId.isBlank()) {
-            return headerUserId.trim();
-        }
-        var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || auth.getName() == null || "anonymousUser".equalsIgnoreCase(auth.getName())) {
-            return "test_user_dev";
-        }
-        return auth.getName();
+        return AuthenticatedUserResolver.requireUserId(headerUserId);
     }
 }

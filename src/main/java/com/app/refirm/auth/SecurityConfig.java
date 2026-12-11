@@ -74,13 +74,18 @@ public class SecurityConfig {
                                 "/export",
                                 "/export/**",
                                 "/api/v1.0/export",
-                                "/api/v1.0/export/**",
-                                "/ai",
-                                "/ai/**",
-                                "/admin/**"
+                                "/api/v1.0/export/**"
+                                // "/ai/**" and "/admin/**" intentionally NOT public: they trigger LLM / ingestion cost.
                         ).permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated() )
+                // Missing/anonymous credentials on a protected route -> JSON 401 (Spring's default is 403).
+                .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json");
+                    response.setCharacterEncoding("UTF-8");
+                    response.getWriter().write("{\"error\": \"unauthorized\", \"message\": \"Authentication required.\"}");
+                }))
                 .addFilterBefore(clerkJwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
@@ -103,7 +108,10 @@ public class SecurityConfig {
         org.springframework.web.cors.CorsConfiguration configuration = new org.springframework.web.cors.CorsConfiguration();
         configuration.setAllowedOrigins(java.util.List.of("http://localhost:3000","http://localhost:5173","http://localhost:5174", "https://cloud-share-project.vercel.app"));
         configuration.setAllowedMethods(java.util.List.of("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"));
+        // "*" already covers Authorization, Content-Type and the transitional X-Clerk-User-Id header.
         configuration.setAllowedHeaders(java.util.List.of("*"));
+        // Lets browser fetch() read the filename of authenticated .docx/.pdf Blob downloads.
+        configuration.setExposedHeaders(java.util.List.of("Content-Disposition"));
         configuration.setAllowCredentials(true);
 
         org.springframework.web.cors.UrlBasedCorsConfigurationSource source = new org.springframework.web.cors.UrlBasedCorsConfigurationSource();

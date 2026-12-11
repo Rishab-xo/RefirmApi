@@ -176,6 +176,7 @@ class UserDocumentsProductionHardeningTest {
 
         LegalWorkspaceRepository wsRepo = mock(LegalWorkspaceRepository.class);
         when(wsRepo.findByWorkspaceIdAndClerkUserId(wsId, userId)).thenReturn(Optional.of(ws));
+        when(wsRepo.findByWorkspaceIdAndClerkUserIdForUpdate(wsId, userId)).thenReturn(Optional.of(ws));
 
         WorkspaceDocumentRepository docRepo = mock(WorkspaceDocumentRepository.class);
         when(docRepo.findAllByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(wsId, userId))
