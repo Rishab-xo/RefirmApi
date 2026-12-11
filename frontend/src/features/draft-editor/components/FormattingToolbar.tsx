@@ -292,7 +292,7 @@ export function FormattingToolbar({
       ref={toolbarRef}
       role="toolbar"
       aria-label="Document formatting toolbar"
-      className="relative z-20 flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-[#E7E7E4]/85 bg-white/95 px-3 py-2 backdrop-blur-md sm:px-4 md:flex-wrap"
+      className="relative z-20 flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-[#E7E7E4]/85 bg-white/95 px-3 py-1.5 backdrop-blur-md sm:px-4 2xl:flex-wrap"
     >
       <ToolbarIconButton
         label="Undo"

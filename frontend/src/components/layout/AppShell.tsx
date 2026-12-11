@@ -1,7 +1,9 @@
 'use client';
 
-import { usePathname } from 'next/navigation';
+import { Menu } from 'lucide-react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { RefirmLogo } from '@/components/ui/RefirmLogo';
 import { ToastProvider } from '@/components/ui/Toast';
 import { RioPopup } from '@/components/workspace/RioPopup';
 import { cn } from '@/lib/cn';
@@ -37,13 +39,30 @@ function isWorkspaceStudioRoute(pathname: string): boolean {
 
 function AppShellInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const searchParams = useSearchParams();
+  const inDraftSection =
+    pathname.startsWith('/workspace') && searchParams.get('tab') === 'drafting';
+
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(inDraftSection);
+  const [sidebarBeforeDraft, setSidebarBeforeDraft] = useState<boolean | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [prevPathname, setPrevPathname] = useState(pathname);
+  const [prevInDraft, setPrevInDraft] = useState(inDraftSection);
 
   if (pathname !== prevPathname) {
     setPrevPathname(pathname);
     setMobileSidebarOpen(false);
+  }
+
+  if (inDraftSection !== prevInDraft) {
+    setPrevInDraft(inDraftSection);
+    if (inDraftSection) {
+      setSidebarBeforeDraft(sidebarCollapsed);
+      setSidebarCollapsed(true);
+    } else if (sidebarBeforeDraft !== null) {
+      setSidebarCollapsed(sidebarBeforeDraft);
+      setSidebarBeforeDraft(null);
+    }
   }
 
   useEffect(() => {
@@ -79,10 +98,29 @@ function AppShellInner({ children }: { children: ReactNode }) {
         />
 
         <div className="relative z-10 flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent">
-          <AppTopbar
-            mobileSidebarOpen={mobileSidebarOpen}
-            onToggleMobileSidebar={() => setMobileSidebarOpen((v) => !v)}
-          />
+          {!inDraftSection ? (
+            <AppTopbar
+              mobileSidebarOpen={mobileSidebarOpen}
+              onToggleMobileSidebar={() => setMobileSidebarOpen((v) => !v)}
+            />
+          ) : (
+            <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/70 bg-white/75 px-3 backdrop-blur-md lg:hidden">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMobileSidebarOpen((v) => !v)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#111110] hover:bg-white/80"
+                  aria-label={mobileSidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                  aria-expanded={mobileSidebarOpen}
+                  aria-controls="app-sidebar"
+                >
+                  <Menu size={18} aria-hidden="true" />
+                </button>
+                <RefirmLogo href="/workspaces?tab=home" ariaLabel="REFIRM home" />
+              </div>
+              <span className="text-xs font-medium text-[#3A3A3A]/70">Draft</span>
+            </div>
+          )}
 
           <main
             id="main-content"

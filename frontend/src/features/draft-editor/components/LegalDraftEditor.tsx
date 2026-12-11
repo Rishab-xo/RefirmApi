@@ -811,15 +811,22 @@ export function LegalDraftEditor({
         </div>
       </EditorErrorBoundary>
 
-      <footer className="flex items-center justify-between border-t border-[#E7E7E4]/85 bg-white px-4 py-1.5 text-[11.5px] text-[#3A3A3A]/70">
-        <span className="truncate">
-          {title || 'Untitled Document'} · {pageConfig.pageSize} ·{' '}
-          {pageConfig.paginated ? 'Paginated' : 'Continuous'}
+      <footer className="flex items-center justify-between gap-3 border-t border-[#E7E7E4]/85 bg-white px-3 py-1.5 text-[11.5px] text-[#3A3A3A]/70 sm:px-4">
+        <span className="min-w-0 truncate">
+          {title || 'Untitled Document'} · {pageConfig.pageSize}
+          <span className="hidden sm:inline">
+            {' '}
+            · {pageConfig.paginated ? 'Paginated' : 'Continuous'}
+          </span>
         </span>
-        <div className="flex shrink-0 items-center gap-3 tabular-nums">
+        <div className="flex shrink-0 items-center gap-2 tabular-nums sm:gap-3">
           <span>{counts.words.toLocaleString('en-IN')} words</span>
-          <span aria-hidden="true">·</span>
-          <span>{counts.characters.toLocaleString('en-IN')} characters</span>
+          <span aria-hidden="true" className="hidden sm:inline">
+            ·
+          </span>
+          <span className="hidden sm:inline">
+            {counts.characters.toLocaleString('en-IN')} characters
+          </span>
           <button
             type="button"
             title="Keyboard shortcuts (Ctrl+/)"

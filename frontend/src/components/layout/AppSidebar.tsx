@@ -371,7 +371,7 @@ export function AppSidebar({
     <aside
       id="app-sidebar"
       className={cn(
-        'fixed inset-y-0 left-0 z-[100] flex h-dvh w-[min(288px,86vw)] flex-col border-r border-white/60 bg-[#FAF6F2]/58 px-4 pt-4 pb-4 shadow-xl backdrop-blur-xl transition-transform duration-200 lg:static lg:z-20 lg:h-full lg:w-[256px] lg:min-w-[256px] lg:translate-x-0 lg:px-5 lg:shadow-none [@media(min-height:820px)]:pt-6 [@media(min-height:820px)]:pb-6',
+        'fixed inset-y-0 left-0 z-[100] flex h-dvh w-[min(288px,86vw)] flex-col border-r border-white/60 bg-[#FAF6F2]/58 px-4 pt-4 pb-4 shadow-xl backdrop-blur-xl transition-transform duration-200 lg:static lg:z-20 lg:h-full lg:w-[228px] lg:min-w-[228px] lg:translate-x-0 lg:px-4 lg:shadow-none xl:w-[248px] xl:min-w-[248px] xl:px-5 [@media(min-height:820px)]:pt-6 [@media(min-height:820px)]:pb-6',
         mobileOpen ? 'translate-x-0' : '-translate-x-full',
       )}
       aria-label="Primary application navigation"
