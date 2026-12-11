@@ -158,6 +158,7 @@ public class TemplateRecommendationService {
                 boolean hasImpugnedDoc = documentRepository
                         .findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(workspace.getWorkspaceId(), workspace.getClerkUserId())
                         .stream()
+                        .filter(com.app.refirm.workspace.entity.WorkspaceDocument::isActive)
                         .anyMatch(d -> d.getDocumentType() == DocumentType.IMPUGNED_ORDER);
                 if (hasImpugnedDoc) return true;
             } catch (Exception ignored) {}

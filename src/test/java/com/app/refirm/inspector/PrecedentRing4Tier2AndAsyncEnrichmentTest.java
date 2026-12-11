@@ -295,7 +295,7 @@ class PrecedentRing4Tier2AndAsyncEnrichmentTest {
                 base.supportingPosture(), base.disposalNature(), base.twoLineRatio(),
                 base.legalPropositions(), base.triggerKeywords(),
                 new IracBrief("", List.of(), List.of(), "", ""),
-                base.hasFullText(), base.r2ObjectKey(), base.r2Url(), base.parserVersion(),
+                base.hasFullText(), base.r2ObjectKey(), base.parserVersion(),
                 base.citedByCount(), base.benchCount(), base.hcCitedByCount(),
                 base.goodLawStatus(), base.overruledByAuthorityId()
         );

@@ -56,7 +56,7 @@ public enum LegalDomain {
         } catch (IllegalArgumentException e) {
             if (clean.contains("CONSUMER")) return CONSUMER;
             if (clean.contains("REAL") || clean.contains("ESTATE") || clean.contains("PROPERTY") || clean.contains("CIVIL")) return CIVIL_PROPERTY;
-            if (clean.contains("BANK")) return BANKING;
+            if (clean.contains("BANK") || clean.contains("CHEQUE") || clean.contains("NEGOTIABLE") || clean.contains("NI_ACT")) return BANKING;
             if (clean.contains("TENAN") || clean.contains("RENT")) return TENANCY;
             if (clean.contains("LABOUR") || clean.contains("EMPLOY")) return EMPLOYMENT;
             if (clean.contains("CRIMIN")) return CRIMINAL;

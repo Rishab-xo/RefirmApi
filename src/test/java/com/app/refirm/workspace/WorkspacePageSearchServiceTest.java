@@ -42,6 +42,7 @@ class WorkspacePageSearchServiceTest {
                     String sql = inv.getArgument(0, String.class);
                     RowMapper<?> mapper = inv.getArgument(2, RowMapper.class);
                     assertThat(sql).contains("wdp.workspace_id = :workspaceId");
+                    assertThat(sql).contains("wd.deleted_at IS NULL");
                     assertThat(sql).contains("wd.included_in_case_context = true");
                     assertThat(sql).contains("wd.ingestion_status IN ('READY', 'READY_WITH_WARNINGS')");
                     if (sql.contains("ts_rank_cd")) {

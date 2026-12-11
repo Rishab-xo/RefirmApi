@@ -125,7 +125,9 @@ public class AuthorityDrawerService {
         // 1. Check if authorityId matches an uploaded judgment document
         try {
             UUID docId = UUID.fromString(authorityId);
-            Optional<WorkspaceDocument> docOpt = documentRepository.findByDocumentIdAndWorkspaceIdAndClerkUserId(docId, workspaceId, clerkUserId);
+            Optional<WorkspaceDocument> docOpt = documentRepository
+                    .findByDocumentIdAndWorkspaceIdAndClerkUserIdAndDeletedAtIsNull(docId, workspaceId, clerkUserId)
+                    .filter(WorkspaceDocument::isActive);
             if (docOpt.isPresent()) {
                 WorkspaceDocument doc = docOpt.get();
                 return buildUploadedDocDrawer(doc);
@@ -175,7 +177,7 @@ public class AuthorityDrawerService {
                     .findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(workspaceId, clerkUserId);
             if (vaultDocs != null) {
                 for (WorkspaceDocument doc : vaultDocs) {
-                    if (doc.getDocumentType() == DocumentType.JUDGMENT_PRECEDENT) {
+                    if (doc.isActive() && doc.getDocumentType() == DocumentType.JUDGMENT_PRECEDENT) {
                         String authId = doc.getDocumentId().toString();
                         if (seenIds.add(authId)) {
                             boolean saved = savedAuthorityRepository.existsByWorkspaceIdAndAuthorityIdAndClerkUserId(workspaceId, authId, clerkUserId);

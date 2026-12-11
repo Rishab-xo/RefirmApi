@@ -44,7 +44,7 @@ public class ClerkJwtAuthFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
 
         String uri = request.getRequestURI();
-        if (uri.contains("/webhooks") || uri.contains("/public") || uri.contains("/download")) {
+        if (uri.contains("/webhooks") || uri.contains("/public") || uri.contains("/files/download")) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -60,7 +60,7 @@ public class ClerkJwtAuthFilter extends OncePerRequestFilter {
             String token = authHeader.substring(7).trim();
             String[] chunks = token.split("\\.");
 
-            if (chunks.length < 3) {
+            if (chunks.length != 3) {
                 log.warn("Malformed token detected. Chunks found = {}", chunks.length);
                 sendErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid Jwt Token format");
                 return;
@@ -106,7 +106,7 @@ public class ClerkJwtAuthFilter extends OncePerRequestFilter {
         } catch (ExpiredJwtException e) {
             log.warn("JWT Token has expired: {}", e.getMessage());
             sendErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Token expired. Please refresh your session.");
-        } catch (JwtException | IllegalArgumentException e) {
+        } catch (JwtException | IllegalArgumentException | com.fasterxml.jackson.core.JsonProcessingException e) {
             log.warn("Invalid JWT Token: {}", e.getMessage());
             sendErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid token.");
         } catch (Exception e) {

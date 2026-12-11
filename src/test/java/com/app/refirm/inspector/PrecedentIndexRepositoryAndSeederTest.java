@@ -157,7 +157,7 @@ class PrecedentIndexRepositoryAndSeederTest {
                 List.of("(2022) 10 SCC 51"), LegalDomain.CRIMINAL, List.of(),
                 List.of("CRPC:439"), List.of("regular-bail"), List.of("bail-guidelines"),
                 "APPLICANT_OR_DEFENCE", "ALLOWED", "Existing ratio", List.of(), List.of(),
-                null, true, "judgments/SC/corp-edd9a73b2c13b171.json.gz", "https://r2.../key", "sc-v1.0"
+                null, true, "judgments/SC/corp-edd9a73b2c13b171.json.gz", "sc-v1.0"
         );
 
         when(mockRepo.findExistingR2Counterpart(anyString(), anyString(), anyString(), anyInt()))
@@ -169,5 +169,28 @@ class PrecedentIndexRepositoryAndSeederTest {
         assertEquals(0, seeded, "Seeded count should be 0 because all matched entries enrich existing R2 records");
         verify(mockRepo, never()).upsertPrecedent(any(), any(), any(), any());
         verify(mockRepo, atLeastOnce()).enrichR2RecordWithCuratedData(eq("corp-edd9a73b2c13b171"), any());
+    }
+
+    @Test
+    @DisplayName("findDrawerPagesByAuthorityId returns empty when Table 2 pages_json is empty without querying r2_url")
+    void shouldNotQueryLegacyR2UrlWhenTable2IsEmpty() {
+        org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate mockJdbc =
+                mock(org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.class);
+        when(mockJdbc.query(
+                anyString(),
+                any(org.springframework.jdbc.core.namedparam.SqlParameterSource.class),
+                org.mockito.ArgumentMatchers.<org.springframework.jdbc.core.RowMapper<String>>any()
+        )).thenReturn(List.of());
+
+        PrecedentIndexRepository repo = new PrecedentIndexRepository(mockJdbc, null, new com.fasterxml.jackson.databind.ObjectMapper());
+        List<DrawerPage> pages = repo.findDrawerPagesByAuthorityId("corp-817b25fe912f9e93");
+
+        assertTrue(pages.isEmpty());
+        verify(mockJdbc, times(1)).query(
+                org.mockito.ArgumentMatchers.argThat((String sql) ->
+                        sql.contains("legal_precedent_okf_content") && !sql.contains("r2_url")),
+                any(org.springframework.jdbc.core.namedparam.SqlParameterSource.class),
+                org.mockito.ArgumentMatchers.<org.springframework.jdbc.core.RowMapper<String>>any()
+        );
     }
 }

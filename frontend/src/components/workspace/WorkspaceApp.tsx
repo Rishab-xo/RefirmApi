@@ -553,7 +553,7 @@ export function WorkspaceApp() {
         const blankParam = searchParams.get('blankId');
         const templateParam = searchParams.get('templateId');
         return (
-          <div className="h-full flex-1 overflow-hidden">
+          <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
             <DraftingStudio
               key={workspaceId ?? 'standalone'}
               workspaceId={workspaceId}

@@ -810,6 +810,20 @@ public class LegalRetrievalService {
             Map.entry("ndps", List.of("narcotic drugs and psychotropic substances act"))
     );
 
+    private Set<String> resolveCandidateStatutes(LegalCategory domain, Map<String, List<StatuteFile>> filesByStatute) {
+        if (!filesByStatute.isEmpty()) {
+            return filesByStatute.keySet();
+        }
+        if (statuteRegistry == null) {
+            return Collections.emptySet();
+        }
+        com.app.refirm.rules.model.LegalDomain rulesDomain = com.app.refirm.rules.model.LegalDomain.fromStringSafe(domain.name());
+        return statuteRegistry.findByDomain(rulesDomain).values().stream()
+                .map(StatuteRule::statuteName)
+                .filter(name -> name != null && !name.isBlank())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
     private InternalSelection evaluateAndSelectFiles(LegalCategory domain, List<String> keyTriggers, ExtractedFactsDTO facts) {
         String prompt = (keyTriggers != null && !keyTriggers.isEmpty()) ? String.join(" ", keyTriggers) : "";
         return evaluateAndSelectFiles(domain, keyTriggers, facts, prompt);
@@ -821,23 +835,24 @@ public class LegalRetrievalService {
         }
 
         List<StatuteFile> domainFiles = okfCache.getOrDefault(domain, Collections.emptyList());
-        if (domainFiles.isEmpty()) {
-            log.warn("No cached statute files found for domain: {}", domain);
-            return new InternalSelection(List.of(), List.of(), List.of(), List.of(), List.of());
-        }
-
         ExtractedFactsDTO evaluationFacts = (facts != null) ? facts : new ExtractedFactsDTO(null, null, null, null);
 
         Map<String, List<StatuteFile>> filesByStatute = domainFiles.stream()
                 .filter(f -> f.statuteName() != null && !f.statuteName().isBlank() && !"Unknown".equals(f.statuteName()))
                 .collect(Collectors.groupingBy(StatuteFile::statuteName));
 
+        Set<String> statutesToEvaluate = resolveCandidateStatutes(domain, filesByStatute);
+        if (statutesToEvaluate.isEmpty()) {
+            log.warn("No cached statute files or registry rules found for domain: {}", domain);
+            return new InternalSelection(List.of(), List.of(), List.of(), List.of(), List.of());
+        }
+
         Set<String> excludedStatuteNames = new HashSet<>();
         List<String> includedStatuteNames = new ArrayList<>();
         List<String> assumptionCaveats = new ArrayList<>();
 
         // Stage 1A: Rules Engine Gatekeeper Evaluation
-        for (String statuteName : filesByStatute.keySet()) {
+        for (String statuteName : statutesToEvaluate) {
             Optional<StatuteRule> maybeRule = (statuteRegistry != null) ? statuteRegistry.getRule(statuteName) : Optional.empty();
 
             if (maybeRule.isPresent() && statuteRuleEvaluator != null) {

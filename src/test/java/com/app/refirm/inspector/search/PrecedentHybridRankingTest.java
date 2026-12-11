@@ -718,22 +718,22 @@ class PrecedentHybridRankingTest {
         PrecedentIndexRecord cbHigh = new PrecedentIndexRecord(
                 "cb-high", "d1", "doc", "s1", "IRAC", "CB High", "SC", "SC", 15, "2020-01-01", 2020,
                 "2020 SCC 1", List.of(), LegalDomain.CONSTITUTIONAL, List.of(), List.of(), List.of(), List.of(),
-                "BOTH_SIDES", "ALLOWED", "Ratio", List.of(), List.of(), null, true, "k", "u", "v",
+                "BOTH_SIDES", "ALLOWED", "Ratio", List.of(), List.of(), null, true, "k", "v",
                 200, 5, 0, "GOOD_LAW", null);
         PrecedentIndexRecord sc2jHigh = new PrecedentIndexRecord(
                 "sc-high", "d2", "doc", "s1", "IRAC", "2J High", "SC", "SC", 10, "2020-01-01", 2020,
                 "2020 SCC 2", List.of(), LegalDomain.CONSTITUTIONAL, List.of(), List.of(), List.of(), List.of(),
-                "BOTH_SIDES", "ALLOWED", "Ratio", List.of(), List.of(), null, true, "k", "u", "v",
+                "BOTH_SIDES", "ALLOWED", "Ratio", List.of(), List.of(), null, true, "k", "v",
                 200, 2, 0, "GOOD_LAW", null);
         PrecedentIndexRecord scZero = new PrecedentIndexRecord(
                 "sc-zero", "d3", "doc", "s1", "IRAC", "SC Zero", "SC", "SC", 10, "2020-01-01", 2020,
                 "2020 SCC 3", List.of(), LegalDomain.CONSTITUTIONAL, List.of(), List.of(), List.of(), List.of(),
-                "BOTH_SIDES", "ALLOWED", "Ratio", List.of(), List.of(), null, true, "k", "u", "v",
+                "BOTH_SIDES", "ALLOWED", "Ratio", List.of(), List.of(), null, true, "k", "v",
                 0, 2, 0, "GOOD_LAW", null);
         PrecedentIndexRecord scFive = new PrecedentIndexRecord(
                 "sc-five", "d4", "doc", "s1", "IRAC", "SC Five", "SC", "SC", 10, "2020-01-01", 2020,
                 "2020 SCC 4", List.of(), LegalDomain.CONSTITUTIONAL, List.of(), List.of(), List.of(), List.of(),
-                "BOTH_SIDES", "ALLOWED", "Ratio", List.of(), List.of(), null, true, "k", "u", "v",
+                "BOTH_SIDES", "ALLOWED", "Ratio", List.of(), List.of(), null, true, "k", "v",
                 5, 2, 0, "GOOD_LAW", null);
 
         List<RankedPrecedent> ranked = rankingService.rankCandidates(
@@ -865,7 +865,6 @@ class PrecedentHybridRankingTest {
                 null,
                 true,
                 "r2-key",
-                "https://r2/url",
                 "sc-v1.0",
                 citedByCount,
                 courtTierWeight >= 15 ? 5 : 2,

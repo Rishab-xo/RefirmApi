@@ -76,6 +76,7 @@ public class CaseDocumentOkfRetriever {
         List<WorkspaceDocument> documents = documentRepository
                 .findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(workspaceId, clerkUserId)
                 .stream()
+                .filter(WorkspaceDocument::isActive)
                 .filter(doc -> doc.getIngestionStatus() != null && doc.getIngestionStatus().isUsable())
                 .toList();
 

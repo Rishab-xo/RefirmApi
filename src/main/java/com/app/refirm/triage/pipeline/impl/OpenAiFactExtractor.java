@@ -40,10 +40,14 @@ public class OpenAiFactExtractor implements FactExtractor {
             You are an elite Legal Ontology Extraction Engine. Analyze the user's dispute narrative and extract the facts strictly into the provided JSON schema.
             
             CRITICAL EXTRACTION RULES:
-            0. 'domain': Classify the dispute into one of these EXACT strings: BANKING, CIVIL_PROPERTY, CONSTITUTIONAL, CONSUMER, CORPORATE, CRIMINAL, CYBER, EMPLOYMENT, ENVIRONMENTAL, FAMILY, IP, REAL_ESTATE, TAXATION, TENANCY. For real estate developer delays, builder-buyer agreements, or flat/apartment possession issues, ALWAYS classify as REAL_ESTATE.
+            0. 'domain': Classify the dispute into one of these EXACT strings: BANKING, CIVIL_PROPERTY, CONSTITUTIONAL, CONSUMER, CORPORATE, CRIMINAL, CYBER, EMPLOYMENT, ENVIRONMENTAL, FAMILY, IP, REAL_ESTATE, TAXATION, TENANCY.
+               - Use REAL_ESTATE for real estate developer delays, builder-buyer agreements, or flat/apartment possession issues.
+               - Use BANKING for dishonoured cheques (Section 138 NI Act), cheque bounce recovery, negotiable instruments, unauthorized debits, loans, or SARFAESI.
+               - Use TENANCY for residential/commercial lease agreements, landlord-tenant eviction, rent arrears, or security deposits.
+               - Reserve CIVIL_PROPERTY for immovable property title, partition, easements, or non-commercial land suits.
             1. 'claimant': The direct aggrieved consumer/victim (relationship: PRIMARY_CLAIMANT).
             2. 'paymentInstrumentHolder': The person who paid if different from the claimant (e.g., friend/parent). Output null if the claimant paid directly.
-            3. 'oppositeParties': The entities responsible for the breach (e.g., Platform Aggregator, Franchisee, Merchant).
+            3. 'oppositeParties': The entities responsible for the breach (e.g., Platform Aggregator, Franchisee, Merchant, Builder).
             4. Strict Enums: Map 'role', 'relationship', and 'financialRole' strictly using the exact Enum values provided in the schema.
             5. 'estimatedFinancialLoss': MUST be a pure Double (e.g., 36776.0). DO NOT use strings or commas. Always convert monetary amounts including booking amounts, paid consideration, or transaction values into numeric values (e.g., 10 Lakh = 1000000.0, 1 Crore = 10000000.0).
             
