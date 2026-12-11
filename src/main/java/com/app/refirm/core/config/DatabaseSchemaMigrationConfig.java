@@ -53,6 +53,7 @@ public class DatabaseSchemaMigrationConfig {
                     IF to_regclass('workspace_documents') IS NOT NULL THEN
                         ALTER TABLE workspace_documents ALTER COLUMN workspace_id DROP NOT NULL;
 
+                        -- Drop legacy Hibernate/V2 check constraints on ingestion_status and recreate with DELETED
                         FOR constraint_rec IN
                             SELECT conname
                             FROM pg_constraint

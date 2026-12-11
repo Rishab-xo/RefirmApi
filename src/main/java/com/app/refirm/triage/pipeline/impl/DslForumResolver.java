@@ -51,24 +51,25 @@ public class DslForumResolver implements ForumResolver {
         LegalDomain rulesDomain = LegalDomain.fromStringSafe(facts.domain().name());
 
         // 1. Explicit Deterministic Consumer Routing (CPA 2019 / 2021 Tiers)
+        final String consumerCaveat = " (Note: 2021 Rules thresholds apply to value of goods/services paid as consideration, not total damages claimed; unfair contract challenges follow Rs. 10 Crore State/National split under ss.47(1)(a)(ii) & 58(1)(a)(ii).)";
         if (rulesDomain == LegalDomain.CONSUMER) {
             if (financialLoss <= 5_000_000.0) { // <= 50 Lakhs
                 return new ResolvedForum(
                         "District Consumer Disputes Redressal Commission (DCDRC)" + locationSuffix,
                         "Section 35 Consumer Complaint via e-Daakhil",
-                        "District Commission pecuniary limit (<= Rs. 50 Lakhs)"
+                        "District Commission pecuniary limit (<= Rs. 50 Lakhs)" + consumerCaveat
                 );
             } else if (financialLoss <= 20_000_000.0) { // 50 Lakhs to 2 Crores
                 return new ResolvedForum(
                         "State Consumer Disputes Redressal Commission (SCDRC)" + locationSuffix,
                         "Section 47 Consumer Complaint",
-                        "State Commission pecuniary limit (Rs. 50 Lakhs to Rs. 2 Crores)"
+                        "State Commission pecuniary limit (Rs. 50 Lakhs to Rs. 2 Crores)" + consumerCaveat
                 );
             } else {
                 return new ResolvedForum(
                         "National Consumer Disputes Redressal Commission (NCDRC), New Delhi",
                         "Section 58 Consumer Complaint",
-                        "Claim of Rs. " + financialLoss + " exceeds Rs. 2 Crores"
+                        "Claim of Rs. " + financialLoss + " exceeds Rs. 2 Crores" + consumerCaveat
                 );
             }
         }
@@ -84,13 +85,15 @@ public class DslForumResolver implements ForumResolver {
 
         Map<String, StatuteRule> domainRules = (statuteRegistry != null) ? statuteRegistry.findByDomain(rulesDomain) : Map.of();
 
-        // 2. Fuzzy Match the LLM's Extracted Statute Name against the JSON Keys
+        // 2. Fuzzy Match the LLM's Extracted Statute Name / Anomalies against active/transitional domain rules
         StatuteRule matchedRule = null;
         if (domainRules != null && !domainRules.isEmpty() && facts.factualAnomalies() != null) {
             for (String anomaly : facts.factualAnomalies()) {
+                if (anomaly == null) continue;
                 String cleanAnomaly = anomaly.toLowerCase().replaceAll("[^a-z0-9]", "");
                 if (cleanAnomaly.isEmpty()) continue;
                 for (StatuteRule rule : domainRules.values()) {
+                    if (rule == null || rule.isRepealed()) continue;
                     String cleanRuleName = rule.statuteName() != null ? rule.statuteName().toLowerCase().replaceAll("[^a-z0-9]", "") : "";
                     if (!cleanRuleName.isEmpty() && (cleanRuleName.contains(cleanAnomaly) || cleanAnomaly.contains(cleanRuleName))) {
                         matchedRule = rule;
@@ -101,20 +104,12 @@ public class DslForumResolver implements ForumResolver {
             }
         }
 
-        if (domainRules != null && !domainRules.isEmpty()) {
-            // Fallback: If fuzzy match fails, grab the first statute in the domain with a designated tribunal
-            if (matchedRule == null || matchedRule.jurisdictionalRouting() == null) {
-                matchedRule = domainRules.values().stream()
-                        .filter(r -> r.jurisdictionalRouting() != null && r.jurisdictionalRouting().designatedTribunal() != null)
-                        .findFirst().orElse(null);
-            }
-        }
-
+        // Do NOT blindly pick the alphabetically first statute with a tribunal (prevents Chit Fund/ESI/JJB misrouting).
         if (matchedRule == null) {
-            return new ResolvedForum("Appropriate Tribunal" + locationSuffix, "Standard Filing", "No routing data found");
+            return resolveDomainDefaultForum(rulesDomain, locationSuffix);
         }
 
-        // Special handling for RERA in Civil Property domain
+        // Special handling for RERA in Civil Property / Tenancy domains
         if (matchedRule.statuteName() != null && matchedRule.statuteName().toLowerCase().contains("real estate")) {
             return new ResolvedForum(
                     "Real Estate Regulatory Authority (RERA)" + locationSuffix,
@@ -127,7 +122,7 @@ public class DslForumResolver implements ForumResolver {
         var pecuniary = matchedRule.pecuniaryJurisdiction();
         if (pecuniary != null && Boolean.TRUE.equals(pecuniary.hasLimit())) {
 
-            // Scenario A: Tiered Limits (e.g., Consumer Protection Act)
+            // Scenario A: Tiered Limits
             if (pecuniary.tribunalTiers() != null && !pecuniary.tribunalTiers().isEmpty()) {
                 for (var tier : pecuniary.tribunalTiers()) {
                     double min = tier.minimumThreshold() != null ? tier.minimumThreshold() : 0.0;
@@ -137,24 +132,45 @@ public class DslForumResolver implements ForumResolver {
                     }
                 }
             }
-            // Scenario B: Flat Limits (e.g., Competition Act, Registration Act)
+            // Scenario B: Flat Limits
             else {
                 double min = pecuniary.minimumThreshold() != null ? pecuniary.minimumThreshold() : 0.0;
                 double max = pecuniary.maximumThreshold() != null ? pecuniary.maximumThreshold() : Double.MAX_VALUE;
-                if (financialLoss >= min && financialLoss <= max) {
+                if (financialLoss >= min && financialLoss <= max && matchedRule.jurisdictionalRouting() != null
+                        && matchedRule.jurisdictionalRouting().designatedTribunal() != null) {
                     return new ResolvedForum(matchedRule.jurisdictionalRouting().designatedTribunal() + locationSuffix, "Statutory Complaint", "Dynamic Flat Limit Match from " + matchedRule.statuteName());
                 } else {
-                    return new ResolvedForum("Appropriate Appellate Tribunal" + locationSuffix, "Standard Filing", "Primary Limit Exceeded");
+                    return new ResolvedForum("Competent Civil Court / Statutory Authority" + locationSuffix, "Standard Filing", "Outside special tribunal pecuniary bounds for " + matchedRule.statuteName());
                 }
             }
         }
 
-        // 4. Final Fallback: Non-Pecuniary Tribunal
+        // 4. Matched-Statute Forum
         String defaultTribunal = matchedRule.jurisdictionalRouting() != null ? matchedRule.jurisdictionalRouting().designatedTribunal() : null;
         return new ResolvedForum(
                 (defaultTribunal != null ? defaultTribunal : "Appropriate Civil Court") + locationSuffix,
                 "Standard Filing",
                 "Default Routing from " + matchedRule.statuteName()
         );
+    }
+
+    private ResolvedForum resolveDomainDefaultForum(LegalDomain rulesDomain, String locationSuffix) {
+        if (rulesDomain == null) {
+            return new ResolvedForum("Appropriate District Commission / Court" + locationSuffix, "Standard Statutory Filing", "Default Domain Fallback");
+        }
+        return switch (rulesDomain) {
+            case CRIMINAL -> new ResolvedForum("Competent Magistrate / Court of Session" + locationSuffix, "BNSS / Criminal Filing", "General criminal jurisdiction fallback");
+            case BANKING -> new ResolvedForum("Debts Recovery Tribunal / Competent Civil Court" + locationSuffix, "Statutory / Civil Recovery Filing", "General banking jurisdiction fallback");
+            case CORPORATE -> new ResolvedForum("National Company Law Tribunal (NCLT) / Competent Commercial Court" + locationSuffix, "Statutory Corporate Filing", "General corporate jurisdiction fallback");
+            case EMPLOYMENT -> new ResolvedForum("Labour Court / Industrial Tribunal / Competent Civil Court" + locationSuffix, "Labour / Service Claim", "General employment jurisdiction fallback");
+            case FAMILY -> new ResolvedForum("Family Court / Competent District Court" + locationSuffix, "Family Court Petition", "General family jurisdiction fallback");
+            case TAXATION -> new ResolvedForum("Appropriate Tax Assessing / Appellate Authority" + locationSuffix, "Statutory Tax Appeal", "General taxation jurisdiction fallback");
+            case ENVIRONMENTAL -> new ResolvedForum("National Green Tribunal (NGT)" + locationSuffix, "Section 14 / 15 NGT Application", "General environmental jurisdiction fallback");
+            case IP -> new ResolvedForum("District Court / High Court (Commercial Division)" + locationSuffix, "IP Commercial Suit", "General intellectual property jurisdiction fallback");
+            case CONSTITUTIONAL -> new ResolvedForum("High Court (Article 226) / Supreme Court (Article 32)" + locationSuffix, "Writ Petition", "General constitutional writ jurisdiction fallback");
+            case CYBER -> new ResolvedForum("Adjudicating Officer (IT Act s.46) / Competent Civil Court" + locationSuffix, "Adjudication / Civil Suit", "General cyber jurisdiction fallback");
+            case TENANCY -> new ResolvedForum("Rent Controller / Competent Civil Court" + locationSuffix, "Eviction / Tenancy Suit", "General tenancy jurisdiction fallback");
+            default -> new ResolvedForum("Competent Civil Court / Commercial Court" + locationSuffix, "Civil Plaint / Standard Filing", "General domain jurisdiction fallback");
+        };
     }
 }

@@ -18,13 +18,13 @@
 
 I, **{{FACT:deponent_petitioner_name}}**, do hereby solemnly affirm and state on oath as follows:
 
-1. **Preliminary Rebuttal of Objections:**  
+### PRELIMINARY REBUTTAL OF OBJECTIONS
 {{AI_BLOCK:preliminary_rejoinder_to_counter_affidavit}}
 
-2. **Para-Wise Traversal of Counter Affidavit:**  
+### PARA-WISE TRAVERSAL OF COUNTER AFFIDAVIT
 {{AI_BLOCK:para_wise_rebuttal_of_state_averments}}
 
-3. **Affirmation & Traversal of New Pleas:**  
+### AFFIRMATION & TRAVERSAL OF NEW PLEAS
 {{AI_BLOCK:verification_and_affirmation}}
 
 **PRAYER:**  
@@ -34,7 +34,8 @@ It is therefore most respectfully prayed that this Hon'ble Court may be pleased 
 **Date:** {{FACT:affidavit_date}}
 
 ___________________________  
-**DEPONENT**
+**DEPONENT**  
+Filed Through / Identified by: Advocate for the Petitioner (Enrolment No.: ________)
 
 ---
 

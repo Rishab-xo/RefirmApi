@@ -18,13 +18,13 @@
 
 **MOST RESPECTFULLY SHOWETH:**
 
-1. **Transaction & Enforceable Liability:**  
+### TRANSACTION & ENFORCEABLE LIABILITY
 {{AI_BLOCK:facts_and_liability}}
 
-2. **Dishonour & Statutory Notice Compliance:**  
+### DISHONOUR & STATUTORY NOTICE COMPLIANCE
 {{AI_BLOCK:dishonour_and_statutory_notice}}
 
-3. **Cause of Action, Statutory Limitation & Territorial Jurisdiction:**  
+### CAUSE OF ACTION, STATUTORY LIMITATION & TERRITORIAL JURISDICTION
 {{AI_BLOCK:cause_of_action_and_jurisdiction}}
 
 **PRAYER:**  
@@ -38,7 +38,7 @@ c) Award compensation equal to double the cheque amount of ₹{{FACT:cheque_amou
 
 _____________________  
 **COMPLAINANT**  
-Through Counsel
+Filed Through: Advocate for the Complainant (Enrolment No.: ________)
 
 ---
 

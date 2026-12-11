@@ -20,27 +20,29 @@
 
 **MOST RESPECTFULLY SHOWETH:**
 
-1. **Custody Status & Chronology of Remand:**  
+### CUSTODY STATUS & CHRONOLOGY OF REMAND
 The Applicant was arrested on **{{FACT:arrest_date}}** and has been continuously languishing in judicial custody.  
 {{AI_BLOCK:custody_details_and_charge_background}}
 
-2. **Substantive Grounds for Release on Bail:**  
+### SUBSTANTIVE GROUNDS FOR RELEASE ON BAIL
 {{AI_BLOCK:substantive_grounds_for_bail}}
 
-3. **Undertaking & Prayer:**  
+### UNDERTAKING & PRAYER
 {{AI_BLOCK:undertaking_and_bail_prayer}}
+
+**Non-Filing Declaration:** That no other regular bail application arising out of the present FIR is pending before or has been rejected by this Hon'ble Court or any superior Court except as specifically disclosed hereinabove.
 
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:application_date}}
 
 ___________________________  
 **APPLICANT**  
-Through Counsel (Advocate for Accused)
+Filed Through: Advocate for the Applicant / Accused (Enrolment No.: ________)
 
 ---
 
-### VERIFICATION
-I, the Counsel / Pairokar for the Applicant, do hereby verify that the facts stated above are true and derived from court records.
+### AFFIDAVIT / VERIFICATION OF PAIROKAR
+I, the Counsel / Pairokar for the Applicant above-named, do hereby solemnly affirm and verify that the facts stated in the foregoing paragraphs are true and correct based on court records and instructions received, and no other similar bail application is pending before any superior Court.
 
 Verified at {{FACT:place}} on this {{FACT:application_date}}.
 

@@ -18,13 +18,13 @@
 
 **THE DEFENDANT MOST RESPECTFULLY SHOWETH:**
 
-1. **Preliminary Objections on Maintainability:**  
+### PRELIMINARY OBJECTIONS ON MAINTAINABILITY
 {{AI_BLOCK:preliminary_objections_on_maintainability}}
 
-2. **Para-Wise Specific Denials & Defense:**  
+### PARA-WISE SPECIFIC DENIALS & DEFENSE
 {{AI_BLOCK:para_wise_specific_denials_and_defense}}
 
-3. **Prayer for Dismissal:**  
+### PRAYER FOR DISMISSAL
 {{AI_BLOCK:prayer_for_dismissal_with_costs}}
 
 **Place:** {{FACT:place}}  
@@ -32,7 +32,7 @@
 
 ___________________________  
 **DEFENDANT**  
-Through Counsel
+Filed Through: Advocate for the Defendant (Enrolment No.: ________)
 
 ---
 

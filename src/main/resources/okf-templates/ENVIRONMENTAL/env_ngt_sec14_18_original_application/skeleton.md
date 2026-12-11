@@ -23,21 +23,27 @@
 
 **THE APPLICANT MOST RESPECTFULLY SHOWETH:**
 
-1. **Substantial Question Relating to Environment & Locus Standi:**  
+### SUBSTANTIAL QUESTION RELATING TO ENVIRONMENT & LOCUS STANDI
 {{AI_BLOCK:environmental_question_and_locus_standi}}
 
-2. **Violations of Statutory Norms & Inaction by Regulators:**  
+### VIOLATIONS OF STATUTORY NORMS & INACTION BY REGULATORS
 {{AI_BLOCK:violations_of_environmental_statutes}}
 
-3. **Prayers for Remediation & Environmental Restitution:**  
+### PRAYERS FOR REMEDIATION & ENVIRONMENTAL RESTITUTION
 {{AI_BLOCK:prayers_for_injunction_remediation_and_compensation}}
+
+**Jurisdiction (Sections 14, 15 & 18 NGT Act, 2010):** That this Hon'ble Tribunal has original jurisdiction under Sections 14, 15, and 18(2) of the National Green Tribunal Act, 2010 as the application raises a substantial question relating to environment arising out of Scheduled enactments.
+
+**Limitation (Section 14(3) / Section 15(3) NGT Act, 2010):** That this Original Application is filed within the prescribed limitation period of six (6) months from when the cause of action for such dispute first arose under Section 14(3) (and/or within five (5) years for environmental relief, compensation, or restitution under Section 15(3) of the NGT Act, 2010).
+
+**Non-Filing Declaration:** That no other similar Original Application, Writ Petition, or Civil Suit seeking the same relief is pending before any other Bench of the Tribunal, High Court, or Civil Court.
 
 **Place:** {{FACT:place}}  
 **Date:** {{FACT:filing_date}}
 
 ___________________________  
 **APPLICANT**  
-Through Counsel
+Filed Through: Advocate for the Applicant (Enrolment No.: ________)
 
 ---
 

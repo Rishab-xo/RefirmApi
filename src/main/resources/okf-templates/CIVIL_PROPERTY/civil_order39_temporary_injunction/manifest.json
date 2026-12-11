@@ -83,5 +83,7 @@
       "title": "Prayer for Ad-Interim Temporary Injunction",
       "draftingInstruction": "Draft explicit prayer restraining {{FACT:respondent_defendant}}, servants, and agents from alienating, creating encumbrances, or disturbing peaceful possession of {{FACT:property_description}}."
     }
-  ]
+  ],
+  "annexurePrefix": "A-",
+  "forumTier": "DISTRICT_COMMERCIAL"
 }

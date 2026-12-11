@@ -2,33 +2,149 @@
   "schemaVersion": "1.0.0",
   "description": "Data-driven bidirectional Pari Materia statutory crosswalk and canonical Act alias registry for Refirm Step 5.",
   "actAliases": {
-    "IPC": ["IPC", "INDIAN PENAL CODE", "INDIAN PENAL CODE 1860", "PENAL CODE"],
-    "BNS": ["BNS", "BHARATIYA NYAYA SANHITA", "BHARATIYA NYAYA SANHITA 2023"],
-    "CRPC": ["CRPC", "CR.P.C.", "CR.P.C", "CODE OF CRIMINAL PROCEDURE", "CODE OF CRIMINAL PROCEDURE 1973", "CRIMINAL PROCEDURE CODE"],
-    "BNSS": ["BNSS", "BHARATIYA NAGARIK SURAKSHA SANHITA", "BHARATIYA NAGARIK SURAKSHA SANHITA 2023"],
-    "IEA": ["IEA", "INDIAN EVIDENCE ACT", "INDIAN EVIDENCE ACT 1872", "EVIDENCE ACT"],
-    "BSA": ["BSA", "BHARATIYA SAKSHYA ADHINIYAM", "BHARATIYA SAKSHYA ADHINIYAM 2023"],
-    "CPA_1986": ["CPA 1986", "CONSUMER PROTECTION ACT 1986"],
-    "CPA_2019": ["CPA", "CPA 2019", "CONSUMER PROTECTION ACT", "CONSUMER PROTECTION ACT 2019"],
-    "CPC": ["CPC", "C.P.C.", "CODE OF CIVIL PROCEDURE", "CODE OF CIVIL PROCEDURE 1908", "CIVIL PROCEDURE CODE"],
-    "IBC": ["IBC", "I&B CODE", "INSOLVENCY AND BANKRUPTCY CODE", "INSOLVENCY AND BANKRUPTCY CODE 2016"],
-    "NI_ACT": ["NI ACT", "N.I. ACT", "NEGOTIABLE INSTRUMENTS ACT", "NEGOTIABLE INSTRUMENTS ACT 1881"],
-    "ARBITRATION_ACT": ["ARBITRATION ACT", "ARBITRATION AND CONCILIATION ACT", "ARBITRATION AND CONCILIATION ACT 1996", "A&C ACT"],
-    "SARFAESI": ["SARFAESI", "SARFAESI ACT", "SECURITISATION AND RECONSTRUCTION OF FINANCIAL ASSETS AND ENFORCEMENT OF SECURITY INTEREST ACT 2002"],
-    "LIMITATION_ACT": ["LIMITATION ACT", "LIMITATION ACT 1963"],
-    "CONTRACT_ACT": ["CONTRACT ACT", "INDIAN CONTRACT ACT", "INDIAN CONTRACT ACT 1872"],
-    "SPECIFIC_RELIEF_ACT": ["SRA", "SPECIFIC RELIEF ACT", "SPECIFIC RELIEF ACT 1963"],
-    "TPA": ["TPA", "TRANSFER OF PROPERTY ACT", "TRANSFER OF PROPERTY ACT 1882"],
-    "RERA": ["RERA", "REAL ESTATE REGULATION AND DEVELOPMENT ACT", "REAL ESTATE (REGULATION AND DEVELOPMENT) ACT 2016"],
-    "HMA": ["HMA", "HINDU MARRIAGE ACT", "HINDU MARRIAGE ACT 1955"],
-    "NDPS": ["NDPS", "NDPS ACT", "NARCOTIC DRUGS AND PSYCHOTROPIC SUBSTANCES ACT", "NARCOTIC DRUGS AND PSYCHOTROPIC SUBSTANCES ACT 1985"],
-    "PMLA": ["PMLA", "PREVENTION OF MONEY LAUNDERING ACT", "PREVENTION OF MONEY LAUNDERING ACT 2002"],
-    "UAPA": ["UAPA", "UNLAWFUL ACTIVITIES PREVENTION ACT", "UNLAWFUL ACTIVITIES (PREVENTION) ACT 1967"],
-    "IT_ACT": ["IT ACT", "INFORMATION TECHNOLOGY ACT", "INFORMATION TECHNOLOGY ACT 2000"],
-    "COMPANIES_ACT": ["COMPANIES ACT", "COMPANIES ACT 2013"],
-    "COMMERCIAL_COURTS_ACT": ["COMMERCIAL COURTS ACT", "COMMERCIAL COURTS ACT 2015"],
-    "GENERAL_CLAUSES_ACT": ["GENERAL CLAUSES ACT", "GENERAL CLAUSES ACT 1897"],
-    "CONSTITUTION": ["CONSTITUTION", "CONSTITUTION OF INDIA", "ART", "ARTICLE"]
+    "IPC": [
+      "IPC",
+      "INDIAN PENAL CODE",
+      "INDIAN PENAL CODE 1860",
+      "PENAL CODE"
+    ],
+    "BNS": [
+      "BNS",
+      "BHARATIYA NYAYA SANHITA",
+      "BHARATIYA NYAYA SANHITA 2023"
+    ],
+    "CRPC": [
+      "CRPC",
+      "CR.P.C.",
+      "CR.P.C",
+      "CODE OF CRIMINAL PROCEDURE",
+      "CODE OF CRIMINAL PROCEDURE 1973",
+      "CRIMINAL PROCEDURE CODE"
+    ],
+    "BNSS": [
+      "BNSS",
+      "BHARATIYA NAGARIK SURAKSHA SANHITA",
+      "BHARATIYA NAGARIK SURAKSHA SANHITA 2023"
+    ],
+    "IEA": [
+      "IEA",
+      "INDIAN EVIDENCE ACT",
+      "INDIAN EVIDENCE ACT 1872",
+      "EVIDENCE ACT"
+    ],
+    "BSA": [
+      "BSA",
+      "BHARATIYA SAKSHYA ADHINIYAM",
+      "BHARATIYA SAKSHYA ADHINIYAM 2023"
+    ],
+    "CPA_1986": [
+      "CPA 1986",
+      "CONSUMER PROTECTION ACT 1986"
+    ],
+    "CPA_2019": [
+      "CPA",
+      "CPA 2019",
+      "CONSUMER PROTECTION ACT",
+      "CONSUMER PROTECTION ACT 2019"
+    ],
+    "CPC": [
+      "CPC",
+      "C.P.C.",
+      "CODE OF CIVIL PROCEDURE",
+      "CODE OF CIVIL PROCEDURE 1908",
+      "CIVIL PROCEDURE CODE"
+    ],
+    "IBC": [
+      "IBC",
+      "I&B CODE",
+      "INSOLVENCY AND BANKRUPTCY CODE",
+      "INSOLVENCY AND BANKRUPTCY CODE 2016"
+    ],
+    "NI_ACT": [
+      "NI ACT",
+      "N.I. ACT",
+      "NEGOTIABLE INSTRUMENTS ACT",
+      "NEGOTIABLE INSTRUMENTS ACT 1881"
+    ],
+    "ARBITRATION_ACT": [
+      "ARBITRATION ACT",
+      "ARBITRATION AND CONCILIATION ACT",
+      "ARBITRATION AND CONCILIATION ACT 1996",
+      "A&C ACT"
+    ],
+    "SARFAESI": [
+      "SARFAESI",
+      "SARFAESI ACT",
+      "SECURITISATION AND RECONSTRUCTION OF FINANCIAL ASSETS AND ENFORCEMENT OF SECURITY INTEREST ACT 2002"
+    ],
+    "LIMITATION_ACT": [
+      "LIMITATION ACT",
+      "LIMITATION ACT 1963"
+    ],
+    "CONTRACT_ACT": [
+      "CONTRACT ACT",
+      "INDIAN CONTRACT ACT",
+      "INDIAN CONTRACT ACT 1872"
+    ],
+    "SPECIFIC_RELIEF_ACT": [
+      "SRA",
+      "SPECIFIC RELIEF ACT",
+      "SPECIFIC RELIEF ACT 1963"
+    ],
+    "TPA": [
+      "TPA",
+      "TRANSFER OF PROPERTY ACT",
+      "TRANSFER OF PROPERTY ACT 1882"
+    ],
+    "RERA": [
+      "RERA",
+      "REAL ESTATE REGULATION AND DEVELOPMENT ACT",
+      "REAL ESTATE (REGULATION AND DEVELOPMENT) ACT 2016"
+    ],
+    "HMA": [
+      "HMA",
+      "HINDU MARRIAGE ACT",
+      "HINDU MARRIAGE ACT 1955"
+    ],
+    "NDPS": [
+      "NDPS",
+      "NDPS ACT",
+      "NARCOTIC DRUGS AND PSYCHOTROPIC SUBSTANCES ACT",
+      "NARCOTIC DRUGS AND PSYCHOTROPIC SUBSTANCES ACT 1985"
+    ],
+    "PMLA": [
+      "PMLA",
+      "PREVENTION OF MONEY LAUNDERING ACT",
+      "PREVENTION OF MONEY LAUNDERING ACT 2002"
+    ],
+    "UAPA": [
+      "UAPA",
+      "UNLAWFUL ACTIVITIES PREVENTION ACT",
+      "UNLAWFUL ACTIVITIES (PREVENTION) ACT 1967"
+    ],
+    "IT_ACT": [
+      "IT ACT",
+      "INFORMATION TECHNOLOGY ACT",
+      "INFORMATION TECHNOLOGY ACT 2000"
+    ],
+    "COMPANIES_ACT": [
+      "COMPANIES ACT",
+      "COMPANIES ACT 2013"
+    ],
+    "COMMERCIAL_COURTS_ACT": [
+      "COMMERCIAL COURTS ACT",
+      "COMMERCIAL COURTS ACT 2015"
+    ],
+    "GENERAL_CLAUSES_ACT": [
+      "GENERAL CLAUSES ACT",
+      "GENERAL CLAUSES ACT 1897"
+    ],
+    "CONSTITUTION": [
+      "CONSTITUTION",
+      "CONSTITUTION OF INDIA",
+      "ART",
+      "ARTICLE"
+    ]
   },
   "actDisplayLabels": {
     "IPC": "IPC",
@@ -113,7 +229,7 @@
       "legacySection": "197",
       "modernAct": "BNSS",
       "modernSection": "218",
-      "mappingType": "EXACT_PARI_MATERIA",
+      "mappingType": "MODIFIED_PROVISO",
       "topicLabel": "Prior Sanction for Prosecution of Public Servants"
     },
     {
@@ -129,7 +245,7 @@
       "legacySection": "227",
       "modernAct": "BNSS",
       "modernSection": "250",
-      "mappingType": "EXACT_PARI_MATERIA",
+      "mappingType": "MODIFIED_PROVISO",
       "topicLabel": "Discharge in Sessions Trial"
     },
     {
@@ -137,7 +253,7 @@
       "legacySection": "239",
       "modernAct": "BNSS",
       "modernSection": "262",
-      "mappingType": "EXACT_PARI_MATERIA",
+      "mappingType": "MODIFIED_PROVISO",
       "topicLabel": "Discharge in Warrant Cases"
     },
     {
@@ -321,8 +437,8 @@
       "legacySection": "27",
       "modernAct": "BSA",
       "modernSection": "23(2)",
-      "mappingType": "EXACT_PARI_MATERIA",
-      "topicLabel": "Discovery of Fact Pursuant to Information Received from Accused in Custody"
+      "mappingType": "MODIFIED_PROVISO",
+      "topicLabel": "Proviso to Sec 23(2) BSA — Discovery of Fact (distinct from Sec 23(2) custodial confession bar)"
     },
     {
       "legacyAct": "IEA",
@@ -403,7 +519,294 @@
       "modernSection": "69",
       "mappingType": "EXACT_PARI_MATERIA",
       "topicLabel": "Limitation Period for Filing Consumer Complaint"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "91",
+      "modernAct": "BNSS",
+      "modernSection": "94",
+      "mappingType": "EXPANDED_SCOPE",
+      "topicLabel": "Summons to Produce Document or Electronic Communication"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "102",
+      "modernAct": "BNSS",
+      "modernSection": "106",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Power of Police Officer to Seize Certain Property"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "125",
+      "modernAct": "BNSS",
+      "modernSection": "144",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Order for Maintenance of Wives, Children and Parents"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "161",
+      "modernAct": "BNSS",
+      "modernSection": "180",
+      "mappingType": "EXPANDED_SCOPE",
+      "topicLabel": "Examination of Witnesses by Police (Audio-Video Electronic Recording)"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "164",
+      "modernAct": "BNSS",
+      "modernSection": "183",
+      "mappingType": "EXPANDED_SCOPE",
+      "topicLabel": "Recording of Confessions and Statements by Magistrate"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "190",
+      "modernAct": "BNSS",
+      "modernSection": "210",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Cognizance of Offences by Magistrates"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "195",
+      "modernAct": "BNSS",
+      "modernSection": "215",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Prosecution for Contempt of Lawful Authority & Offences Against Public Justice"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "204",
+      "modernAct": "BNSS",
+      "modernSection": "227",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Issue of Process"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "319",
+      "modernAct": "BNSS",
+      "modernSection": "358",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Power to Proceed Against Other Persons Appearing to be Guilty of Offence"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "320",
+      "modernAct": "BNSS",
+      "modernSection": "359",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Compounding of Offences"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "340",
+      "modernAct": "BNSS",
+      "modernSection": "379",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Procedure in Cases Mentioned in Section 215 BNSS / Section 195 CrPC"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "397",
+      "modernAct": "BNSS",
+      "modernSection": "438",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Calling for Records to Exercise Powers of Revision"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "401",
+      "modernAct": "BNSS",
+      "modernSection": "442",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "High Court's Powers of Revision"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "436",
+      "modernAct": "BNSS",
+      "modernSection": "478",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Bail in Bailable Offences"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "451",
+      "modernAct": "BNSS",
+      "modernSection": "497",
+      "mappingType": "MODIFIED_PROVISO",
+      "topicLabel": "Order for Custody and Disposal of Property Pending Trial (Superdari)"
+    },
+    {
+      "legacyAct": "CRPC",
+      "legacySection": "468",
+      "modernAct": "BNSS",
+      "modernSection": "514",
+      "mappingType": "MODIFIED_PROVISO",
+      "topicLabel": "Bar to Taking Cognizance After Lapse of Period of Limitation"
+    },
+    {
+      "legacyAct": "IPC",
+      "legacySection": "304A",
+      "modernAct": "BNS",
+      "modernSection": "106(1)",
+      "mappingType": "MODIFIED_PROVISO",
+      "topicLabel": "Causing Death by Negligence"
+    },
+    {
+      "legacyAct": "IPC",
+      "legacySection": "307",
+      "modernAct": "BNS",
+      "modernSection": "109(1)",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Attempt to Murder"
+    },
+    {
+      "legacyAct": "IPC",
+      "legacySection": "323",
+      "modernAct": "BNS",
+      "modernSection": "115(2)",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Punishment for Voluntarily Causing Hurt"
+    },
+    {
+      "legacyAct": "IPC",
+      "legacySection": "324",
+      "modernAct": "BNS",
+      "modernSection": "118(1)",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Voluntarily Causing Hurt by Dangerous Weapons or Means"
+    },
+    {
+      "legacyAct": "IPC",
+      "legacySection": "325",
+      "modernAct": "BNS",
+      "modernSection": "117(2)",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Punishment for Voluntarily Causing Grievous Hurt"
+    },
+    {
+      "legacyAct": "IPC",
+      "legacySection": "326",
+      "modernAct": "BNS",
+      "modernSection": "118(2)",
+      "mappingType": "MODIFIED_PROVISO",
+      "topicLabel": "Voluntarily Causing Grievous Hurt by Dangerous Weapons or Means (1-Year Minimum)"
+    },
+    {
+      "legacyAct": "IPC",
+      "legacySection": "354",
+      "modernAct": "BNS",
+      "modernSection": "74",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Assault or Criminal Force to Woman with Intent to Outrage Modesty"
+    },
+    {
+      "legacyAct": "IPC",
+      "legacySection": "379",
+      "modernAct": "BNS",
+      "modernSection": "303(2)",
+      "mappingType": "MODIFIED_PROVISO",
+      "topicLabel": "Punishment for Theft"
+    },
+    {
+      "legacyAct": "IPC",
+      "legacySection": "500",
+      "modernAct": "BNS",
+      "modernSection": "356(2)",
+      "mappingType": "EXPANDED_SCOPE",
+      "topicLabel": "Punishment for Defamation"
+    },
+    {
+      "legacyAct": "IPC",
+      "legacySection": "504",
+      "modernAct": "BNS",
+      "modernSection": "352",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Intentional Insult with Intent to Provoke Breach of Peace"
+    },
+    {
+      "legacyAct": "IPC",
+      "legacySection": "506",
+      "modernAct": "BNS",
+      "modernSection": "351(2)",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Punishment for Criminal Intimidation (Simple — Up to 2 Years)"
+    },
+    {
+      "legacyAct": "IPC",
+      "legacySection": "506",
+      "modernAct": "BNS",
+      "modernSection": "351(3)",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Punishment for Aggravated Criminal Intimidation (Threat of Death / Grievous Hurt / Fire — Up to 7 Years)"
+    },
+    {
+      "legacyAct": "IEA",
+      "legacySection": "25",
+      "modernAct": "BSA",
+      "modernSection": "23(1)",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Confession to Police Officer Not to be Proved"
+    },
+    {
+      "legacyAct": "IEA",
+      "legacySection": "26",
+      "modernAct": "BSA",
+      "modernSection": "23(2)",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Confession by Accused While in Custody of Police Not to be Proved Against Him"
+    },
+    {
+      "legacyAct": "IEA",
+      "legacySection": "91",
+      "modernAct": "BSA",
+      "modernSection": "94",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Evidence of Terms of Contracts, Grants and Other Dispositions of Property Reduced to Document"
+    },
+    {
+      "legacyAct": "IEA",
+      "legacySection": "92",
+      "modernAct": "BSA",
+      "modernSection": "95",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Exclusion of Evidence of Oral Agreement"
+    },
+    {
+      "legacyAct": "IEA",
+      "legacySection": "102",
+      "modernAct": "BSA",
+      "modernSection": "105",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "On Whom Burden of Proof Lies"
+    },
+    {
+      "legacyAct": "IEA",
+      "legacySection": "115",
+      "modernAct": "BSA",
+      "modernSection": "121",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Estoppel"
+    },
+    {
+      "legacyAct": "IEA",
+      "legacySection": "145",
+      "modernAct": "BSA",
+      "modernSection": "148",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Cross-Examination as to Previous Statements in Writing"
+    },
+    {
+      "legacyAct": "IEA",
+      "legacySection": "154",
+      "modernAct": "BSA",
+      "modernSection": "157",
+      "mappingType": "EXACT_PARI_MATERIA",
+      "topicLabel": "Question by Party to His Own Witness (Hostile Witness)"
     }
   ]
 }
-

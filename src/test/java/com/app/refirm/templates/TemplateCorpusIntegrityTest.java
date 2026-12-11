@@ -323,4 +323,120 @@ class TemplateCorpusIntegrityTest {
                     () -> "Leaked raw {{FACT: after DocumentBlockRenderer on " + tid);
         }
     }
+
+    @Test
+    @DisplayName("Gate 10: Court pleadings carry Registry clauses (NF, Jurisdiction/Limitation, Advocate/AR) & valid annexurePrefix")
+    void testRegistryClausesAndAnnexurePrefixesAcrossCourtPleadings() {
+        Map<String, String> expectedCourtPrefixes = Map.ofEntries(
+                Map.entry("bnss_sec482_anticipatory_bail", "P-"),
+                Map.entry("bnss_sec483_regular_bail", "P-"),
+                Map.entry("bnss_sec528_quashing_petition", "P-"),
+                Map.entry("const_art226_writ_petition_mandamus", "P-"),
+                Map.entry("const_rejoinder_affidavit_writ", "P-"),
+                Map.entry("civil_suit_recovery_rent_surety", "P-"),
+                Map.entry("civil_money_recovery_plaint_cpc", "P-"),
+                Map.entry("ip_infringement_injunction_suit", "P-"),
+                Map.entry("family_bnss_sec144_maintenance_petition", "P-"),
+                Map.entry("family_mutual_consent_divorce_petition", "P-"),
+                Map.entry("written_statement_opposite_party", "R-"),
+                Map.entry("counter_affidavit_general", "R-"),
+                Map.entry("civil_written_statement_order8_cpc", "R-"),
+                Map.entry("family_maintenance_written_objection", "R-"),
+                Map.entry("consumer_complaint_sec35_edaakhil", "C-"),
+                Map.entry("ni_act_sec138_complaint", "C-"),
+                Map.entry("bnss_sec480_regular_bail", "A-"),
+                Map.entry("civil_order39_temporary_injunction", "A-"),
+                Map.entry("consumer_appeal_sec41_state_comm", "A-"),
+                Map.entry("env_ngt_sec14_18_original_application", "A-"),
+                Map.entry("employment_labour_commissioner_claim", "A-"),
+                Map.entry("tax_gst_sec107_first_appeal", "A-"),
+                Map.entry("tax_income_tax_rectification_application", "A-")
+        );
+
+        Set<String> requireNonFilingIds = Set.of(
+                "bnss_sec480_regular_bail",
+                "bnss_sec482_anticipatory_bail",
+                "bnss_sec483_regular_bail",
+                "bnss_sec528_quashing_petition",
+                "const_art226_writ_petition_mandamus",
+                "civil_money_recovery_plaint_cpc",
+                "ip_infringement_injunction_suit",
+                "consumer_appeal_sec41_state_comm",
+                "env_ngt_sec14_18_original_application",
+                "tax_gst_sec107_first_appeal",
+                "family_mutual_consent_divorce_petition"
+        );
+
+        Set<String> requireJurisdictionIds = Set.of(
+                "const_art226_writ_petition_mandamus",
+                "civil_suit_recovery_rent_surety",
+                "civil_money_recovery_plaint_cpc",
+                "ip_infringement_injunction_suit",
+                "consumer_complaint_sec35_edaakhil",
+                "consumer_appeal_sec41_state_comm",
+                "env_ngt_sec14_18_original_application",
+                "employment_labour_commissioner_claim",
+                "tax_gst_sec107_first_appeal",
+                "ni_act_sec138_complaint",
+                "family_bnss_sec144_maintenance_petition",
+                "family_mutual_consent_divorce_petition"
+        );
+
+        Set<String> requireLimitationIds = Set.of(
+                "const_art226_writ_petition_mandamus",
+                "civil_suit_recovery_rent_surety",
+                "civil_money_recovery_plaint_cpc",
+                "ip_infringement_injunction_suit",
+                "consumer_complaint_sec35_edaakhil",
+                "consumer_appeal_sec41_state_comm",
+                "env_ngt_sec14_18_original_application",
+                "employment_labour_commissioner_claim",
+                "tax_gst_sec107_first_appeal",
+                "tax_income_tax_rectification_application",
+                "ni_act_sec138_complaint"
+        );
+
+        Pattern nonFilingPattern = Pattern.compile(
+                "(?i)(no\\s+other\\s+(?:similar\\s+|regular\\s+|prior\\s+)?(?:bail|writ|appeal|original\\s+application|matrimonial\\s+petition|petition|civil\\s+suit)|not\\s+(?:filed|instituted)\\s+any\\s+other\\s+(?:similar|prior)|no\\s+parallel\\s+suit|no\\s+prior\\s+suit)"
+        );
+        Pattern validPrefixPattern = Pattern.compile("^[PRCA]-$");
+
+        Map<String, TemplateManifest> byId = new LinkedHashMap<>();
+        for (TemplateManifest manifest : registryService.getAllTemplates()) {
+            byId.put(manifest.templateId(), manifest);
+            String prefix = manifest.effectiveAnnexurePrefix();
+            assertTrue(validPrefixPattern.matcher(prefix).matches(),
+                    () -> "Template " + manifest.templateId() + " returned invalid effectiveAnnexurePrefix: " + prefix);
+        }
+
+        for (Map.Entry<String, String> entry : expectedCourtPrefixes.entrySet()) {
+            String tid = entry.getKey();
+            TemplateManifest manifest = byId.get(tid);
+            assertNotNull(manifest, () -> "Missing court pleading template: " + tid);
+            assertEquals(entry.getValue(), manifest.effectiveAnnexurePrefix(),
+                    () -> "Unexpected annexurePrefix on " + tid);
+
+            String combined = (manifest.skeletonMarkdown() + "\n"
+                    + manifest.aiBlocks().stream()
+                            .map(b -> (b.title() != null ? b.title() : "") + " " + (b.draftingInstruction() != null ? b.draftingInstruction() : ""))
+                            .collect(Collectors.joining("\n")))
+                    .toLowerCase(Locale.ROOT);
+
+            assertTrue(combined.contains("advocate") || combined.contains("authorized representative"),
+                    () -> "Court pleading " + tid + " must contain an explicit Advocate / Authorized Representative closing block");
+
+            if (requireNonFilingIds.contains(tid)) {
+                assertTrue(nonFilingPattern.matcher(combined).find(),
+                        () -> "Court pleading " + tid + " must declare non-filing / no-prior-suit status");
+            }
+            if (requireJurisdictionIds.contains(tid)) {
+                assertTrue(combined.contains("jurisdiction"),
+                        () -> "Court pleading " + tid + " must plead jurisdiction");
+            }
+            if (requireLimitationIds.contains(tid)) {
+                assertTrue(combined.contains("limitation") || combined.contains("laches") || combined.contains("prescribed statutory period"),
+                        () -> "Court pleading " + tid + " must address limitation / delay");
+            }
+        }
+    }
 }

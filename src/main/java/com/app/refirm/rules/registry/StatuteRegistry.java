@@ -95,6 +95,11 @@ public class StatuteRegistry {
             return;
         }
 
+        ruleCache.clear();
+        domainRuleCache.clear();
+        maintainabilityBarRulesCache.clear();
+        crossCuttingBarRules.clear();
+
         try (InputStream inputStream = resource.getInputStream()) {
             com.fasterxml.jackson.databind.JsonNode rootNode = objectMapper.readTree(inputStream);
 
@@ -161,7 +166,11 @@ public class StatuteRegistry {
                     try {
                         StatuteRule rule = objectMapper.treeToValue(statNode, StatuteRule.class);
                         if (rule != null) {
-                            ruleCache.put(statuteKey, rule);
+                            StatuteRule previous = ruleCache.put(statuteKey, rule);
+                            if (previous != null && !previous.equals(rule)) {
+                                log.warn("StatuteRegistry: duplicate statute '{}' in domain '{}' diverges from previously loaded rule; keeping latest definition.",
+                                        statuteKey, domainKey);
+                            }
                             if (rule.statuteName() != null && !rule.statuteName().isBlank()) {
                                 ruleCache.put(rule.statuteName(), rule);
                             }
@@ -251,18 +260,37 @@ public class StatuteRegistry {
     }
 
     /**
-     * Returns all statutes belonging to the specified legal domain.
+     * Returns non-repealed statutes belonging to the specified legal domain.
      * The returned map is an unmodifiable view — callers cannot alter the registry state.
      *
      * @param domain the legal domain to query
-     * @return an unmodifiable {@code Map<statuteName, StatuteRule>}, or an empty map if the domain has no statutes
+     * @return an unmodifiable {@code Map<statuteName, StatuteRule>}, or an empty map if the domain has no active/transitional statutes
      */
     public Map<String, StatuteRule> findByDomain(LegalDomain domain) {
         if (domain == null) {
             return Collections.emptyMap();
         }
         Map<String, StatuteRule> domainStatutes = domainRuleCache.getOrDefault(domain, Collections.emptyMap());
-        return Collections.unmodifiableMap(domainStatutes);
+        if (domainStatutes.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, StatuteRule> active = new LinkedHashMap<>();
+        for (Map.Entry<String, StatuteRule> entry : domainStatutes.entrySet()) {
+            if (entry.getValue() != null && !entry.getValue().isRepealed()) {
+                active.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return Collections.unmodifiableMap(active);
+    }
+
+    /**
+     * Returns all statutes (including {@code REPEALED}) registered under the specified legal domain.
+     */
+    public Map<String, StatuteRule> findByDomainIncludingRepealed(LegalDomain domain) {
+        if (domain == null) {
+            return Collections.emptyMap();
+        }
+        return Collections.unmodifiableMap(domainRuleCache.getOrDefault(domain, Collections.emptyMap()));
     }
 
     /**

@@ -76,5 +76,7 @@
       "title": "Prayer for Dismissal & Exemplary Costs",
       "draftingInstruction": "Draft formal prayer to dismiss the suit with exemplary compensatory costs under Section 35A of the Code of Civil Procedure, 1908."
     }
-  ]
+  ],
+  "annexurePrefix": "R-",
+  "forumTier": "DISTRICT_COMMERCIAL"
 }

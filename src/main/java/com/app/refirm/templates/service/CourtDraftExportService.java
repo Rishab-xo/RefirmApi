@@ -37,9 +37,26 @@ public class CourtDraftExportService {
 
     private static final String FONT_TIMES_NEW_ROMAN = "Times New Roman";
     private static final Pattern FILL_SPAN_PATTERN = Pattern.compile("(\\[FILL:[^\\]]*\\])");
-    private static final Pattern INLINE_MARKDOWN_PATTERN = Pattern.compile("(\\*\\*\\*[^*]+\\*\\*\\*|\\*\\*[^*]+\\*\\*|\\*[^*\n]+\\*)");
-    private static final Pattern PARTY_ROLE_TAIL_PATTERN = Pattern.compile("^(.*?)(\\s+\\.\\.\\.(?:PETITIONER|RESPONDENT|COMPLAINANT|OPPOSITE PARTY|APPLICANT|ACCUSED|APPELLANT|PLAINTIFF|DEFENDANT).*)$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern STANDALONE_PARTY_ROLE_PATTERN = Pattern.compile("^\\s*\\.\\.\\.(?:PETITIONER|RESPONDENT|COMPLAINANT|OPPOSITE PARTY|APPLICANT|ACCUSED|APPELLANT|PLAINTIFF|DEFENDANT).*$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern STRAY_FILL_ASTERISKS_PATTERN = Pattern.compile("\\*{2,3}(?=\\[FILL:)|(?<=\\])\\*{2,3}");
+    private static final Pattern INLINE_MARKDOWN_PATTERN = Pattern.compile("(\\*\\*\\*[^*\\n]+\\*\\*\\*|\\*\\*[^*\\n]+\\*\\*|\\*[^*\\n]+\\*)");
+    private static final Pattern UNDERSCORE_BLANK_PATTERN = Pattern.compile("(_{3,})");
+    private static final Pattern PIPE_SEPARATOR_PATTERN = Pattern.compile("^\\|[\\s\\-:|]+\\|$");
+    private static final Pattern PAGE_BREAK_SECTION_HEADING_PATTERN = Pattern.compile(
+            "(?i)^(?:AFFIDAVIT|SUPPORTING\\s+AFFIDAVIT(?:\\s*\\([^)]*\\))?|LIST\\s+OF\\s+ANNEXURES|INDEX\\s+OF\\s+ANNEXURES)$"
+    );
+    private static final Pattern SECTION_HEADING_LINE_PATTERN = Pattern.compile(
+            "(?i)^(?:MOST\\s+RESPECTFULLY\\s+SHOWETH:?|THE\\s+PLAINTIFF\\s+MOST\\s+RESPECTFULLY\\s+SHOWETH:?|AFFIDAVIT|SUPPORTING\\s+AFFIDAVIT(?:\\s*\\([^)]*\\))?|VERIFICATION|LIST\\s+OF\\s+ANNEXURES|INDEX\\s+OF\\s+ANNEXURES|FACTS\\s+AND\\s+APPREHENSION\\s+OF\\s+ARREST|GROUNDS|PRAYER|RELIEFS\\s+SOUGHT)$"
+    );
+    private static final Pattern ALL_CAPS_HEADER_PREFIX_PATTERN = Pattern.compile(
+            "^(?:BEFORE THE HON'BLE|IN THE (?:HIGH |SUPREME )?COURT|APPLICATION (?:UNDER|FOR)|CRIMINAL MISCELLANEOUS|WRIT PETITION|PETITION UNDER|PLAINT UNDER|MEMO(?:RANDUM)? OF|ORIGINAL APPLICATION|CONSUMER COMPLAINT|SPECIAL LEAVE|SUIT NO\\.|CASE NO\\.)"
+    );
+    private static final Pattern CAUSE_TITLE_AT_CITY_PATTERN = Pattern.compile("^(.*?)\\s+AT\\s+([A-Z][A-Z\\s]{2,})$");
+    private static final Pattern PLACE_DATE_BLOCK_PATTERN = Pattern.compile("(?is)^\\s*(?:\\*\\*)?Place:");
+    private static final Pattern ANNEXURES_HEADING_PATTERN = Pattern.compile("(?i)^(?:list|index)\\s+of\\s+annexures$");
+    private static final Pattern PARTY_ROLE_TAIL_PATTERN = Pattern.compile("^(.*?)(\\s+\\.\\.\\.\\*{0,3}(?:PETITIONER|RESPONDENT|COMPLAINANT|OPPOSITE\\s+PARTY|APPLICANT|ACCUSED|APPELLANT|PLAINTIFF|DEFENDANT).*)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern STANDALONE_PARTY_ROLE_PATTERN = Pattern.compile("^\\s*\\.\\.\\.\\*{0,3}(?:PETITIONER|RESPONDENT|COMPLAINANT|OPPOSITE\\s+PARTY|APPLICANT|ACCUSED|APPELLANT|PLAINTIFF|DEFENDANT).*$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NOWRAP_MONEY_PATTERN = Pattern.compile("(?i)\\b(Rs\\.?)\\s*([0-9][0-9,]*(?:\\.[0-9]+)?)(?:\\s*(/-))?");
+    private static final int MAX_KEEP_TOGETHER_GROUP_CHARS = 900;
 
     private final WorkspaceDraftRepository draftRepository;
 
@@ -144,9 +161,13 @@ public class CourtDraftExportService {
             applyPageGeometry(doc, spec);
             int usableWidthTwips = Math.max(2000, spec.pageWidthTwips() - spec.leftMarginTwips() - spec.rightMarginTwips());
 
-            for (DocumentBlock block : blocks) {
+            int renderedBlocks = 0;
+            for (int bIdx = 0; bIdx < blocks.size(); bIdx++) {
+                DocumentBlock block = blocks.get(bIdx);
                 if (block.type() == BlockType.TABLE) {
-                    renderDocxTable(doc, block, spec);
+                    boolean pageBreakBefore = renderedBlocks > 0 && isPageBreakSectionBlock(block, "");
+                    renderDocxTable(doc, block, spec, usableWidthTwips, pageBreakBefore);
+                    renderedBlocks++;
                     continue;
                 }
 
@@ -157,10 +178,31 @@ public class CourtDraftExportService {
 
                 if (block.type() == BlockType.PARTY_BLOCK) {
                     renderDocxPartyBlock(doc, text, spec, usableWidthTwips);
+                    renderedBlocks++;
                     continue;
                 }
 
-                renderDocxTextBlock(doc, block, text, spec);
+                int keepEndIdx = resolveVerificationGroupEndIndex(blocks, bIdx);
+                boolean nextIsSignatureOrTable = bIdx + 1 < blocks.size()
+                        && (blocks.get(bIdx + 1).type() == BlockType.SIGNATURE || blocks.get(bIdx + 1).type() == BlockType.TABLE);
+                boolean keepBlockNext = block.type() == BlockType.HEADING
+                        || keepEndIdx > bIdx
+                        || ((block.type() == BlockType.AFFIDAVIT || PLACE_DATE_BLOCK_PATTERN.matcher(text.trim()).find()) && nextIsSignatureOrTable);
+                boolean pageBreakBefore = renderedBlocks > 0 && isPageBreakSectionBlock(block, text);
+                if (keepEndIdx > bIdx) {
+                    for (int g = bIdx; g <= keepEndIdx; g++) {
+                        DocumentBlock gb = blocks.get(g);
+                        String gText = resolveRenderText(gb);
+                        if (gText.isBlank() || isHorizontalRuleOnly(gText)) continue;
+                        boolean gBreak = (g == bIdx) && renderedBlocks > 0 && isPageBreakSectionBlock(gb, gText);
+                        renderDocxTextBlock(doc, gb, gText, spec, g < keepEndIdx, gBreak);
+                        renderedBlocks++;
+                    }
+                    bIdx = keepEndIdx;
+                } else {
+                    renderDocxTextBlock(doc, block, text, spec, keepBlockNext && nextIsSignatureOrTable || block.type() == BlockType.HEADING, pageBreakBefore);
+                    renderedBlocks++;
+                }
             }
 
             doc.write(out);
@@ -202,20 +244,50 @@ public class CourtDraftExportService {
         pgMar.setBottom(BigInteger.valueOf(spec.bottomMarginTwips()));
     }
 
-    private void renderDocxTable(XWPFDocument doc, DocumentBlock block, CourtFormatSpec spec) {
+    private void renderDocxTable(XWPFDocument doc, DocumentBlock block, CourtFormatSpec spec, int usableWidthTwips, boolean pageBreakBefore) {
         TableData td = extractTableData(block);
-        if (td.rows().isEmpty() && td.headers().isEmpty()) {
+        renderDocxTableData(doc, td, spec, usableWidthTwips, pageBreakBefore);
+    }
+
+    private void renderDocxTableData(XWPFDocument doc, TableData td, CourtFormatSpec spec, int usableWidthTwips, boolean pageBreakBefore) {
+        if (td == null || (td.rows().isEmpty() && td.headers().isEmpty())) {
             return;
         }
+        if (pageBreakBefore) {
+            doc.createParagraph().setPageBreak(true);
+        }
         int totalRows = (td.headers().isEmpty() ? 0 : 1) + td.rows().size();
-        int cols = td.columnCount();
-        XWPFTable table = doc.createTable(totalRows, Math.max(1, cols));
+        int cols = Math.max(1, td.columnCount());
+        XWPFTable table = doc.createTable(totalRows, cols);
+        table.setCellMargins(80, 110, 80, 110);
+        int[] colPercentages = resolveTableColumnPercentages(td);
+        if (usableWidthTwips > 0) {
+            table.setTableAlignment(TableRowAlign.CENTER);
+            CTTblPr tblPr = table.getCTTbl().getTblPr() != null ? table.getCTTbl().getTblPr() : table.getCTTbl().addNewTblPr();
+            CTTblLayoutType layout = tblPr.isSetTblLayout() ? tblPr.getTblLayout() : tblPr.addNewTblLayout();
+            layout.setType(STTblLayoutType.FIXED);
+            CTTblWidth tblW = tblPr.isSetTblW() ? tblPr.getTblW() : tblPr.addNewTblW();
+            tblW.setType(STTblWidth.DXA);
+            tblW.setW(BigInteger.valueOf(usableWidthTwips));
+            CTTblGrid grid = table.getCTTbl().getTblGrid() != null ? table.getCTTbl().getTblGrid() : table.getCTTbl().addNewTblGrid();
+            while (grid.sizeOfGridColArray() > 0) {
+                grid.removeGridCol(0);
+            }
+            for (int c = 0; c < cols; c++) {
+                int colTwips = Math.max(720, (usableWidthTwips * colPercentages[c]) / 100);
+                grid.addNewGridCol().setW(BigInteger.valueOf(colTwips));
+            }
+        }
         int rIdx = 0;
 
         if (!td.headers().isEmpty()) {
             XWPFTableRow headerRow = table.getRow(rIdx++);
             for (int c = 0; c < cols; c++) {
                 XWPFTableCell cell = headerRow.getCell(c);
+                cell.setColor("F3F4F6");
+                if (usableWidthTwips > 0 && c < colPercentages.length) {
+                    cell.setWidth(String.valueOf(Math.max(720, (usableWidthTwips * colPercentages[c]) / 100)));
+                }
                 XWPFParagraph p = cell.getParagraphs().isEmpty() ? cell.addParagraph() : cell.getParagraphs().get(0);
                 p.setSpacingAfter(40);
                 String cellText = c < td.headers().size() ? td.headers().get(c) : "";
@@ -226,6 +298,9 @@ public class CourtDraftExportService {
             XWPFTableRow dataRow = table.getRow(rIdx++);
             for (int c = 0; c < cols; c++) {
                 XWPFTableCell cell = dataRow.getCell(c);
+                if (usableWidthTwips > 0 && c < colPercentages.length) {
+                    cell.setWidth(String.valueOf(Math.max(720, (usableWidthTwips * colPercentages[c]) / 100)));
+                }
                 XWPFParagraph p = cell.getParagraphs().isEmpty() ? cell.addParagraph() : cell.getParagraphs().get(0);
                 p.setSpacingAfter(40);
                 String cellText = c < row.size() ? row.get(c) : "";
@@ -233,6 +308,19 @@ public class CourtDraftExportService {
             }
         }
         doc.createParagraph().setSpacingAfter(80);
+    }
+
+    private int[] resolveTableColumnPercentages(TableData td) {
+        int cols = Math.max(1, td.columnCount());
+        if (cols == 3 && !td.headers().isEmpty()) {
+            String h0 = td.headers().get(0) != null ? td.headers().get(0).toLowerCase(Locale.ROOT) : "";
+            if (h0.contains("annexure") || h0.contains("sl") || h0.contains("s.no") || h0.contains("sr")) {
+                return new int[]{24, 62, 14};
+            }
+        }
+        int[] even = new int[cols];
+        Arrays.fill(even, Math.max(10, 100 / cols));
+        return even;
     }
 
     private void renderDocxPartyBlock(XWPFDocument doc, String text, CourtFormatSpec spec, int usableWidthTwips) {
@@ -276,37 +364,91 @@ public class CourtDraftExportService {
         doc.createParagraph().setSpacingAfter(60);
     }
 
-    private void renderDocxTextBlock(XWPFDocument doc, DocumentBlock block, String text, CourtFormatSpec spec) {
-        String[] lines = text.replace("\r\n", "\n").split("\n");
-        for (int i = 0; i < lines.length; i++) {
-            String line = lines[i].trim();
-            if (line.isEmpty() || isHorizontalRuleOnly(line)) {
+    private void renderDocxTextBlock(
+            XWPFDocument doc,
+            DocumentBlock block,
+            String text,
+            CourtFormatSpec spec,
+            boolean keepBlockWithNext,
+            boolean pageBreakBefore
+    ) {
+        int usableWidthTwips = Math.max(2000, spec.pageWidthTwips() - spec.leftMarginTwips() - spec.rightMarginTwips());
+        boolean isHeaderCapsBlock = block.role() == BlockRole.HEADER
+                || block.type() == BlockType.CAUSE_TITLE
+                || block.type() == BlockType.SUBJECT_TITLE;
+        boolean isBodySpacingBlock = block.type() == BlockType.PARAGRAPH
+                || block.type() == BlockType.AI_SECTION
+                || block.type() == BlockType.AFFIDAVIT
+                || block.type() == BlockType.VERIFICATION;
+
+        List<BlockSegment> segments = splitTextAndPipeTables(text);
+        boolean pageBreakApplied = false;
+        for (int sIdx = 0; sIdx < segments.size(); sIdx++) {
+            BlockSegment seg = segments.get(sIdx);
+            if (seg.isTable()) {
+                renderDocxTableData(doc, seg.table(), spec, usableWidthTwips, pageBreakBefore && !pageBreakApplied);
+                pageBreakApplied = true;
                 continue;
             }
-            XWPFParagraph p = doc.createParagraph();
-            p.setSpacingBetween(spec.lineSpacing());
-            p.setSpacingAfter(i == lines.length - 1 ? 120 : 40);
+            List<String> lines = seg.lines();
+            boolean isLastSegment = (sIdx == segments.size() - 1);
+            for (int i = 0; i < lines.size(); i++) {
+                String rawLine = lines.get(i);
+                boolean headingLine = isSectionHeadingLine(block, rawLine);
+                String line = stripHeadingPrefix(rawLine);
+                if (isHeaderCapsBlock) {
+                    line = normalizeAllCapsHeaderLine(line);
+                }
+                XWPFParagraph p = doc.createParagraph();
+                if (pageBreakBefore && !pageBreakApplied) {
+                    p.setPageBreak(true);
+                    pageBreakApplied = true;
+                }
+                p.setSpacingBetween(spec.lineSpacing());
+                if (headingLine) {
+                    p.setSpacingBefore(160);
+                    p.setSpacingAfter(100);
+                    p.setKeepNext(true);
+                } else if (isBodySpacingBlock) {
+                    p.setSpacingAfter(200);
+                } else if (block.type() == BlockType.SIGNATURE) {
+                    p.setSpacingAfter(i == lines.size() - 1 ? 160 : 80);
+                } else {
+                    p.setSpacingAfter(i == lines.size() - 1 ? 160 : 60);
+                }
+                if ((block.type() == BlockType.SIGNATURE || (keepBlockWithNext && isLastSegment))
+                        && (i < lines.size() - 1 || (keepBlockWithNext && isLastSegment))) {
+                    p.setKeepNext(true);
+                }
 
-            switch (block.type()) {
-                case CAUSE_TITLE -> {
-                    p.setAlignment(ParagraphAlignment.CENTER);
-                    appendStyledMarkdownRuns(p, stripHeadingPrefix(line), spec.fontSizePt(), true, false);
-                }
-                case SUBJECT_TITLE -> {
-                    p.setAlignment(ParagraphAlignment.CENTER);
-                    appendStyledMarkdownRuns(p, stripHeadingPrefix(line), spec.fontSizePt(), true, true);
-                }
-                case HEADING -> {
-                    p.setAlignment(mapPoiAlignment(block.align(), ParagraphAlignment.LEFT));
-                    appendStyledMarkdownRuns(p, stripHeadingPrefix(line), spec.fontSizePt(), true, false);
-                }
-                case SIGNATURE -> {
-                    p.setAlignment(ParagraphAlignment.RIGHT);
-                    appendStyledMarkdownRuns(p, stripHeadingPrefix(line), spec.fontSizePt(), false, false);
-                }
-                default -> {
-                    p.setAlignment(mapPoiAlignment(block.align(), ParagraphAlignment.BOTH));
-                    appendStyledMarkdownRuns(p, stripHeadingPrefix(line), spec.fontSizePt(), false, false);
+                switch (block.type()) {
+                    case CAUSE_TITLE -> {
+                        p.setAlignment(ParagraphAlignment.CENTER);
+                        appendStyledMarkdownRuns(p, line, spec.fontSizePt(), true, false);
+                    }
+                    case SUBJECT_TITLE -> {
+                        p.setAlignment(ParagraphAlignment.CENTER);
+                        appendStyledMarkdownRuns(p, line, spec.fontSizePt(), true, true);
+                    }
+                    case HEADING -> {
+                        p.setAlignment(mapPoiAlignment(block.align(), ParagraphAlignment.LEFT));
+                        p.setKeepNext(true);
+                        appendStyledMarkdownRuns(p, line, spec.fontSizePt(), true, false);
+                    }
+                    case SIGNATURE -> {
+                        p.setAlignment(ParagraphAlignment.RIGHT);
+                        appendStyledMarkdownRuns(p, line, spec.fontSizePt(), false, false);
+                    }
+                    default -> {
+                        if (headingLine) {
+                            boolean centerHeading = isCenteredClosingHeading(line);
+                            p.setAlignment(centerHeading ? ParagraphAlignment.CENTER : ParagraphAlignment.LEFT);
+                            appendStyledMarkdownRuns(p, line, spec.fontSizePt(), true, false);
+                        } else {
+                            p.setAlignment(mapPoiAlignment(block.align(), ParagraphAlignment.BOTH));
+                            appendStyledMarkdownRuns(p, line, spec.fontSizePt(), false, false);
+                        }
+                    }
                 }
             }
         }
@@ -330,38 +472,14 @@ public class CourtDraftExportService {
         if (text == null || text.isEmpty()) {
             return;
         }
-        Matcher fillMatcher = FILL_SPAN_PATTERN.matcher(text);
-        int cursor = 0;
-        while (fillMatcher.find()) {
-            if (fillMatcher.start() > cursor) {
-                appendMarkdownSpanRuns(p, text.substring(cursor, fillMatcher.start()), fontSizePt, defaultBold, underline);
-            }
-            String fillText = fillMatcher.group(1);
-            XWPFRun fillRun = createStyledRun(p, fontSizePt, true, false, underline);
-            fillRun.setText(fillText);
-            CTRPr rPr = fillRun.getCTR().isSetRPr() ? fillRun.getCTR().getRPr() : fillRun.getCTR().addNewRPr();
-            CTHighlight highlight = rPr.addNewHighlight();
-            highlight.setVal(STHighlightColor.YELLOW);
-            cursor = fillMatcher.end();
-        }
-        if (cursor < text.length()) {
-            appendMarkdownSpanRuns(p, text.substring(cursor), fontSizePt, defaultBold, underline);
-        }
-    }
-
-    private void appendMarkdownSpanRuns(
-            XWPFParagraph p,
-            String span,
-            int fontSizePt,
-            boolean defaultBold,
-            boolean underline
-    ) {
-        Matcher mdMatcher = INLINE_MARKDOWN_PATTERN.matcher(span);
+        // Protect contiguous underscore blanks (_{3,}) BEFORE inline Markdown matching
+        ProtectedBlanks protectedBlanks = protectUnderscoreBlanks(text);
+        String masked = protectedBlanks.maskedText();
+        Matcher mdMatcher = INLINE_MARKDOWN_PATTERN.matcher(masked);
         int cursor = 0;
         while (mdMatcher.find()) {
             if (mdMatcher.start() > cursor) {
-                XWPFRun plainRun = createStyledRun(p, fontSizePt, defaultBold, false, underline);
-                plainRun.setText(span.substring(cursor, mdMatcher.start()));
+                appendPlainOrFillRuns(p, restoreUnderscoreBlanks(masked.substring(cursor, mdMatcher.start()), protectedBlanks.tokens()), fontSizePt, defaultBold, false, underline);
             }
             String token = mdMatcher.group(1);
             boolean bold = defaultBold;
@@ -378,13 +496,43 @@ public class CourtDraftExportService {
                 italic = true;
                 inner = token.substring(1, token.length() - 1);
             }
-            XWPFRun styledRun = createStyledRun(p, fontSizePt, bold, italic, underline);
-            styledRun.setText(inner);
+            appendPlainOrFillRuns(p, restoreUnderscoreBlanks(inner, protectedBlanks.tokens()), fontSizePt, bold, italic, underline);
             cursor = mdMatcher.end();
         }
-        if (cursor < span.length()) {
-            XWPFRun tailRun = createStyledRun(p, fontSizePt, defaultBold, false, underline);
-            tailRun.setText(span.substring(cursor));
+        if (cursor < masked.length()) {
+            appendPlainOrFillRuns(p, restoreUnderscoreBlanks(masked.substring(cursor), protectedBlanks.tokens()), fontSizePt, defaultBold, false, underline);
+        }
+    }
+
+    private void appendPlainOrFillRuns(
+            XWPFParagraph p,
+            String span,
+            int fontSizePt,
+            boolean bold,
+            boolean italic,
+            boolean underline
+    ) {
+        if (span == null || span.isEmpty()) {
+            return;
+        }
+        String cleaned = stripStrayFillAsterisks(span);
+        Matcher fillMatcher = FILL_SPAN_PATTERN.matcher(cleaned);
+        int cursor = 0;
+        while (fillMatcher.find()) {
+            if (fillMatcher.start() > cursor) {
+                XWPFRun plainRun = createStyledRun(p, fontSizePt, bold, italic, underline);
+                plainRun.setText(cleaned.substring(cursor, fillMatcher.start()));
+            }
+            XWPFRun fillRun = createStyledRun(p, fontSizePt, true, italic, underline);
+            fillRun.setText(fillMatcher.group(1));
+            CTRPr rPr = fillRun.getCTR().isSetRPr() ? fillRun.getCTR().getRPr() : fillRun.getCTR().addNewRPr();
+            CTHighlight highlight = rPr.addNewHighlight();
+            highlight.setVal(STHighlightColor.YELLOW);
+            cursor = fillMatcher.end();
+        }
+        if (cursor < cleaned.length()) {
+            XWPFRun tailRun = createStyledRun(p, fontSizePt, bold, italic, underline);
+            tailRun.setText(cleaned.substring(cursor));
         }
     }
 
@@ -400,46 +548,79 @@ public class CourtDraftExportService {
         return run;
     }
 
-    private String buildCourtXhtml(List<DocumentBlock> blocks, CourtFormatSpec spec) {
+    public String buildCourtXhtml(List<DocumentBlock> blocks, CourtFormatSpec spec) {
         StringBuilder body = new StringBuilder();
-        for (DocumentBlock block : blocks) {
+        int renderedBlocks = 0;
+        for (int bIdx = 0; bIdx < blocks.size(); bIdx++) {
+            DocumentBlock block = blocks.get(bIdx);
             if (block.type() == BlockType.TABLE) {
-                body.append(renderHtmlTable(block));
+                boolean pageBreakBefore = renderedBlocks > 0 && isPageBreakSectionBlock(block, "");
+                body.append(renderHtmlTable(block, pageBreakBefore));
+                renderedBlocks++;
                 continue;
             }
             String text = resolveRenderText(block);
             if (text.isBlank() || isHorizontalRuleOnly(text)) {
                 continue;
             }
-            text = text.replace("₹", "Rs. ");
+            text = sanitizeWinAnsiPdfText(text);
 
             if (block.type() == BlockType.PARTY_BLOCK) {
                 body.append(renderHtmlPartyBlock(text));
+                renderedBlocks++;
                 continue;
             }
 
-            String cssClass = switch (block.type()) {
-                case CAUSE_TITLE -> "cause-title";
-                case SUBJECT_TITLE -> "subject-title";
-                case HEADING -> "heading-block";
-                case SIGNATURE -> "signature-block";
-                default -> switch (block.align() != null ? block.align() : BlockAlign.JUSTIFY) {
-                    case CENTER -> "para-center";
-                    case RIGHT -> "para-right";
-                    case LEFT -> "para-left";
-                    case JUSTIFY -> "para-justify";
-                };
-            };
+            boolean pageBreakBefore = renderedBlocks > 0 && isPageBreakSectionBlock(block, text);
 
-            String[] lines = text.replace("\r\n", "\n").split("\n");
-            body.append("<div class=\"").append(cssClass).append("\">");
-            for (int i = 0; i < lines.length; i++) {
-                String line = lines[i].trim();
-                if (line.isEmpty() || isHorizontalRuleOnly(line)) continue;
-                if (i > 0) body.append("<br/>");
-                body.append(formatInlineMarkdownHtml(stripHeadingPrefix(line)));
+            // Group Place/Date + SIGNATURE or short VERIFICATION (+ "Verified at..." + SIGNATURE) <= 900 chars
+            int verificationGroupEnd = resolveVerificationGroupEndIndex(blocks, bIdx);
+            if (verificationGroupEnd > bIdx) {
+                body.append(pageBreakBefore ? "<div class=\"keep-together page-break-before\">\n" : "<div class=\"keep-together\">\n");
+                for (int g = bIdx; g <= verificationGroupEnd; g++) {
+                    DocumentBlock gb = blocks.get(g);
+                    String gText = sanitizeWinAnsiPdfText(resolveRenderText(gb));
+                    if (!gText.isBlank() && !isHorizontalRuleOnly(gText)) {
+                        body.append(renderSingleHtmlBlock(gb, gText, false, false));
+                        renderedBlocks++;
+                    }
+                }
+                body.append("</div>\n");
+                bIdx = verificationGroupEnd;
+                continue;
             }
-            body.append("</div>\n");
+            if (PLACE_DATE_BLOCK_PATTERN.matcher(text.trim()).find()
+                    && bIdx + 1 < blocks.size()
+                    && blocks.get(bIdx + 1).type() == BlockType.SIGNATURE) {
+                String sigText = sanitizeWinAnsiPdfText(resolveRenderText(blocks.get(bIdx + 1)));
+                if (text.length() + sigText.length() <= MAX_KEEP_TOGETHER_GROUP_CHARS) {
+                    body.append(pageBreakBefore ? "<div class=\"keep-together page-break-before\">\n" : "<div class=\"keep-together\">\n");
+                    body.append(renderSingleHtmlBlock(block, text, false, false));
+                    bIdx++;
+                    body.append(renderSingleHtmlBlock(blocks.get(bIdx), sigText, false, false));
+                    body.append("</div>\n");
+                    renderedBlocks += 2;
+                    continue;
+                }
+            }
+
+            if (block.type() == BlockType.HEADING
+                    && ANNEXURES_HEADING_PATTERN.matcher(stripHeadingPrefix(text.trim())).matches()
+                    && bIdx + 1 < blocks.size()
+                    && blocks.get(bIdx + 1).type() == BlockType.TABLE) {
+                body.append(pageBreakBefore ? "<div class=\"keep-together page-break-before\">\n" : "<div class=\"keep-together\">\n");
+                body.append(renderSingleHtmlBlock(block, text, false, false));
+                body.append(renderHtmlTable(blocks.get(++bIdx), false));
+                body.append("</div>\n");
+                renderedBlocks += 2;
+                continue;
+            }
+
+            boolean keepTailWithSignature = block.type() == BlockType.AFFIDAVIT
+                    && bIdx + 1 < blocks.size()
+                    && blocks.get(bIdx + 1).type() == BlockType.SIGNATURE;
+            body.append(renderSingleHtmlBlock(block, text, pageBreakBefore, keepTailWithSignature));
+            renderedBlocks++;
         }
 
         return """
@@ -463,24 +644,35 @@ public class CourtDraftExportService {
                             font-size: %dpt;
                             line-height: %s;
                             color: #111111;
+                            overflow-wrap: break-word;
+                            word-wrap: break-word;
+                            orphans: 2;
+                            widows: 2;
                         }
-                        .cause-title { text-align: center; font-weight: bold; margin-bottom: 10pt; }
-                        .subject-title { text-align: center; font-weight: bold; text-decoration: underline; margin: 12pt 0; }
-                        .heading-block { font-weight: bold; margin: 12pt 0 6pt 0; }
-                        .signature-block { text-align: right; margin-top: 16pt; }
-                        .para-justify { text-align: justify; margin-bottom: 8pt; }
-                        .para-left { text-align: left; margin-bottom: 8pt; }
-                        .para-center { text-align: center; margin-bottom: 8pt; }
-                        .para-right { text-align: right; margin-bottom: 8pt; }
-                        .party-table { display: table; width: 100%%; border-collapse: collapse; margin: 6pt 0 10pt 0; }
+                        .cause-title { display: block; width: 100%%; text-align: center; font-weight: bold; margin-bottom: 8pt; page-break-inside: avoid; }
+                        .subject-title { display: block; width: 100%%; text-align: center; font-weight: bold; text-decoration: underline; margin: 10pt 0; page-break-inside: avoid; }
+                        .heading-block { font-weight: bold; margin: 10pt 0 5pt 0; page-break-after: avoid; }
+                        .heading-center { text-align: center; }
+                        .page-break-before { page-break-before: always; }
+                        .signature-block { display: block; text-align: right; margin-top: 8pt; page-break-inside: avoid; white-space: normal; overflow-wrap: break-word; word-wrap: break-word; }
+                        .keep-together { page-break-inside: avoid; }
+                        .keep-next { page-break-after: avoid; }
+                        p.para-justify { text-align: justify; margin: 0 0 8pt 0; overflow-wrap: break-word; word-wrap: break-word; orphans: 2; widows: 2; }
+                        p.para-left, div.para-left { text-align: left; margin: 0 0 8pt 0; overflow-wrap: break-word; word-wrap: break-word; orphans: 2; widows: 2; }
+                        p.para-center { text-align: center; margin: 0 0 8pt 0; }
+                        p.para-right { text-align: right; margin: 0 0 8pt 0; }
+                        .party-table { display: table; width: 100%%; border-collapse: collapse; margin: 4pt 0 8pt 0; }
                         .party-row { display: table-row; }
                         .party-left { display: table-cell; text-align: left; vertical-align: top; }
                         .party-right { display: table-cell; text-align: right; font-weight: bold; vertical-align: bottom; white-space: nowrap; }
-                        .party-versus { text-align: center; font-weight: bold; margin: 6pt 0; }
-                        .court-table { width: 100%%; border-collapse: collapse; margin: 10pt 0; }
-                        .court-table th, .court-table td { border: 1px solid #333333; padding: 5pt 6pt; text-align: left; font-size: %dpt; }
+                        .party-versus { text-align: center; font-weight: bold; margin: 4pt 0; }
+                        .court-table { width: 100%%; table-layout: fixed; border-collapse: collapse; margin: 6pt 0 10pt 0; }
+                        .court-table thead { display: table-header-group; }
+                        .court-table tr { page-break-inside: avoid; }
+                        .court-table th, .court-table td { border: 1px solid #333333; padding: 5pt 6pt; text-align: left; font-size: %dpt; vertical-align: top; word-wrap: break-word; overflow-wrap: break-word; }
                         .court-table th { font-weight: bold; background-color: #f3f4f6; }
-                        .fill-pill { background-color: #fef3c7; font-weight: bold; white-space: nowrap; }
+                        .fill-pill { background-color: #fef3c7; font-weight: bold; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; display: inline; }
+                        .nowrap-money { white-space: nowrap; }
                     </style>
                 </head>
                 <body>
@@ -495,6 +687,83 @@ public class CourtDraftExportService {
                 Math.max(10, spec.fontSizePt() - 1),
                 body.toString()
         );
+    }
+
+    private String renderSingleHtmlBlock(DocumentBlock block, String text, boolean pageBreakBefore, boolean keepTailWithSignature) {
+        String cssClass = switch (block.type()) {
+            case CAUSE_TITLE -> "cause-title";
+            case SUBJECT_TITLE -> "subject-title";
+            case HEADING -> isCenteredClosingHeading(stripHeadingPrefix(text.trim())) ? "heading-block heading-center" : "heading-block";
+            case SIGNATURE -> "signature-block";
+            default -> switch (block.align() != null ? block.align() : BlockAlign.JUSTIFY) {
+                case CENTER -> "para-center";
+                case RIGHT -> "para-right";
+                case LEFT -> "para-left";
+                case JUSTIFY -> "para-justify";
+            };
+        };
+
+        boolean isHeaderCapsBlock = block.role() == BlockRole.HEADER
+                || block.type() == BlockType.CAUSE_TITLE
+                || block.type() == BlockType.SUBJECT_TITLE;
+        boolean separateParagraphLines = block.type() == BlockType.PARAGRAPH
+                || block.type() == BlockType.AI_SECTION
+                || block.type() == BlockType.AFFIDAVIT
+                || block.type() == BlockType.VERIFICATION;
+
+        List<BlockSegment> segments = splitTextAndPipeTables(text);
+        if (segments.isEmpty()) {
+            return "";
+        }
+
+        StringBuilder out = new StringBuilder();
+        boolean pageBreakApplied = false;
+        for (int sIdx = 0; sIdx < segments.size(); sIdx++) {
+            BlockSegment seg = segments.get(sIdx);
+            if (seg.isTable()) {
+                out.append(renderHtmlTableData(seg.table(), pageBreakBefore && !pageBreakApplied));
+                pageBreakApplied = true;
+                continue;
+            }
+            List<String> rawLines = seg.lines();
+            List<String> lines = new ArrayList<>(rawLines);
+            if (lines.isEmpty()) continue;
+
+            boolean isLastSegment = (sIdx == segments.size() - 1);
+            if (separateParagraphLines && !PLACE_DATE_BLOCK_PATTERN.matcher(lines.get(0)).find()) {
+                for (int lIdx = 0; lIdx < lines.size(); lIdx++) {
+                    String rawLine = lines.get(lIdx);
+                    boolean headingLine = isSectionHeadingLine(block, rawLine);
+                    String clean = stripHeadingPrefix(rawLine);
+                    if (isHeaderCapsBlock) clean = normalizeAllCapsHeaderLine(clean);
+                    String breakAttr = (pageBreakBefore && !pageBreakApplied) ? " page-break-before" : "";
+                    pageBreakApplied = true;
+                    if (headingLine) {
+                        String centerAttr = isCenteredClosingHeading(clean) ? " heading-center" : "";
+                        out.append("<div class=\"heading-block").append(centerAttr).append(breakAttr).append("\">")
+                                .append(formatInlineMarkdownHtml(clean))
+                                .append("</div>\n");
+                    } else {
+                        String keepAttr = (keepTailWithSignature && isLastSegment && lIdx == lines.size() - 1) ? " keep-next" : "";
+                        out.append("<p class=\"").append(cssClass).append(breakAttr).append(keepAttr).append("\">")
+                                .append(formatInlineMarkdownHtml(clean))
+                                .append("</p>\n");
+                    }
+                }
+            } else {
+                String breakAttr = (pageBreakBefore && !pageBreakApplied) ? " page-break-before" : "";
+                pageBreakApplied = true;
+                out.append("<div class=\"").append(cssClass).append(breakAttr).append("\">");
+                for (int i = 0; i < lines.size(); i++) {
+                    if (i > 0) out.append("<br/>");
+                    String clean = stripHeadingPrefix(lines.get(i));
+                    if (isHeaderCapsBlock) clean = normalizeAllCapsHeaderLine(clean);
+                    out.append(formatInlineMarkdownHtml(clean));
+                }
+                out.append("</div>\n");
+            }
+        }
+        return out.toString();
     }
 
     private String renderHtmlPartyBlock(String text) {
@@ -528,16 +797,26 @@ public class CourtDraftExportService {
         return sb.toString();
     }
 
-    private String renderHtmlTable(DocumentBlock block) {
+    private String renderHtmlTable(DocumentBlock block, boolean pageBreakBefore) {
         TableData td = extractTableData(block);
-        if (td.headers().isEmpty() && td.rows().isEmpty()) {
+        return renderHtmlTableData(td, pageBreakBefore);
+    }
+
+    private String renderHtmlTableData(TableData td, boolean pageBreakBefore) {
+        if (td == null || (td.headers().isEmpty() && td.rows().isEmpty())) {
             return "";
         }
-        StringBuilder sb = new StringBuilder("<table class=\"court-table\">\n");
+        int[] colPercentages = resolveTableColumnPercentages(td);
+        String tableClass = pageBreakBefore ? "court-table page-break-before" : "court-table";
+        StringBuilder sb = new StringBuilder("<table class=\"").append(tableClass).append("\">\n<colgroup>");
+        for (int pct : colPercentages) {
+            sb.append("<col style=\"width: ").append(pct).append("%;\"/>");
+        }
+        sb.append("</colgroup>\n");
         if (!td.headers().isEmpty()) {
             sb.append("<thead><tr>");
             for (String h : td.headers()) {
-                String clean = h != null ? h.replace("₹", "Rs. ") : "";
+                String clean = h != null ? sanitizeWinAnsiPdfText(h) : "";
                 sb.append("<th>").append(formatInlineMarkdownHtml(clean)).append("</th>");
             }
             sb.append("</tr></thead>\n");
@@ -547,7 +826,7 @@ public class CourtDraftExportService {
             for (List<String> row : td.rows()) {
                 sb.append("<tr>");
                 for (int c = 0; c < td.columnCount(); c++) {
-                    String val = c < row.size() && row.get(c) != null ? row.get(c).replace("₹", "Rs. ") : "";
+                    String val = c < row.size() && row.get(c) != null ? sanitizeWinAnsiPdfText(row.get(c)) : "";
                     sb.append("<td>").append(formatInlineMarkdownHtml(val)).append("</td>");
                 }
                 sb.append("</tr>\n");
@@ -562,46 +841,176 @@ public class CourtDraftExportService {
         if (text == null || text.isEmpty()) {
             return "";
         }
-        Matcher fillMatcher = FILL_SPAN_PATTERN.matcher(text);
-        StringBuilder out = new StringBuilder();
-        int cursor = 0;
-        while (fillMatcher.find()) {
-            if (fillMatcher.start() > cursor) {
-                out.append(renderMarkdownHtmlSpan(text.substring(cursor, fillMatcher.start())));
-            }
-            out.append("<span class=\"fill-pill\">").append(escapeXml(fillMatcher.group(1))).append("</span>");
-            cursor = fillMatcher.end();
-        }
-        if (cursor < text.length()) {
-            out.append(renderMarkdownHtmlSpan(text.substring(cursor)));
-        }
-        return out.toString();
-    }
-
-    private String renderMarkdownHtmlSpan(String span) {
-        Matcher md = INLINE_MARKDOWN_PATTERN.matcher(span);
+        ProtectedBlanks protectedBlanks = protectUnderscoreBlanks(text);
+        String masked = protectedBlanks.maskedText();
+        Matcher md = INLINE_MARKDOWN_PATTERN.matcher(masked);
         StringBuilder out = new StringBuilder();
         int cursor = 0;
         while (md.find()) {
             if (md.start() > cursor) {
-                out.append(escapeXml(span.substring(cursor, md.start())));
+                out.append(renderHtmlWithFillAndTokens(restoreUnderscoreBlanks(masked.substring(cursor, md.start()), protectedBlanks.tokens())));
             }
             String token = md.group(1);
             if (token.startsWith("***") && token.endsWith("***") && token.length() > 6) {
-                out.append("<strong><em>").append(escapeXml(token.substring(3, token.length() - 3))).append("</em></strong>");
+                out.append("<strong><em>").append(renderHtmlWithFillAndTokens(restoreUnderscoreBlanks(token.substring(3, token.length() - 3), protectedBlanks.tokens()))).append("</em></strong>");
             } else if (token.startsWith("**") && token.endsWith("**") && token.length() > 4) {
-                out.append("<strong>").append(escapeXml(token.substring(2, token.length() - 2))).append("</strong>");
+                out.append("<strong>").append(renderHtmlWithFillAndTokens(restoreUnderscoreBlanks(token.substring(2, token.length() - 2), protectedBlanks.tokens()))).append("</strong>");
             } else if (token.startsWith("*") && token.endsWith("*") && token.length() > 2) {
-                out.append("<em>").append(escapeXml(token.substring(1, token.length() - 1))).append("</em>");
+                out.append("<em>").append(renderHtmlWithFillAndTokens(restoreUnderscoreBlanks(token.substring(1, token.length() - 1), protectedBlanks.tokens()))).append("</em>");
             } else {
-                out.append(escapeXml(token));
+                out.append(renderHtmlWithFillAndTokens(restoreUnderscoreBlanks(token, protectedBlanks.tokens())));
             }
             cursor = md.end();
         }
-        if (cursor < span.length()) {
-            out.append(escapeXml(span.substring(cursor)));
+        if (cursor < masked.length()) {
+            out.append(renderHtmlWithFillAndTokens(restoreUnderscoreBlanks(masked.substring(cursor), protectedBlanks.tokens())));
         }
         return out.toString();
+    }
+
+    private String renderHtmlWithFillAndTokens(String span) {
+        if (span == null || span.isEmpty()) {
+            return "";
+        }
+        String cleaned = stripStrayFillAsterisks(span);
+        Matcher fillMatcher = FILL_SPAN_PATTERN.matcher(cleaned);
+        StringBuilder out = new StringBuilder();
+        int cursor = 0;
+        while (fillMatcher.find()) {
+            if (fillMatcher.start() > cursor) {
+                out.append(escapeAndProtectMoneyHtml(cleaned.substring(cursor, fillMatcher.start())));
+            }
+            out.append("<span class=\"fill-pill\">").append(escapeXml(fillMatcher.group(1))).append("</span>");
+            cursor = fillMatcher.end();
+        }
+        if (cursor < cleaned.length()) {
+            out.append(escapeAndProtectMoneyHtml(cleaned.substring(cursor)));
+        }
+        return out.toString();
+    }
+
+    private String escapeAndProtectMoneyHtml(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return "";
+        }
+        Matcher moneyMatcher = NOWRAP_MONEY_PATTERN.matcher(raw);
+        if (!moneyMatcher.find()) {
+            return escapeXml(raw);
+        }
+        StringBuilder out = new StringBuilder();
+        int cursor = 0;
+        do {
+            if (moneyMatcher.start() > cursor) {
+                out.append(escapeXml(raw.substring(cursor, moneyMatcher.start())));
+            }
+            String prefix = moneyMatcher.group(1);
+            String number = moneyMatcher.group(2);
+            String slashDash = moneyMatcher.group(3) != null ? "/-" : "";
+            out.append("<span class=\"nowrap-money\" style=\"white-space: nowrap;\">")
+                    .append(escapeXml(prefix)).append(" ").append(escapeXml(number)).append(escapeXml(slashDash))
+                    .append("</span>");
+            cursor = moneyMatcher.end();
+        } while (moneyMatcher.find());
+        if (cursor < raw.length()) {
+            out.append(escapeXml(raw.substring(cursor)));
+        }
+        return out.toString();
+    }
+
+    static String sanitizeWinAnsiPdfText(String text) {
+        return sanitizeForPdfWinAnsi(text);
+    }
+
+    public static String sanitizeForPdfWinAnsi(String text) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        String out = text
+                .replace('\u2018', '\'')
+                .replace('\u2019', '\'')
+                .replace('\u201B', '\'')
+                .replace('\u2032', '\'')
+                .replace('\u201C', '"')
+                .replace('\u201D', '"')
+                .replace('\u201E', '"')
+                .replace('\u2033', '"')
+                .replace("\u2026", "...")
+                .replace('\u2022', '-')
+                .replace("\u200B", "")
+                .replace("\u200C", "")
+                .replace("\u200D", "")
+                .replace("\uFEFF", "")
+                .replace("\u2060", "")
+                .replace("\u20B9", "Rs. ")
+                .replaceAll("\\s*[\\u2014\\u2013\\u2212]\\s*", " - ")
+                .replace('\u2014', '-')
+                .replace('\u2013', '-')
+                .replace('\u2212', '-')
+                .replace('\u2010', '-')
+                .replace('\u2011', '-')
+                .replaceAll("(?<=\\d)\\s+/-", "/-")
+                .replaceAll("(?i)\\b(Rs\\.?)\\s{2,}(?=\\d)", "$1 ");
+        return out;
+    }
+
+    private String stripStrayFillAsterisks(String text) {
+        return text == null ? "" : STRAY_FILL_ASTERISKS_PATTERN.matcher(text).replaceAll("");
+    }
+
+    private String normalizeAllCapsHeaderLine(String line) {
+        if (line == null || line.isBlank()) {
+            return line;
+        }
+        String withoutFill = FILL_SPAN_PATTERN.matcher(line).replaceAll("");
+        String plainLetters = withoutFill.replaceAll("[^A-Za-z]", "");
+        int upperCount = 0;
+        for (int i = 0; i < plainLetters.length(); i++) {
+            if (Character.isUpperCase(plainLetters.charAt(i))) {
+                upperCount++;
+            }
+        }
+        String noMdPrefix = stripBoldDelimiters(withoutFill).trim();
+        boolean isUpperHeader = !plainLetters.isEmpty()
+                && (ALL_CAPS_HEADER_PREFIX_PATTERN.matcher(noMdPrefix).find()
+                || (plainLetters.length() >= 8 && (upperCount * 1.0 / plainLetters.length()) >= 0.65));
+        if (!isUpperHeader) {
+            return line;
+        }
+        Matcher m = FILL_SPAN_PATTERN.matcher(line);
+        StringBuilder sb = new StringBuilder(line.length());
+        int cursor = 0;
+        while (m.find()) {
+            if (m.start() > cursor) {
+                sb.append(line.substring(cursor, m.start()).toUpperCase(Locale.ROOT));
+            }
+            sb.append(m.group(1));
+            cursor = m.end();
+        }
+        if (cursor < line.length()) {
+            sb.append(line.substring(cursor).toUpperCase(Locale.ROOT));
+        }
+        return deduplicateTrailingCityClause(sb.toString());
+    }
+
+    private String deduplicateTrailingCityClause(String headerLine) {
+        if (headerLine == null || headerLine.isBlank()) {
+            return headerLine;
+        }
+        Matcher m = CAUSE_TITLE_AT_CITY_PATTERN.matcher(headerLine.trim());
+        if (!m.matches()) {
+            return headerLine;
+        }
+        String courtPart = m.group(1).trim();
+        String cityPart = m.group(2).trim();
+        String upperCourt = courtPart.toUpperCase(Locale.ROOT);
+        String upperCity = cityPart.toUpperCase(Locale.ROOT);
+        if (upperCourt.endsWith(upperCity)
+                || upperCourt.contains(", " + upperCity)
+                || upperCourt.contains(" AT " + upperCity)
+                || upperCourt.contains(" OF " + upperCity)) {
+            return courtPart;
+        }
+        return headerLine;
     }
 
     private TableData extractTableData(DocumentBlock block) {
@@ -694,15 +1103,189 @@ public class CourtDraftExportService {
         };
     }
 
-    private String resolveRenderText(DocumentBlock block) {
-        if (block.resolvedContent() != null && !block.resolvedContent().isBlank()) {
-            return block.resolvedContent();
+    private int resolveVerificationGroupEndIndex(List<DocumentBlock> blocks, int startIdx) {
+        if (startIdx < 0 || startIdx >= blocks.size() || blocks.get(startIdx).type() != BlockType.VERIFICATION) {
+            return startIdx;
         }
-        return block.rawContent() != null ? block.rawContent() : "";
+        int totalChars = resolveRenderText(blocks.get(startIdx)).length();
+        int endIdx = startIdx;
+        for (int j = startIdx + 1; j < blocks.size(); j++) {
+            DocumentBlock next = blocks.get(j);
+            String nText = resolveRenderText(next);
+            if (next.type() == BlockType.VERIFICATION) {
+                if (totalChars + nText.length() > MAX_KEEP_TOGETHER_GROUP_CHARS) {
+                    break;
+                }
+                totalChars += nText.length();
+                endIdx = j;
+                continue;
+            }
+            if (next.type() == BlockType.SIGNATURE) {
+                if (totalChars + nText.length() <= MAX_KEEP_TOGETHER_GROUP_CHARS) {
+                    endIdx = j;
+                }
+                break;
+            }
+            if (nText.isBlank() || isHorizontalRuleOnly(nText)) {
+                continue;
+            }
+            break;
+        }
+        return endIdx;
+    }
+
+    private String resolveRenderText(DocumentBlock block) {
+        String raw = (block.resolvedContent() != null && !block.resolvedContent().isBlank())
+                ? block.resolvedContent()
+                : (block.rawContent() != null ? block.rawContent() : "");
+        return HybridTemplateDraftService.stripInlineLatexMath(raw);
     }
 
     private boolean isHorizontalRuleOnly(String line) {
-        return line.replaceAll("\\s+", "").matches("^-{3,}$|^\\*{3,}$|^_{3,}$");
+        return line.replaceAll("\\s+", "").matches("^-{3,}$|^\\*{3,}$");
+    }
+
+    private boolean isPageBreakSectionBlock(DocumentBlock block, String text) {
+        if (block == null) return false;
+        String candidate = block.title() != null && !block.title().isBlank() ? block.title().trim() : "";
+        String plainTitle = stripHeadingPrefix(stripBoldDelimiters(candidate));
+        if (PAGE_BREAK_SECTION_HEADING_PATTERN.matcher(plainTitle).matches() && block.type() != BlockType.SIGNATURE) {
+            return true;
+        }
+        if (text != null && !text.isBlank()) {
+            for (String raw : text.replace("\r\n", "\n").split("\n")) {
+                String t = raw.trim();
+                if (!t.isEmpty() && !isHorizontalRuleOnly(t)) {
+                    String plain = stripHeadingPrefix(stripBoldDelimiters(t));
+                    return PAGE_BREAK_SECTION_HEADING_PATTERN.matcher(plain).matches();
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean isSectionHeadingLine(DocumentBlock block, String rawLine) {
+        if (rawLine == null || rawLine.isBlank()) return false;
+        if (block != null && block.type() == BlockType.HEADING) return true;
+        String trimmed = rawLine.trim();
+        if (trimmed.matches("^#{1,6}\\s+.*")) {
+            return true;
+        }
+        String plain = stripHeadingPrefix(stripBoldDelimiters(trimmed));
+        return SECTION_HEADING_LINE_PATTERN.matcher(plain).matches();
+    }
+
+    private boolean isCenteredClosingHeading(String headingPlain) {
+        if (headingPlain == null) return false;
+        String lower = headingPlain.trim().toLowerCase(Locale.ROOT);
+        return lower.startsWith("affidavit")
+                || lower.startsWith("supporting affidavit")
+                || lower.startsWith("verification")
+                || lower.startsWith("list of annexures")
+                || lower.startsWith("index of annexures")
+                || lower.startsWith("most respectfully showeth")
+                || lower.startsWith("the plaintiff most respectfully showeth");
+    }
+
+    private ProtectedBlanks protectUnderscoreBlanks(String text) {
+        Matcher m = UNDERSCORE_BLANK_PATTERN.matcher(text);
+        if (!m.find()) {
+            return new ProtectedBlanks(text, List.of());
+        }
+        List<String> tokens = new ArrayList<>();
+        StringBuilder sb = new StringBuilder(text.length());
+        int cursor = 0;
+        do {
+            sb.append(text, cursor, m.start());
+            String placeholder = "@@REFIRM_BLK_" + tokens.size() + "@@";
+            tokens.add(m.group(1));
+            sb.append(placeholder);
+            cursor = m.end();
+        } while (m.find());
+        sb.append(text, cursor, text.length());
+        return new ProtectedBlanks(sb.toString(), tokens);
+    }
+
+    private String restoreUnderscoreBlanks(String text, List<String> tokens) {
+        if (text == null || tokens == null || tokens.isEmpty() || !text.contains("@@REFIRM_BLK_")) {
+            return text;
+        }
+        String out = text;
+        for (int i = 0; i < tokens.size(); i++) {
+            out = out.replace("@@REFIRM_BLK_" + i + "@@", tokens.get(i));
+        }
+        return out;
+    }
+
+    private List<BlockSegment> splitTextAndPipeTables(String text) {
+        if (text == null || text.isBlank()) {
+            return List.of();
+        }
+        String[] rawLines = text.replace("\r\n", "\n").split("\n");
+        List<BlockSegment> segments = new ArrayList<>();
+        List<String> textBuf = new ArrayList<>();
+        int idx = 0;
+        while (idx < rawLines.length) {
+            String trimmed = rawLines[idx].trim();
+            if (trimmed.isEmpty() || isHorizontalRuleOnly(trimmed)) {
+                idx++;
+                continue;
+            }
+            if (isPipeTableRow(trimmed)) {
+                int end = idx;
+                while (end < rawLines.length && isPipeTableRow(rawLines[end].trim())) {
+                    end++;
+                }
+                if (end - idx >= 2) {
+                    if (!textBuf.isEmpty()) {
+                        segments.add(BlockSegment.ofLines(List.copyOf(textBuf)));
+                        textBuf.clear();
+                    }
+                    TableData table = parsePipeTableLines(Arrays.asList(rawLines).subList(idx, end));
+                    if (!table.headers().isEmpty() || !table.rows().isEmpty()) {
+                        segments.add(BlockSegment.ofTable(table));
+                    }
+                    idx = end;
+                    continue;
+                }
+            }
+            textBuf.add(trimmed);
+            idx++;
+        }
+        if (!textBuf.isEmpty()) {
+            segments.add(BlockSegment.ofLines(List.copyOf(textBuf)));
+        }
+        return segments;
+    }
+
+    private boolean isPipeTableRow(String trimmedLine) {
+        return trimmedLine != null && trimmedLine.startsWith("|") && trimmedLine.indexOf('|', 1) > 0;
+    }
+
+    private TableData parsePipeTableLines(List<String> pipeLines) {
+        List<String> headers = new ArrayList<>();
+        List<List<String>> rows = new ArrayList<>();
+        for (String raw : pipeLines) {
+            String line = raw.trim();
+            if (PIPE_SEPARATOR_PATTERN.matcher(line).matches()) {
+                continue;
+            }
+            List<String> cells = parsePipeCells(line);
+            if (headers.isEmpty()) {
+                headers.addAll(cells);
+            } else {
+                rows.add(cells);
+            }
+        }
+        return new TableData(headers, rows);
+    }
+
+    private record ProtectedBlanks(String maskedText, List<String> tokens) {}
+
+    private record BlockSegment(List<String> lines, TableData table) {
+        boolean isTable() { return table != null; }
+        static BlockSegment ofLines(List<String> lines) { return new BlockSegment(lines, null); }
+        static BlockSegment ofTable(TableData table) { return new BlockSegment(List.of(), table); }
     }
 
     private String stripHeadingPrefix(String line) {

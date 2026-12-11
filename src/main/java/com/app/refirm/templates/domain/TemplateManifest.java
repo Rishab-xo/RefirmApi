@@ -5,6 +5,7 @@ import com.app.refirm.workspace.domain.PartyPerspective;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Immutable master manifest defining a hybrid OKF statutory template.
@@ -24,6 +25,7 @@ import java.util.List;
  * @param stage                         Procedural/litigation stage represented by this template
  * @param triggerKeywords               Statutory or dispute trigger keywords matching case anomalies or titles
  * @param mandatoryStatutoryIngredients Averments and conditions precedent that MUST be checked and pleaded
+ * @param annexurePrefix                Court-accurate annexure label prefix (e.g., "P-", "R-", "C-", defaults to "A-")
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record TemplateManifest(
@@ -41,7 +43,9 @@ public record TemplateManifest(
         String skeletonMarkdown,
         TemplateStage stage,
         List<String> triggerKeywords,
-        List<String> mandatoryStatutoryIngredients
+        List<String> mandatoryStatutoryIngredients,
+        String annexurePrefix,
+        String forumTier
 ) {
     public TemplateManifest {
         particulars = particulars != null ? List.copyOf(particulars) : List.of();
@@ -51,6 +55,75 @@ public record TemplateManifest(
         if (stage == null) {
             stage = inferStage(category);
         }
+    }
+
+    /**
+     * Backward-compatible 16-parameter constructor preserving callers without forumTier.
+     */
+    public TemplateManifest(
+            String templateId,
+            String title,
+            TemplateCategory category,
+            LegalDomain primaryDomain,
+            PartyPerspective targetPerspective,
+            String whenToUse,
+            String variantComparisonNote,
+            String youWillNeed,
+            String legalBasis,
+            List<TemplateParticular> particulars,
+            List<TemplateAiBlockSpec> aiBlocks,
+            String skeletonMarkdown,
+            TemplateStage stage,
+            List<String> triggerKeywords,
+            List<String> mandatoryStatutoryIngredients,
+            String annexurePrefix
+    ) {
+        this(
+                templateId, title, category, primaryDomain, targetPerspective,
+                whenToUse, variantComparisonNote, youWillNeed, legalBasis,
+                particulars, aiBlocks, skeletonMarkdown, stage, triggerKeywords,
+                mandatoryStatutoryIngredients, annexurePrefix, null
+        );
+    }
+
+    /**
+     * Backward-compatible 15-parameter constructor preserving callers without annexurePrefix.
+     */
+    public TemplateManifest(
+            String templateId,
+            String title,
+            TemplateCategory category,
+            LegalDomain primaryDomain,
+            PartyPerspective targetPerspective,
+            String whenToUse,
+            String variantComparisonNote,
+            String youWillNeed,
+            String legalBasis,
+            List<TemplateParticular> particulars,
+            List<TemplateAiBlockSpec> aiBlocks,
+            String skeletonMarkdown,
+            TemplateStage stage,
+            List<String> triggerKeywords,
+            List<String> mandatoryStatutoryIngredients
+    ) {
+        this(
+                templateId,
+                title,
+                category,
+                primaryDomain,
+                targetPerspective,
+                whenToUse,
+                variantComparisonNote,
+                youWillNeed,
+                legalBasis,
+                particulars,
+                aiBlocks,
+                skeletonMarkdown,
+                stage,
+                triggerKeywords,
+                mandatoryStatutoryIngredients,
+                null
+        );
     }
 
     /**
@@ -85,8 +158,42 @@ public record TemplateManifest(
                 skeletonMarkdown,
                 inferStage(category),
                 List.of(),
-                List.of()
+                List.of(),
+                null
         );
+    }
+
+    /**
+     * Returns configured annexure label prefix (e.g. "P-", "R-", "C-") defaulting cleanly to "A-".
+     */
+    public String effectiveAnnexurePrefix() {
+        return (annexurePrefix != null && !annexurePrefix.isBlank()) ? annexurePrefix.trim() : "A-";
+    }
+
+    /**
+     * Returns configured forum tier (`HIGH_COURT`, `DISTRICT_COMMERCIAL`, `MAGISTRATE_SESSIONS`,
+     * `CONSUMER_COMMISSION`, `TRIBUNAL`, `TAX_APPELLATE`, `NON_COURT`), falling back cleanly by category/id.
+     */
+    public String effectiveForumTier() {
+        if (forumTier != null && !forumTier.isBlank()) {
+            return forumTier.trim();
+        }
+        if (annexurePrefix == null || annexurePrefix.isBlank()
+                || category == TemplateCategory.NOTICES
+                || category == TemplateCategory.AGREEMENTS_DEEDS
+                || category == TemplateCategory.AFFIDAVITS_CERTIFICATES) {
+            return "NON_COURT";
+        }
+        String tid = templateId != null ? templateId.toLowerCase(Locale.ROOT) : "";
+        if (tid.contains("const_art226") || tid.contains("const_rejoinder")
+                || tid.contains("bnss_sec528") || tid.contains("bnss_sec482") || tid.contains("bnss_sec483")) {
+            return "HIGH_COURT";
+        }
+        if (tid.contains("consumer_")) return "CONSUMER_COMMISSION";
+        if (tid.contains("tax_")) return "TAX_APPELLATE";
+        if (tid.contains("bnss_sec480") || tid.contains("ni_act_")) return "MAGISTRATE_SESSIONS";
+        if (tid.contains("env_ngt") || tid.contains("employment_labour")) return "TRIBUNAL";
+        return "DISTRICT_COMMERCIAL";
     }
 
     /**
@@ -123,7 +230,9 @@ public record TemplateManifest(
                 newSkeleton,
                 this.stage,
                 this.triggerKeywords,
-                this.mandatoryStatutoryIngredients
+                this.mandatoryStatutoryIngredients,
+                this.annexurePrefix,
+                this.forumTier
         );
     }
 }

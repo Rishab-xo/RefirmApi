@@ -26,7 +26,10 @@ import com.app.refirm.triage.domain.PartyEntity;
 import com.app.refirm.triage.domain.RelationshipType;
 import com.app.refirm.workspace.domain.CaseFactLedger;
 import com.app.refirm.workspace.domain.PartyPerspective;
+import com.app.refirm.workspace.domain.DocumentType;
+import com.app.refirm.workspace.domain.StructuredDocumentSummary;
 import com.app.refirm.workspace.entity.LegalWorkspace;
+import com.app.refirm.workspace.entity.WorkspaceDocument;
 import com.app.refirm.workspace.repository.LegalWorkspaceRepository;
 import com.app.refirm.workspace.repository.WorkspaceDocumentRepository;
 import com.app.refirm.workspace.service.DocumentIntegrityPromptFormatter;
@@ -199,7 +202,7 @@ class GateADraftingHardeningTest {
         assertEquals(2, prompts.getAllValues().size());
         String singlePass = prompts.getAllValues().get(0);
         String recovery = prompts.getAllValues().get(1);
-        String sharedPrefix = singlePass.substring(0, singlePass.indexOf("\nOutput EVERY requested unlocked section"));
+        String sharedPrefix = singlePass.substring(0, singlePass.indexOf("\nBefore drafting any filing text, emit "));
         assertTrue(recovery.startsWith(sharedPrefix), "Recovery must reuse the exact Block 1 + Block 2 body (cache parity)");
         assertTrue(recovery.contains("COMPLETE INSTRUMENT SHELL"), "Recovery must carry the full skeleton");
         assertTrue(recovery.contains("END-OF-SIBLING"), "Sibling drafted in this run must be passed in full, not truncated");
@@ -377,7 +380,7 @@ class GateADraftingHardeningTest {
         assertTrue(p.contains("Never supply one from memory"));
         assertTrue(p.contains("[FILL: date of alleged offence]"));
         assertTrue(p.contains("Do not cite Order VI CPC in criminal, writ, consumer, arbitration or other non-CPC filings"));
-        assertTrue(p.contains("dates, sums and numbers in figures and in words"));
+        assertTrue(p.contains("figures and in words once") && p.contains("NEVER spell out calendar dates"));
         assertTrue(p.contains("draft numbered clauses only"));
         assertTrue(p.contains("COUNSEL-SELECTED") && p.contains("OPTIONAL AUTO-RETRIEVED"));
         assertFalse(p.contains("Section 531 BNSS parity"), "Old 'parity' wording must be gone");
@@ -561,5 +564,156 @@ class GateADraftingHardeningTest {
         assertFalse(cleared.getFilledParticulars().containsKey("police_station"));
         assertTrue(cleared.getMissingParticularKeys().contains("police_station"));
         assertTrue(cleared.getRenderedMarkdown().contains("[FILL: Police Station]"));
+    }
+
+    @Test
+    @DisplayName("Gate A Polish: AuthorityFirewallSanitizer canonicalizes versus/v. & S.C.R. and never splices mid-word")
+    void authorityFirewallCanonicalizesNeonVersusAndNeverSplicesMidWord() {
+        AuthorityFirewallSanitizer sanitizer = new AuthorityFirewallSanitizer();
+        VerifiedPrecedentAuthority neonSushila = new VerifiedPrecedentAuthority(
+                "2020_INSC_106",
+                "SUSHILA AGGARWAL AND OTHERS versus STATE (NCT OF DELHI) AND ANOTHER ([2020] 2 S.C.R. 1)",
+                List.of(),
+                "Constitution Bench anticipatory bail principles.",
+                "PINNED_SAVED_AUTHORITY",
+                "GOOD_LAW",
+                0
+        );
+
+        String verifiedInput = "Relying on Sushila Aggarwal and Others v. State (NCT of Delhi) and Another, [2020] 2 S.C.R. 1, the Applicant is entitled to protection.";
+        AuthorityFirewallSanitizer.FirewallAuditResult verifiedAudit = sanitizer.auditAndSanitizeMarkdown(
+                verifiedInput, List.of(), List.of(neonSushila), List.of()
+        );
+        assertEquals(0, verifiedAudit.unverifiedAuthoritiesFlagged().size(),
+                "Canonical Neon 'versus' title + [2020] 2 S.C.R. 1 must match cleanly: " + verifiedAudit.unverifiedAuthoritiesFlagged());
+        assertFalse(verifiedAudit.cleanedText().contains(AuthorityFirewallSanitizer.BADGE_VERIFY_REPORTED));
+        assertTrue(AuthorityFirewallSanitizer.matchesAllowedAuthority(verifiedInput, neonSushila.caseTitleAndCitation()));
+
+        String unverifiedInput = "In Ramesh Kumar v. State of Nowhere, [2024] 1 S.C.R. 99, the Court held otherwise.";
+        AuthorityFirewallSanitizer.FirewallAuditResult flaggedAudit = sanitizer.auditAndSanitizeMarkdown(
+                unverifiedInput, List.of(), List.of(neonSushila), List.of()
+        );
+        assertFalse(flaggedAudit.unverifiedAuthoritiesFlagged().isEmpty(),
+                "Real-looking unverified citation must be flagged: " + flaggedAudit);
+        assertFalse(flaggedAudit.cleanedText().contains("Ram [Verify"), "Mid-word split detected: " + flaggedAudit.cleanedText());
+        assertFalse(flaggedAudit.cleanedText().contains("Now [Verify"), "Mid-word split detected: " + flaggedAudit.cleanedText());
+        assertTrue(flaggedAudit.cleanedText().contains("[2024] 1 S.C.R. 99 " + AuthorityFirewallSanitizer.BADGE_VERIFY_REPORTED),
+                "Verify badge must be placed after the complete citation token: " + flaggedAudit.cleanedText());
+    }
+
+    @Test
+    @DisplayName("Launch Hardening: scanner filename fallback, optional __draft_plan strip-and-store, and REPLIES_DEFENSE annexure gating")
+    void scannerFilenameFallbackDraftPlanCaptureAndRepliesDefenseAnnexures() {
+        WorkspaceDocument whatsappImg = new WorkspaceDocument();
+        whatsappImg.setDocumentId(UUID.randomUUID());
+        whatsappImg.setFileName("WhatsApp Image 2026-12-01.jpg");
+        whatsappImg.setDocumentType(DocumentType.INVOICE_RECEIPT);
+        whatsappImg.setStructuredSummary(new StructuredDocumentSummary(
+                DocumentType.INVOICE_RECEIPT,
+                "Invoice 42",
+                "Tax Invoice INV-42 dated 10.12.2024 for steel supply of Rs. 18,50,000",
+                List.of(), List.of(), List.of(), null
+        ));
+        WorkspaceDocument scanDoc = new WorkspaceDocument();
+        scanDoc.setDocumentId(UUID.randomUUID());
+        scanDoc.setFileName("scan_001.pdf");
+        scanDoc.setDocumentType(DocumentType.EVIDENCE_OTHER);
+
+        String imgParticular = HybridTemplateDraftService.formatAnnexureParticulars(whatsappImg, 1);
+        String scanParticular = HybridTemplateDraftService.formatAnnexureParticulars(scanDoc, 2);
+        assertFalse(imgParticular.contains("WhatsApp") || imgParticular.contains(".jpg"), "Generic WhatsApp filename must not leak: " + imgParticular);
+        assertTrue(imgParticular.contains("Invoice / Payment Receipt") && imgParticular.contains("Tax Invoice INV-42"), imgParticular);
+        assertFalse(scanParticular.contains("scan_001") || scanParticular.contains(".pdf"), scanParticular);
+        assertTrue(scanParticular.startsWith("True copy of "), scanParticular);
+
+        // __draft_plan capture + stripping + zero extra retries when omitted; REPLIES_DEFENSE annexurePrefix="R-" gets LIST OF ANNEXURES
+        when(documentRepository.findByWorkspaceIdAndClerkUserIdAndIncludedInCaseContextTrueOrderByCreatedAtAsc(workspaceId, clerkUserId))
+                .thenReturn(List.of(whatsappImg));
+        HybridTemplateDraftService service = createService(null);
+        WorkspaceDraft wsDraft = service.initializeDraft(workspaceId, clerkUserId, "written_statement_opposite_party", Map.of());
+        wsDraft.setDraftId(draftId);
+        when(draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserIdForUpdate(draftId, workspaceId, clerkUserId))
+                .thenReturn(Optional.of(wsDraft));
+
+        stubReasoning("""
+                <<<BLOCK:__draft_plan>>>
+                Theory: Not a consumer u/s 2(7)(i). Relief: Dismiss with costs.
+                <<<END_BLOCK>>>
+                <<<BLOCK:preliminary_objections>>>
+                1. The Complainant purchased the goods for commercial resale u/s 2(7)(i) (Annexure R-1).
+                <<<END_BLOCK>>>
+                <<<BLOCK:parawise_reply>>>
+                2. Contents of para 1 are denied except matters of record.
+                <<<END_BLOCK>>>
+                <<<BLOCK:defense_and_counter_narrative>>>
+                3. The Opposite Party complied strictly with all warranty terms.
+                <<<END_BLOCK>>>
+                <<<BLOCK:prayer_dismissal>>>
+                Wherefore the Opposite Party prays for dismissal of the complaint with costs.
+                <<<END_BLOCK>>>""");
+
+        WorkspaceDraft populated = service.populateAiNarrativeBlocks(workspaceId, draftId, clerkUserId, null);
+        assertEquals(DraftPopulationStatus.COMPLETED, populated.getPopulationStatus());
+        assertNotNull(populated.getVerificationReport());
+        assertTrue(populated.getVerificationReport().strategyPlan() != null
+                && populated.getVerificationReport().strategyPlan().contains("Not a consumer"));
+        assertFalse(populated.getRenderedMarkdown().contains("__draft_plan"));
+        assertFalse(populated.getRenderedMarkdown().contains("Theory: Not a consumer"));
+        assertTrue(populated.getRenderedMarkdown().contains("LIST OF ANNEXURES"), "REPLIES_DEFENSE pleading with annexurePrefix R- must append LIST OF ANNEXURES");
+        assertTrue(populated.getRenderedMarkdown().contains("Annexure R-1"));
+
+        // Optional omission of __draft_plan triggers ZERO retries
+        WorkspaceDraft noPlanDraft = service.initializeDraft(workspaceId, clerkUserId, "written_statement_opposite_party", Map.of());
+        UUID noPlanId = UUID.randomUUID();
+        noPlanDraft.setDraftId(noPlanId);
+        when(draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserIdForUpdate(noPlanId, workspaceId, clerkUserId))
+                .thenReturn(Optional.of(noPlanDraft));
+        ArgumentCaptor<String> calls = stubReasoning("""
+                <<<BLOCK:preliminary_objections>>>
+                1. Preliminary objection.
+                <<<END_BLOCK>>>
+                <<<BLOCK:parawise_reply>>>
+                2. Parawise reply.
+                <<<END_BLOCK>>>
+                <<<BLOCK:defense_and_counter_narrative>>>
+                3. Affirmative defense.
+                <<<END_BLOCK>>>
+                <<<BLOCK:prayer_dismissal>>>
+                Prayed for dismissal.
+                <<<END_BLOCK>>>""");
+        WorkspaceDraft populatedNoPlan = service.populateAiNarrativeBlocks(workspaceId, noPlanId, clerkUserId, null);
+        assertEquals(DraftPopulationStatus.COMPLETED, populatedNoPlan.getPopulationStatus());
+        assertEquals(1, calls.getAllValues().size(), "Omitting optional __draft_plan must trigger ZERO fallback retries");
+        assertNull(populatedNoPlan.getVerificationReport().strategyPlan());
+    }
+
+    @Test
+    @DisplayName("Surgical Patch: LaTeX stripper unwraps math sub-sections & % while preserving USD amounts, and Block 2 requests __draft_plan first")
+    void latexMathStripperPreservesUsdAndBlock2RequestsDraftPlanFirst() {
+        String unwrapped = HybridTemplateDraftService.stripInlineLatexMath(
+                "Under Section $2(7)(i)$ and Section $3(1)(r)$, interest is $18\\%$ under Section $107(6)$ for Invoice of $500 and freight of $200 or USD $1,200."
+        );
+        assertTrue(unwrapped.contains("Section 2(7)(i)"), unwrapped);
+        assertTrue(unwrapped.contains("Section 3(1)(r)"), unwrapped);
+        assertTrue(unwrapped.contains("18%"), unwrapped);
+        assertTrue(unwrapped.contains("Section 107(6)"), unwrapped);
+        assertTrue(unwrapped.contains("Invoice of $500 and freight of $200"), "Multi-dollar USD prose must stay untouched: " + unwrapped);
+        assertTrue(unwrapped.contains("USD $1,200"), "Single USD currency must stay untouched: " + unwrapped);
+
+        // Verify prompt carries __draft_plan FIRST in Block 2 list and bans LaTeX delimiters
+        assertTrue(HybridTemplateDraftService.STATIC_DRAFTING_SYSTEM_PROMPT.contains("LaTeX"));
+        HybridTemplateDraftService service = createService(null);
+        newBailDraft(service);
+        ArgumentCaptor<String> promptCaptor = stubReasoning(
+                "<<<BLOCK:" + K1 + ">>>\n1. Facts u/s $482(1)$ BNSS.\n<<<END_BLOCK>>>\n"
+                        + "<<<BLOCK:" + K2 + ">>>\n2. Grounds with USD $500 and $200 bail surety.\n<<<END_BLOCK>>>\n"
+                        + "<<<BLOCK:" + K3 + ">>>\n3. Prayer.\n<<<END_BLOCK>>>"
+        );
+        WorkspaceDraft done = service.populateAiNarrativeBlocks(workspaceId, draftId, clerkUserId, null);
+        String prompt = promptCaptor.getValue();
+        assertTrue(prompt.contains("[__draft_plan, " + K1), "Block 2 must request __draft_plan first in ordered keys: " + prompt);
+        assertEquals(1, promptCaptor.getAllValues().size(), "Zero retries when __draft_plan is absent");
+        assertTrue(done.getGeneratedAiBlocks().get(K1).contains("482(1) BNSS"));
+        assertTrue(done.getGeneratedAiBlocks().get(K2).contains("USD $500 and $200"));
     }
 }

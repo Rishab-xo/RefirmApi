@@ -422,7 +422,8 @@ public class DraftBlockCommandService {
                     prev != null ? prev.negativeTreatmentAlerts() : List.of(),
                     Instant.now(),
                     carryOverIncompleteSections(prev, existing.aiBlockKey()),
-                    List.copyOf(allUnverifiedAuthorities)
+                    List.copyOf(allUnverifiedAuthorities),
+                    prev != null ? prev.strategyPlan() : null
             ));
         }
 

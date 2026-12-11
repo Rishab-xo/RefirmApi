@@ -96,8 +96,14 @@ public class TemplateFactResolver {
         ExtractedFactsDTO ruleFacts = ledger != null ? ledger.ruleEvaluationFacts() : null;
         DraftingContext draftingContext = workspace.getLatestDraftingContext();
 
+        String resolvedExplicitClient = (workspace.getClientName() != null && !workspace.getClientName().isBlank())
+                ? workspace.getClientName().trim()
+                : null;
+        boolean hasValidExplicitClient = resolvedExplicitClient != null
+                && (!isAccusedDefenseCriminalTemplate(manifest) || !looksLikeGovernmentBody(resolvedExplicitClient));
+
         boolean accusedRoleGuardTripped = false;
-        if (isAccusedDefenseCriminalTemplate(manifest)) {
+        if (isAccusedDefenseCriminalTemplate(manifest) && !hasValidExplicitClient) {
             PartyEntity clientParty = resolveClientPartyForPerspective(workspace, facts);
             if (clientParty != null && clientParty.role() == EntityRole.GOVERNMENT_BODY) {
                 accusedRoleGuardTripped = true;
@@ -126,7 +132,7 @@ public class TemplateFactResolver {
                 continue;
             }
 
-            String value = resolveSourceValue(sourceKey, workspace, facts, ruleFacts, draftingContext);
+            String value = resolveSourceValue(sourceKey, workspace, facts, ruleFacts, draftingContext, manifest);
             if (value != null && !value.trim().isEmpty()) {
                 resolved.put(particular.key(), value.trim());
             }
@@ -186,31 +192,53 @@ public class TemplateFactResolver {
             LegalWorkspace workspace,
             ExtractedFacts facts,
             ExtractedFactsDTO ruleFacts,
-            DraftingContext draftingContext
+            DraftingContext draftingContext,
+            TemplateManifest manifest
     ) {
         return switch (sourceKey) {
             case "currentDate" -> LocalDate.now().format(DATE_FORMATTER);
 
             case "perspectiveClient.name" -> {
+                if (workspace.getClientName() != null && !workspace.getClientName().isBlank()
+                        && (!isAccusedDefenseCriminalTemplate(manifest) || !looksLikeGovernmentBody(workspace.getClientName()))) {
+                    yield workspace.getClientName().trim();
+                }
                 if (workspace.getPartyPerspective() == PartyPerspective.OPPOSITE_PARTY_RESPONDENT) {
                     if (facts != null && facts.oppositeParties() != null && !facts.oppositeParties().isEmpty()) {
-                        yield facts.oppositeParties().get(0).name();
+                        for (PartyEntity op : facts.oppositeParties()) {
+                            if (op.name() != null && !op.name().isBlank()
+                                    && (!isAccusedDefenseCriminalTemplate(manifest) || !looksLikeGovernmentBody(op.name()))) {
+                                yield op.name();
+                            }
+                        }
                     }
                     yield null;
                 } else {
                     if (facts != null && facts.claimant() != null && facts.claimant().name() != null) {
                         yield facts.claimant().name();
                     }
-                    yield workspace.getClientName();
+                    yield null;
                 }
             }
 
             case "perspectiveOpposite.name" -> {
                 if (workspace.getPartyPerspective() == PartyPerspective.OPPOSITE_PARTY_RESPONDENT) {
-                    if (facts != null && facts.claimant() != null && facts.claimant().name() != null) {
-                        yield facts.claimant().name();
+                    if (facts != null && facts.claimant() != null && facts.claimant().name() != null
+                            && !facts.claimant().name().isBlank()) {
+                        String claimantName = facts.claimant().name().trim();
+                        if (!isAccusedDefenseCriminalTemplate(manifest) || looksLikeGovernmentBody(claimantName)
+                                || facts.claimant().role() == EntityRole.GOVERNMENT_BODY) {
+                            yield claimantName;
+                        }
                     }
-                    yield null;
+                    if (isAccusedDefenseCriminalTemplate(manifest)) {
+                        String extractedState = extractProsecutingState(workspace, facts, draftingContext);
+                        if (extractedState != null) {
+                            yield extractedState;
+                        }
+                        yield null;
+                    }
+                    yield facts != null && facts.claimant() != null ? facts.claimant().name() : null;
                 } else {
                     if (facts != null && facts.oppositeParties() != null && !facts.oppositeParties().isEmpty()) {
                         yield facts.oppositeParties().get(0).name();
@@ -220,6 +248,10 @@ public class TemplateFactResolver {
             }
 
             case "claimant.name" -> {
+                if (workspace.getPartyPerspective() != PartyPerspective.OPPOSITE_PARTY_RESPONDENT
+                        && workspace.getClientName() != null && !workspace.getClientName().isBlank()) {
+                    yield workspace.getClientName().trim();
+                }
                 if (facts != null && facts.claimant() != null && facts.claimant().name() != null) {
                     yield facts.claimant().name();
                 }
@@ -291,9 +323,19 @@ public class TemplateFactResolver {
                 yield null;
             }
 
-            case "targetForum.forumName" -> {
-                if (draftingContext != null && draftingContext.targetForum() != null) {
-                    yield draftingContext.targetForum().forumName();
+            case "targetForum.forumName", "courtName" -> {
+                if (workspace.getCourtName() != null && !workspace.getCourtName().isBlank()) {
+                    yield workspace.getCourtName().trim();
+                }
+                if (facts != null && facts.courtForum() != null && !facts.courtForum().isBlank()
+                        && !isDomainMismatchedForum(facts.courtForum(), manifest)) {
+                    yield facts.courtForum().trim();
+                }
+                if (draftingContext != null && draftingContext.targetForum() != null
+                        && draftingContext.targetForum().forumName() != null
+                        && !draftingContext.targetForum().forumName().isBlank()
+                        && !isDomainMismatchedForum(draftingContext.targetForum().forumName(), manifest)) {
+                    yield draftingContext.targetForum().forumName().trim();
                 }
                 yield null;
             }
@@ -320,21 +362,6 @@ public class TemplateFactResolver {
                     } else if (pin.sectionNumber() != null) {
                         yield pin.sectionNumber();
                     }
-                }
-                yield null;
-            }
-
-            case "courtName" -> {
-                if (workspace.getCourtName() != null && !workspace.getCourtName().isBlank()) {
-                    yield workspace.getCourtName().trim();
-                }
-                if (facts != null && facts.courtForum() != null && !facts.courtForum().isBlank()) {
-                    yield facts.courtForum().trim();
-                }
-                if (draftingContext != null && draftingContext.targetForum() != null
-                        && draftingContext.targetForum().forumName() != null
-                        && !draftingContext.targetForum().forumName().isBlank()) {
-                    yield draftingContext.targetForum().forumName().trim();
                 }
                 yield null;
             }
@@ -378,5 +405,56 @@ public class TemplateFactResolver {
 
             default -> null;
         };
+    }
+
+    private static boolean looksLikeGovernmentBody(String name) {
+        if (name == null || name.isBlank()) {
+            return false;
+        }
+        String lower = name.toLowerCase(Locale.ROOT).trim();
+        return lower.startsWith("state of ")
+                || lower.equals("state")
+                || lower.contains("union of india")
+                || lower.contains("central bureau of investigation")
+                || lower.equals("cbi")
+                || lower.contains("enforcement directorate")
+                || lower.contains("narcotics control bureau")
+                || lower.contains("state govt")
+                || lower.contains("government of ");
+    }
+
+    private static boolean isDomainMismatchedForum(String forumName, TemplateManifest manifest) {
+        if (forumName == null || manifest == null) {
+            return false;
+        }
+        if (manifest.primaryDomain() == LegalDomain.CRIMINAL) {
+            String lower = forumName.toLowerCase(Locale.ROOT);
+            return lower.contains("appropriate civil court") || lower.contains("civil judge");
+        }
+        return false;
+    }
+
+    private static final Pattern PROSECUTING_STATE_PATTERN = Pattern.compile(
+            "(?i)\\b(State\\s+of\\s+(?:Andhra\\s+Pradesh|Arunachal\\s+Pradesh|Assam|Bihar|Chhattisgarh|Goa|Gujarat|Haryana|Himachal\\s+Pradesh|Jharkhand|Karnataka|Kerala|Madhya\\s+Pradesh|Maharashtra|Manipur|Meghalaya|Mizoram|Nagaland|Odisha|Punjab|Rajasthan|Sikkim|Tamil\\s+Nadu|Telangana|Tripura|Uttar\\s+Pradesh|Uttarakhand|West\\s+Bengal|NCT\\s+of\\s+Delhi|Delhi)|Union\\s+of\\s+India)\\b"
+    );
+
+    private static String extractProsecutingState(
+            LegalWorkspace workspace,
+            ExtractedFacts facts,
+            DraftingContext draftingContext
+    ) {
+        List<String> sources = new ArrayList<>();
+        if (workspace.getTitle() != null) sources.add(workspace.getTitle());
+        if (draftingContext != null && draftingContext.userNarrative() != null) sources.add(draftingContext.userNarrative());
+        if (facts != null && facts.factualAnomalies() != null) sources.addAll(facts.factualAnomalies());
+        if (facts != null && facts.policeStation() != null) sources.add(facts.policeStation());
+        for (String src : sources) {
+            if (src == null || src.isBlank()) continue;
+            var m = PROSECUTING_STATE_PATTERN.matcher(src);
+            if (m.find()) {
+                return m.group(1).trim();
+            }
+        }
+        return null;
     }
 }

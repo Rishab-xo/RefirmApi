@@ -172,6 +172,8 @@ class DraftBlockCommandServiceTest {
         assertNotNull(zeroHits.message());
         verifyNoInteractions(chatClient);
 
+        draft.setVerificationReport(new com.app.refirm.templates.domain.DraftVerificationReport(
+                0, List.of(), 0, List.of(), List.of(), List.of(), java.time.Instant.now(), List.of(), List.of(), "PLAN-KEEP"));
         // 2. Verified saved + SC search (excludes OVERRULED / POTENTIALLY_OVERRULED, sanitizes ABSTAINED/FOLLOWED)
         WorkspaceSavedAuthority savedGood = new WorkspaceSavedAuthority(workspaceId, clerkUserId, "auth_satender", "Satender Kumar Antil v. CBI", "(2022) 10 SCC 51");
         when(savedAuthorityRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtDesc(workspaceId, clerkUserId))
@@ -219,6 +221,8 @@ class DraftBlockCommandServiceTest {
         assertEquals("GOOD_LAW", applied.insertedCitations().get(0).goodLawStatus());
         assertFalse(applied.toString().contains("ABSTAINED"));
         assertFalse(applied.toString().contains("FOLLOWED"));
+        // Audit P1#1: manual/command edits must preserve the stored strategy plan
+        assertEquals("PLAN-KEEP", draft.getVerificationReport().strategyPlan());
     }
 
     @Test

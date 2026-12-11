@@ -84,5 +84,7 @@
       "title": "Prayer for Prerogative Writ & Interim Stay",
       "draftingInstruction": "Draft prayer for Writ of Certiorari quashing impugned decision, Writ of Mandamus directing statutory action, and ad-interim stay on adverse proceedings."
     }
-  ]
+  ],
+  "annexurePrefix": "P-",
+  "forumTier": "HIGH_COURT"
 }

@@ -90,5 +90,7 @@
       "title": "Prayer for Pre-Arrest Bail & Interim Protection",
       "draftingInstruction": "Draft formal prayer seeking Anticipatory Bail under Section 482 BNSS directing the Investigating Officer / SHO (PS {{FACT:police_station}}) to release the Applicant on bail in the event of arrest in FIR No. {{FACT:fir_number}}, along with ad-interim pre-arrest protection during pendency of this application and standard cooperation undertakings."
     }
-  ]
+  ],
+  "annexurePrefix": "P-",
+  "forumTier": "HIGH_COURT"
 }

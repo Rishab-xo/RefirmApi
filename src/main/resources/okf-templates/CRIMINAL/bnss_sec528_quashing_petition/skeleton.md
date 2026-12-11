@@ -20,21 +20,23 @@
 
 **THE PETITIONER MOST RESPECTFULLY SHOWETH:**
 
-1. **Impugned Proceedings & Factual Background:**  
+### IMPUGNED PROCEEDINGS & FACTUAL BACKGROUND
 {{AI_BLOCK:procedural_history_and_impugned_proceedings}}
 
-2. **Grounds for Invoking Inherent Powers:**  
+### GROUNDS FOR INVOKING INHERENT POWERS
 {{AI_BLOCK:grounds_of_manifest_abuse_and_civil_nature}}
 
-3. **Prayer & Interim Relief:**  
+### PRAYER & INTERIM RELIEF
 {{AI_BLOCK:quashing_prayer_and_interim_stay}}
+
+**Non-Filing Declaration:** That no other similar petition under Section 528 BNSS (or erstwhile Section 482 CrPC) or writ petition seeking quashing of the impugned FIR/proceedings has been filed or is pending before this Hon'ble Court or the Hon'ble Supreme Court of India.
 
 **Place:** {{FACT:seat_city}}  
 **Date:** {{FACT:petition_date}}
 
 ___________________________  
 **PETITIONER**  
-Through Counsel
+Filed Through: Advocate for the Petitioner (Enrolment No.: ________)
 
 ---
 

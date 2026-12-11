@@ -87,6 +87,9 @@ public class OkfStatuteRetrieverAdapter implements StatuteRetriever {
                     Optional<StatuteRule> ruleOpt = statuteRegistry.getRule(statuteName);
                     if (ruleOpt.isPresent()) {
                         StatuteRule rule = ruleOpt.get();
+                        if (rule.isRepealed()) {
+                            continue;
+                        }
                         if (limitationMonths == null && rule.statutoryPreconditions() != null 
                                 && rule.statutoryPreconditions().statuteOfLimitationsMonths() != null) {
                             limitationMonths = rule.statutoryPreconditions().statuteOfLimitationsMonths();

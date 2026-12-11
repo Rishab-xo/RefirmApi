@@ -76,5 +76,7 @@
       "title": "Prayer for Dismissal / Rejection of Claim",
       "draftingInstruction": "Draft formal prayer to dismiss the maintenance application with costs, or alternatively cap any nominal support strictly in accordance with Rajnesh v. Neha principles."
     }
-  ]
+  ],
+  "annexurePrefix": "R-",
+  "forumTier": "MAGISTRATE_SESSIONS"
 }

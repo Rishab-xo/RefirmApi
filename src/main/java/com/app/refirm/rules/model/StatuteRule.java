@@ -36,5 +36,30 @@ public record StatuteRule(
         PecuniaryJurisdiction pecuniaryJurisdiction,
         JurisdictionalRouting jurisdictionalRouting,
         StatutoryPreconditions statutoryPreconditions,
-        List<String> nonObstanteOverrides
-) {}
+        List<String> nonObstanteOverrides,
+        String statuteStatus,
+        String effectiveNote
+) {
+    public StatuteRule {
+        if (statuteStatus == null || statuteStatus.isBlank()) {
+            statuteStatus = "ACTIVE";
+        }
+    }
+
+    public StatuteRule(
+            String statuteName,
+            String territorialExtent,
+            ApplicationScope application,
+            PecuniaryJurisdiction pecuniaryJurisdiction,
+            JurisdictionalRouting jurisdictionalRouting,
+            StatutoryPreconditions statutoryPreconditions,
+            List<String> nonObstanteOverrides
+    ) {
+        this(statuteName, territorialExtent, application, pecuniaryJurisdiction, jurisdictionalRouting,
+                statutoryPreconditions, nonObstanteOverrides, "ACTIVE", null);
+    }
+
+    public boolean isRepealed() {
+        return "REPEALED".equalsIgnoreCase(statuteStatus);
+    }
+}
