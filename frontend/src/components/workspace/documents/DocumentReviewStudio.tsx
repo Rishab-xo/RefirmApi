@@ -83,25 +83,25 @@ export function DocumentReviewStudio({
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
-      <div className="border-b border-gray-200 bg-gray-50 px-4 py-2 lg:hidden">
+      <div className="border-b border-gray-200 bg-gray-50 px-3 py-1.5 xl:hidden">
         <TabList label="Review panes" className="w-full">
           <Tab
             selected={mobilePane === 'DOC'}
-            className="flex-1"
+            className="flex-1 text-xs"
             onClick={() => setMobilePane('DOC')}
           >
             Document
           </Tab>
           <Tab
             selected={mobilePane === 'CHAT'}
-            className="flex-1"
+            className="flex-1 text-xs"
             onClick={() => setMobilePane('CHAT')}
           >
             Ask
           </Tab>
           <Tab
             selected={mobilePane === 'INSIGHTS'}
-            className="flex-1"
+            className="flex-1 text-xs"
             onClick={() => setMobilePane('INSIGHTS')}
           >
             Insights
@@ -109,10 +109,10 @@ export function DocumentReviewStudio({
         </TabList>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[300px_minmax(0,1fr)_320px]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden xl:grid-cols-[260px_minmax(0,1fr)_280px] 2xl:grid-cols-[290px_minmax(0,1fr)_320px]">
         <div
           className={cn(
-            'min-h-0 flex-col overflow-hidden border-gray-200 lg:flex lg:border-r',
+            'min-h-0 flex-col overflow-hidden border-gray-200 xl:flex xl:border-r',
             mobilePane === 'CHAT' ? 'flex' : 'hidden',
           )}
         >
@@ -122,7 +122,7 @@ export function DocumentReviewStudio({
         {/* ─── CENTER: EXTRACTED TEXT ─── */}
         <section
           className={cn(
-            'min-h-0 flex-col overflow-hidden bg-gray-50 lg:flex',
+            'min-h-0 flex-col overflow-hidden bg-gray-50 xl:flex',
             mobilePane === 'DOC' ? 'flex' : 'hidden',
           )}
           aria-label="Document text"
@@ -219,7 +219,7 @@ export function DocumentReviewStudio({
         {/* ─── RIGHT: INSIGHTS ─── */}
         <aside
           className={cn(
-            'min-h-0 flex-col overflow-y-auto border-gray-200 bg-white lg:flex lg:border-l',
+            'min-h-0 flex-col overflow-y-auto border-gray-200 bg-white xl:flex xl:border-l',
             mobilePane === 'INSIGHTS' ? 'flex' : 'hidden',
           )}
           aria-label="Document insights"

@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Save,
   Settings2,
+  SlidersHorizontal,
   Sparkles,
   Upload,
 } from 'lucide-react';
@@ -132,6 +133,122 @@ export function TopActionBar({
   const effectiveSaveStatus: SaveStatus =
     saveStatus ?? (isSaving ? 'saving' : isDirty ? 'unsaved' : 'saved');
   const aiPanelActive = activeRightPanel === 'ai' || askAiOpen;
+
+  const toolItems: DropdownMenuItem[] = [
+    ...(onToggleOutline
+      ? [
+          {
+            key: 'outline',
+            label: (
+              <span className="inline-flex w-full items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2">
+                  <ListTree size={14} className="text-[#963417]" aria-hidden="true" />
+                  <span>Document Outline</span>
+                </span>
+                {outlineOpen && <Check size={13} className="text-[#963417]" aria-hidden="true" />}
+              </span>
+            ),
+            selected: outlineOpen,
+            onSelect: onToggleOutline,
+          },
+        ]
+      : []),
+    ...(onOpenPageSetup
+      ? [
+          {
+            key: 'page-setup',
+            label: (
+              <span className="inline-flex items-center gap-2">
+                <Settings2 size={14} className="text-[#3A3A3A]" aria-hidden="true" />
+                <span>Page Setup &amp; Headers</span>
+              </span>
+            ),
+            onSelect: onOpenPageSetup,
+          },
+        ]
+      : []),
+    ...(onImport
+      ? [
+          {
+            key: 'import-docx',
+            label: (
+              <span className="inline-flex items-center gap-2">
+                <Upload size={14} className="text-[#3A3A3A]" aria-hidden="true" />
+                <span>{isImporting ? 'Importing…' : 'Import Word (.docx)'}</span>
+              </span>
+            ),
+            onSelect: onImport,
+          },
+        ]
+      : []),
+    ...(onToggleRightPanel
+      ? [
+          {
+            key: 'bundle',
+            label: (
+              <span className="inline-flex w-full items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2">
+                  <MatterDossierIcon size={14} className="text-[#963417]" aria-hidden="true" />
+                  <span>Case Bundle</span>
+                </span>
+                {caseBundleCount > 0 && (
+                  <span className="rounded-full bg-[#963417]/12 px-1.5 py-0.5 text-[10px] font-bold text-[#963417] tabular-nums">
+                    {caseBundleCount}
+                  </span>
+                )}
+              </span>
+            ),
+            selected: activeRightPanel === 'bundle',
+            onSelect: () => onToggleRightPanel('bundle'),
+          },
+          {
+            key: 'history',
+            label: (
+              <span className="inline-flex w-full items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2">
+                  <History size={14} className="text-[#3A3A3A]" aria-hidden="true" />
+                  <span>Version History</span>
+                </span>
+                {versionCount > 0 && (
+                  <span className="rounded-full bg-[#E7E7E4] px-1.5 py-0.5 text-[10px] font-bold text-[#232323] tabular-nums">
+                    {versionCount}
+                  </span>
+                )}
+              </span>
+            ),
+            selected: activeRightPanel === 'history',
+            onSelect: () => onToggleRightPanel('history'),
+          },
+          {
+            key: 'comments',
+            label: (
+              <span className="inline-flex w-full items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2">
+                  <MessageSquare size={14} className="text-[#3A3A3A]" aria-hidden="true" />
+                  <span>Comments</span>
+                </span>
+                {openCommentCount > 0 && (
+                  <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 tabular-nums">
+                    {openCommentCount}
+                  </span>
+                )}
+              </span>
+            ),
+            selected: activeRightPanel === 'comments',
+            onSelect: () => onToggleRightPanel('comments'),
+          },
+        ]
+      : []),
+  ];
+
+  const toolsBadgeCount =
+    (activeRightPanel === 'bundle' ||
+    activeRightPanel === 'history' ||
+    activeRightPanel === 'comments' ||
+    outlineOpen
+      ? 1
+      : 0) + openCommentCount;
+
   const exportItems: DropdownMenuItem[] = [
     ...(onExportDocx
       ? [
@@ -178,8 +295,8 @@ export function TopActionBar({
     ...(extraExportItems ?? []),
   ];
   return (
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E4]/85 bg-white px-3 py-2.5 sm:px-5">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E4]/85 bg-white px-3 py-1.5 sm:px-4">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
         {onBack && (
           <Button variant="ghost" size="sm" onClick={onBack} aria-label="Back to drafts">
             <ArrowLeft size={15} aria-hidden="true" />
@@ -196,15 +313,15 @@ export function TopActionBar({
               value={title}
               onChange={(event) => onTitleChange(event.target.value)}
               placeholder="Untitled Document"
-              className="w-full min-w-0 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-[15px] font-semibold text-[#111110] outline-none hover:border-[#E7E7E4] focus:border-[#D4D3CE] focus:bg-[#FAF9F6]"
+              className="w-full min-w-0 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-semibold text-[#111110] outline-none hover:border-[#E7E7E4] focus:border-[#D4D3CE] focus:bg-[#FAF9F6] sm:text-[15px]"
             />
           ) : (
-            <h2 className="truncate px-1 text-[15px] font-semibold text-[#111110]">
+            <h2 className="truncate px-1 text-sm font-semibold text-[#111110] sm:text-[15px]">
               {title || 'Untitled Document'}
             </h2>
           )}
-          <p className="flex items-center gap-1 truncate px-1.5 text-[11.5px] text-[#3A3A3A]/65">
-            <span>Legal Document ·</span>
+          <p className="flex items-center gap-1 truncate px-1.5 text-[11px] text-[#3A3A3A]/65">
+            <span className="hidden sm:inline">Legal Document ·</span>
             {effectiveSaveStatus === 'error' ? (
               <button
                 type="button"
@@ -330,16 +447,23 @@ export function TopActionBar({
             aria-pressed={outlineOpen}
             title="Toggle Document Outline"
             onClick={onToggleOutline}
+            className="hidden 2xl:inline-flex"
           >
             <ListTree size={14} aria-hidden="true" />
-            <span className="hidden md:inline">Outline</span>
+            <span>Outline</span>
           </Button>
         )}
 
         {onOpenPageSetup && (
-          <Button variant="ghost" size="sm" title="Page Setup & Headers" onClick={onOpenPageSetup}>
+          <Button
+            variant="ghost"
+            size="sm"
+            title="Page Setup & Headers"
+            onClick={onOpenPageSetup}
+            className="hidden 2xl:inline-flex"
+          >
             <Settings2 size={14} aria-hidden="true" />
-            <span className="hidden xl:inline">Page Setup</span>
+            <span>Page Setup</span>
           </Button>
         )}
 
@@ -352,13 +476,14 @@ export function TopActionBar({
             disabled={isImporting}
             title="Import Word (.docx)"
             onClick={onImport}
+            className="hidden 2xl:inline-flex"
           >
             {isImporting ? (
               <Loader2 size={14} className="animate-spin" aria-hidden="true" />
             ) : (
               <Upload size={14} aria-hidden="true" />
             )}
-            <span className="hidden md:inline">{isImporting ? 'Importing…' : 'Import'}</span>
+            <span>{isImporting ? 'Importing…' : 'Import'}</span>
           </Button>
         )}
 
@@ -373,7 +498,7 @@ export function TopActionBar({
                 ) : (
                   <Download size={14} aria-hidden="true" />
                 )}
-                <span className="hidden md:inline">{isExporting ? 'Exporting…' : 'Export'}</span>
+                <span className="hidden sm:inline">{isExporting ? 'Exporting…' : 'Export'}</span>
                 <ChevronDown size={13} aria-hidden="true" />
               </>
             }
@@ -389,13 +514,36 @@ export function TopActionBar({
           onExport && (
             <Button variant="secondary" size="sm" title="Export document" onClick={onExport}>
               <Download size={14} aria-hidden="true" />
-              <span className="hidden md:inline">Export</span>
+              <span className="hidden sm:inline">Export</span>
             </Button>
           )
         )}
 
+        {toolItems.length > 0 && (
+          <DropdownMenu
+            wrapperClassName="relative 2xl:hidden"
+            triggerLabel="Document tools and panels"
+            trigger={
+              <>
+                <SlidersHorizontal size={14} aria-hidden="true" />
+                <span className="hidden sm:inline">Tools</span>
+                {toolsBadgeCount > 0 && (
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#963417]/12 px-1 text-[10px] font-bold text-[#963417] tabular-nums">
+                    {toolsBadgeCount}
+                  </span>
+                )}
+                <ChevronDown size={12} aria-hidden="true" />
+              </>
+            }
+            triggerClassName="btn btn-ghost btn-sm"
+            menuClassName="absolute top-[calc(100%+6px)] right-0 z-50 min-w-[230px] max-w-[calc(100vw-24px)] rounded-xl border border-[#E7E7E4] bg-white p-1.5 shadow-lg"
+            itemClassName="flex w-full items-center rounded-md px-3 py-2 text-left text-[13px] font-medium text-[#111110] hover:bg-[#FAF8F5]"
+            items={toolItems}
+          />
+        )}
+
         {onToggleRightPanel && (
-          <>
+          <div className="hidden 2xl:flex 2xl:items-center 2xl:gap-1.5">
             <Button
               variant={activeRightPanel === 'bundle' ? 'primary' : 'ghost'}
               size="sm"
@@ -404,7 +552,7 @@ export function TopActionBar({
               onClick={() => onToggleRightPanel('bundle')}
             >
               <MatterDossierIcon size={14} aria-hidden="true" />
-              <span className="hidden lg:inline">Case Bundle</span>
+              <span>Case Bundle</span>
               {caseBundleCount > 0 && (
                 <span
                   className={cn(
@@ -427,7 +575,7 @@ export function TopActionBar({
               onClick={() => onToggleRightPanel('history')}
             >
               <History size={14} aria-hidden="true" />
-              <span className="hidden xl:inline">History</span>
+              <span>History</span>
               {versionCount > 0 && (
                 <span
                   className={cn(
@@ -450,7 +598,7 @@ export function TopActionBar({
               onClick={() => onToggleRightPanel('comments')}
             >
               <MessageSquare size={14} aria-hidden="true" />
-              <span className="hidden lg:inline">Comments</span>
+              <span>Comments</span>
               {openCommentCount > 0 && (
                 <span
                   className={cn(
@@ -464,7 +612,7 @@ export function TopActionBar({
                 </span>
               )}
             </Button>
-          </>
+          </div>
         )}
 
         {(onToggleRightPanel || onAskAi) && (

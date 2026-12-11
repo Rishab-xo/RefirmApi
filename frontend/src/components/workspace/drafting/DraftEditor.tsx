@@ -1,6 +1,17 @@
 'use client';
 
-import { Copy, Lock, Send, Sparkles, Unlock } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Lock,
+  PanelLeft,
+  PanelRight,
+  Send,
+  Sparkles,
+  Unlock,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AiProgress } from '@/components/ui/AiProgress';
 import { Badge } from '@/components/ui/Badge';
@@ -84,6 +95,9 @@ export function DraftEditor({
 
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('PARTICULARS');
   const [mobilePane, setMobilePane] = useState<'DOC' | 'CHAT' | 'DETAILS'>('DOC');
+  const [desktopAssistantOpen, setDesktopAssistantOpen] = useState(false);
+  const [desktopDetailsOpen, setDesktopDetailsOpen] = useState(true);
+  const [inlineAiOpen, setInlineAiOpen] = useState(false);
   const [targetBlockKey, setTargetBlockKey] = useState<string | null>(null);
   const activeBlockKey = targetBlockKey ?? aiBlocks[0]?.blockKey ?? null;
   const activeBlockTitle = aiBlocks.find((b) => b.blockKey === activeBlockKey)?.title ?? null;
@@ -288,27 +302,36 @@ export function DraftEditor({
     </Select>
   );
 
+  const desktopGridClass =
+    desktopAssistantOpen && desktopDetailsOpen
+      ? 'xl:grid-cols-[264px_minmax(0,1fr)_292px] 2xl:grid-cols-[280px_minmax(0,1fr)_308px]'
+      : desktopAssistantOpen
+        ? 'xl:grid-cols-[276px_minmax(0,1fr)]'
+        : desktopDetailsOpen
+          ? 'xl:grid-cols-[minmax(0,1fr)_308px]'
+          : 'xl:grid-cols-1';
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="border-b border-gray-200 bg-gray-50 px-4 py-2 lg:hidden">
+      <div className="border-b border-gray-200 bg-gray-50 px-3 py-1.5 xl:hidden">
         <TabList label="Drafting panes" className="w-full">
           <Tab
             selected={mobilePane === 'DOC'}
-            className="flex-1"
+            className="flex-1 text-xs"
             onClick={() => setMobilePane('DOC')}
           >
             Draft
           </Tab>
           <Tab
             selected={mobilePane === 'CHAT'}
-            className="flex-1"
+            className="flex-1 text-xs"
             onClick={() => setMobilePane('CHAT')}
           >
             Assistant
           </Tab>
           <Tab
             selected={mobilePane === 'DETAILS'}
-            className="flex-1"
+            className="flex-1 text-xs"
             onClick={() => setMobilePane('DETAILS')}
           >
             Details
@@ -316,15 +339,31 @@ export function DraftEditor({
         </TabList>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[280px_minmax(0,1fr)_300px]">
+      <div className={cn('grid min-h-0 flex-1 grid-cols-1 overflow-hidden', desktopGridClass)}>
         {/* ─── LEFT: ASSISTANT ─── */}
         <section
           className={cn(
-            'min-h-0 flex-col overflow-hidden border-gray-200 bg-white lg:flex lg:border-r',
+            'min-h-0 flex-col overflow-hidden border-gray-200 bg-white xl:border-r',
             mobilePane === 'CHAT' ? 'flex' : 'hidden',
+            desktopAssistantOpen ? 'xl:flex' : 'xl:hidden',
           )}
           aria-label="Drafting assistant"
         >
+          <div className="hidden items-center justify-between border-b border-gray-200 px-3 py-2 xl:flex">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-900">
+              <Sparkles size={13} className="text-accent-600" aria-hidden="true" />
+              <span>Assistant</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setDesktopAssistantOpen(false)}
+              aria-label="Hide drafting assistant"
+              title="Hide drafting assistant"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          </div>
           <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4" aria-live="polite">
             {messages.length === 0 ? (
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
@@ -409,7 +448,7 @@ export function DraftEditor({
         {/* ─── CENTER: DOCUMENT ─── */}
         <section
           className={cn(
-            'min-h-0 flex-col overflow-hidden bg-gray-50 lg:flex',
+            'min-h-0 flex-col overflow-hidden bg-gray-50 xl:flex',
             mobilePane === 'DOC' ? 'flex' : 'hidden',
           )}
           aria-label="Draft document"
@@ -478,16 +517,42 @@ export function DraftEditor({
             extraRightControls={
               <>
                 <Button
-                  variant={sidebarTab === 'AUTHORITIES' ? 'primary' : 'secondary'}
+                  variant={desktopAssistantOpen ? 'primary' : 'ghost'}
                   size="sm"
-                  aria-pressed={sidebarTab === 'AUTHORITIES'}
+                  className="hidden xl:inline-flex"
+                  aria-pressed={desktopAssistantOpen}
+                  title="Toggle Drafting Assistant"
+                  onClick={() => setDesktopAssistantOpen((open) => !open)}
+                >
+                  <PanelLeft size={14} aria-hidden="true" />
+                  <span className="hidden 2xl:inline">Assistant</span>
+                </Button>
+                <Button
+                  variant={desktopDetailsOpen ? 'primary' : 'ghost'}
+                  size="sm"
+                  className="hidden xl:inline-flex"
+                  aria-pressed={desktopDetailsOpen}
+                  title="Toggle Particulars & Details"
+                  onClick={() => setDesktopDetailsOpen((open) => !open)}
+                >
+                  <PanelRight size={14} aria-hidden="true" />
+                  <span className="hidden 2xl:inline">Details</span>
+                </Button>
+                <Button
+                  variant={
+                    sidebarTab === 'AUTHORITIES' && desktopDetailsOpen ? 'primary' : 'secondary'
+                  }
+                  size="sm"
+                  aria-pressed={sidebarTab === 'AUTHORITIES' && desktopDetailsOpen}
                   onClick={() => {
-                    setSidebarTab(sidebarTab === 'AUTHORITIES' ? 'PARTICULARS' : 'AUTHORITIES');
+                    const nextTab = sidebarTab === 'AUTHORITIES' ? 'PARTICULARS' : 'AUTHORITIES';
+                    setSidebarTab(nextTab);
+                    setDesktopDetailsOpen(true);
                     setMobilePane('DETAILS');
                   }}
                 >
                   <PrecedentScaleIcon size={14} aria-hidden="true" />
-                  <span>Authorities</span>
+                  <span className="hidden sm:inline">Authorities</span>
                 </Button>
                 <Button
                   variant="ghost"
@@ -502,84 +567,116 @@ export function DraftEditor({
               </>
             }
             bannerSlot={
-              <>
-                {activeBlockKey && (
-                  <div className="border-b border-gray-200 bg-white px-4 py-2.5">
-                    <div
-                      className="mb-2 flex flex-wrap items-center gap-1.5"
-                      role="group"
-                      aria-label="AI edit type"
-                    >
-                      {AI_ACTIONS.map((action) => {
-                        const selected = aiAction === action.id;
-                        return (
-                          <button
-                            key={action.id}
-                            type="button"
-                            aria-pressed={selected}
-                            className={cn(
-                              'rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
-                              selected
-                                ? 'border-accent-600 bg-accent-50 font-semibold text-accent-700'
-                                : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50',
-                            )}
-                            onClick={() => setAiAction(action.id)}
+              (activeBlockKey || unpopulatedBlocksCount > 0) && (
+                <div className="border-b border-[#E7E7E4] bg-[#FFF8F4]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-xs sm:px-4">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {unpopulatedBlocksCount > 0 ? (
+                        <>
+                          <span className="inline-flex items-center gap-1.5 font-medium text-[#6B2D17]">
+                            <Sparkles
+                              size={13}
+                              className="shrink-0 text-[#963417]"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {unpopulatedBlocksCount} AI{' '}
+                              {unpopulatedBlocksCount === 1 ? 'section' : 'sections'} ready
+                            </span>
+                          </span>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            disabled={busy !== null}
+                            onClick={() => setPopulateOpen(true)}
                           >
-                            {action.label}
-                          </button>
-                        );
-                      })}
-                      {blockSelector}
+                            Draft AI blocks
+                          </Button>
+                        </>
+                      ) : (
+                        activeBlockTitle && (
+                          <span className="truncate text-[#3A3A3A]/75">
+                            Section: <strong className="text-[#111110]">{activeBlockTitle}</strong>
+                          </span>
+                        )
+                      )}
                     </div>
-                    <form
-                      className="flex items-center gap-2"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        applyInline();
-                      }}
-                    >
-                      <Input
-                        type="text"
-                        className="h-9 flex-1"
-                        placeholder="Enter instructions (e.g. 'Add that he joined on 2 September')..."
-                        aria-label="Edit instructions"
-                        maxLength={MAX_PROMPT_LENGTH}
-                        value={inlineInstruction}
-                        onChange={(event) => setInlineInstruction(event.target.value)}
-                      />
-                      <Button
-                        type="submit"
-                        variant="primary"
-                        size="sm"
-                        disabled={busy !== null || !inlineInstruction.trim()}
-                      >
-                        {busy === 'inline' ? 'Applying…' : 'Apply'}
-                      </Button>
-                    </form>
-                  </div>
-                )}
 
-                {unpopulatedBlocksCount > 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F2D3C2] bg-[#FFF5EF] px-4 py-2 text-xs text-[#6B2D17]">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <Sparkles size={13} className="text-[#963417]" aria-hidden="true" />
-                      <span>
-                        {unpopulatedBlocksCount} AI narrative{' '}
-                        {unpopulatedBlocksCount === 1 ? 'section' : 'sections'} ready to populate
-                        from matter facts.
-                      </span>
-                    </span>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={busy !== null}
-                      onClick={() => setPopulateOpen(true)}
-                    >
-                      Draft AI blocks
-                    </Button>
+                    {activeBlockKey && (
+                      <button
+                        type="button"
+                        aria-expanded={inlineAiOpen}
+                        onClick={() => setInlineAiOpen((open) => !open)}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#E7E7E4] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#111110] transition-colors hover:border-[#963417]/35 hover:text-[#963417]"
+                      >
+                        <Sparkles size={12} className="text-[#963417]" aria-hidden="true" />
+                        <span>Quick AI edit</span>
+                        {inlineAiOpen ? (
+                          <ChevronUp size={12} aria-hidden="true" />
+                        ) : (
+                          <ChevronDown size={12} aria-hidden="true" />
+                        )}
+                      </button>
+                    )}
                   </div>
-                )}
-              </>
+
+                  {activeBlockKey && inlineAiOpen && (
+                    <div className="border-t border-[#E7E7E4]/80 bg-white px-3 py-2 sm:px-4">
+                      <div
+                        className="mb-2 flex flex-wrap items-center gap-1.5"
+                        role="group"
+                        aria-label="AI edit type"
+                      >
+                        {AI_ACTIONS.map((action) => {
+                          const selected = aiAction === action.id;
+                          return (
+                            <button
+                              key={action.id}
+                              type="button"
+                              aria-pressed={selected}
+                              className={cn(
+                                'rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors',
+                                selected
+                                  ? 'border-accent-600 bg-accent-50 font-semibold text-accent-700'
+                                  : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50',
+                              )}
+                              onClick={() => setAiAction(action.id)}
+                            >
+                              {action.label}
+                            </button>
+                          );
+                        })}
+                        {blockSelector}
+                      </div>
+                      <form
+                        className="flex items-center gap-2"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          applyInline();
+                        }}
+                      >
+                        <Input
+                          type="text"
+                          className="h-8 flex-1"
+                          placeholder="Enter instructions (e.g. 'Add that he joined on 2 September')..."
+                          aria-label="Edit instructions"
+                          maxLength={MAX_PROMPT_LENGTH}
+                          value={inlineInstruction}
+                          onChange={(event) => setInlineInstruction(event.target.value)}
+                        />
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          size="sm"
+                          disabled={busy !== null || !inlineInstruction.trim()}
+                        >
+                          {busy === 'inline' ? 'Applying…' : 'Apply'}
+                        </Button>
+                      </form>
+                    </div>
+                  )}
+                </div>
+              )
             }
           />
         </section>
@@ -587,13 +684,14 @@ export function DraftEditor({
         {/* ─── RIGHT: SIDEBAR ─── */}
         <aside
           className={cn(
-            'min-h-0 flex-col overflow-hidden border-gray-200 bg-white lg:flex lg:border-l',
+            'min-h-0 flex-col overflow-hidden border-gray-200 bg-white xl:border-l',
             mobilePane === 'DETAILS' ? 'flex' : 'hidden',
+            desktopDetailsOpen ? 'xl:flex' : 'xl:hidden',
           )}
           aria-label="Draft details"
         >
-          <div className="border-b border-gray-200 p-3">
-            <TabList label="Draft sidebar" className="w-full">
+          <div className="border-b border-gray-200 p-2">
+            <TabList label="Draft sidebar" className="w-full gap-1">
               {(
                 [
                   ['PARTICULARS', `Particulars (${manifest?.particulars.length ?? 0})`],
@@ -604,10 +702,10 @@ export function DraftEditor({
                 <Tab
                   key={id}
                   selected={sidebarTab === id}
-                  className="flex-1 text-xs"
+                  className="min-w-0 flex-1 justify-center truncate px-1.5 text-[11px]"
                   onClick={() => setSidebarTab(id)}
                 >
-                  {label}
+                  <span className="truncate">{label}</span>
                 </Tab>
               ))}
             </TabList>

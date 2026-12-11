@@ -230,7 +230,7 @@ export function ArgumentsStudio({
       <div
         className={cn(
           'grid min-h-0 flex-1 grid-cols-1 overflow-hidden',
-          showSheetPane && 'lg:grid-cols-[minmax(0,1fr)_440px]',
+          showSheetPane && 'xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_440px]',
         )}
       >
         <section
@@ -458,20 +458,27 @@ export function ArgumentsStudio({
         </section>
 
         {showSheetPane && workspaceId && (
-          <SheetPane
-            workspaceId={workspaceId}
-            sheet={sheet}
-            loading={sheetResource.loading && !sheet}
-            error={sheetResource.error}
-            onReload={sheetResource.reload}
-            onClose={() => onOpenSheet(null)}
-            onUpdated={(updated) => {
-              setLocalSheet(updated);
-              sheets.reload();
-            }}
-            onRegenerate={() => void generateSheet()}
-            isGenerating={isGenerating}
-          />
+          <>
+            <div
+              className="fixed inset-0 z-30 bg-[#111110]/25 backdrop-blur-[1px] xl:hidden"
+              onClick={() => onOpenSheet(null)}
+              aria-hidden="true"
+            />
+            <SheetPane
+              workspaceId={workspaceId}
+              sheet={sheet}
+              loading={sheetResource.loading && !sheet}
+              error={sheetResource.error}
+              onReload={sheetResource.reload}
+              onClose={() => onOpenSheet(null)}
+              onUpdated={(updated) => {
+                setLocalSheet(updated);
+                sheets.reload();
+              }}
+              onRegenerate={() => void generateSheet()}
+              isGenerating={isGenerating}
+            />
+          </>
         )}
       </div>
     </div>
@@ -591,7 +598,7 @@ function SheetPane({
 
   return (
     <aside
-      className="flex min-h-0 flex-col border-t border-[#E7E7E4] bg-[#FAF9F6] lg:border-t-0 lg:border-l"
+      className="fixed inset-y-0 right-0 z-40 flex min-h-0 w-[min(440px,100vw)] flex-col border-l border-[#E7E7E4] bg-[#FAF9F6] shadow-2xl xl:static xl:z-auto xl:w-auto xl:shadow-none"
       aria-label="Courtroom argument sheet"
     >
       <div className="flex items-center justify-between gap-2 border-b border-[#E7E7E4] bg-white px-4 py-3">

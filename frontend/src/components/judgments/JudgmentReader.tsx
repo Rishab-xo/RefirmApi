@@ -134,9 +134,9 @@ export function JudgmentReader({ authorityId, initialAnchor }: JudgmentReaderPro
             )}
           </header>
 
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+          <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_400px]">
             <aside
-              className="card order-1 flex flex-col gap-4 p-4 sm:p-6 lg:sticky lg:top-20 lg:order-2 lg:max-h-[calc(100dvh-104px)] lg:overflow-y-auto"
+              className="card order-1 flex flex-col gap-4 p-4 sm:p-6 xl:sticky xl:top-20 xl:order-2 xl:max-h-[calc(100dvh-104px)] xl:overflow-y-auto"
               aria-label="Related authorities and IRAC brief"
             >
               <TabList label="Judgment side panel" className="w-full">
@@ -173,7 +173,7 @@ export function JudgmentReader({ authorityId, initialAnchor }: JudgmentReaderPro
               </div>
             </aside>
 
-            <section className="order-2 min-w-0 lg:order-1" aria-label="Judgment full text">
+            <section className="order-2 min-w-0 xl:order-1" aria-label="Judgment full text">
               <div className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-wider text-gray-500 uppercase">
                 <BookOpen size={14} aria-hidden="true" />
                 <span>Full Judgment Text ({judgment.fullTextPages.length} Pages)</span>
