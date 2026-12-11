@@ -423,7 +423,8 @@ public class DraftBlockCommandService {
                     Instant.now(),
                     carryOverIncompleteSections(prev, existing.aiBlockKey()),
                     List.copyOf(allUnverifiedAuthorities),
-                    prev != null ? prev.strategyPlan() : null
+                    prev != null ? prev.strategyPlan() : null,
+                    prev != null ? prev.readyToWeaveAuthorityIds() : List.of()
             ));
         }
 

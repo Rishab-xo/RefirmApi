@@ -35,7 +35,7 @@ public class AuthorityFirewallSanitizer {
     private static final String TRAILING_REPORTER_REGEX =
             "(?:\\s*,?\\s*(?:"
                     + "(?:\\[\\d{4}\\]|\\(\\d{4}\\))\\s*\\d+\\s*(?:S\\.?C\\.?R\\.?|S\\.?C\\.?C\\.?|S\\.?C\\.?A\\.?L\\.?E\\.?|Cr\\.?L\\.?J\\.?|A\\.?I\\.?R\\.?)\\s*\\d+"
-                    + "|\\d{4}\\s+INSC\\s+\\d+"
+                    + "|(?:\\[\\d{4}\\]|\\(\\d{4}\\)|\\d{4})\\s+(?:INSC|SCC\\s+OnLine\\s+[A-Za-z]+|LiveLaw\\s*\\([A-Za-z]+\\))\\s+\\d+"
                     + "|AIR\\s+\\d{4}\\s+[A-Z.]+\\s+\\d+"
                     + "|\\(\\d{4}\\)"
                     + "))";
@@ -47,13 +47,13 @@ public class AuthorityFirewallSanitizer {
                     + PARTY_TOKEN + "(?:\\s+(?:" + PARTY_TOKEN + "|" + RIGHT_CONNECTOR + ")){0,8}"
                     + "(?i:" + TRAILING_REPORTER_REGEX + ")?"
                     + "|(?i:(?:\\[\\d{4}\\]|\\(\\d{4}\\))\\s*\\d+\\s*(?:S\\.?C\\.?R\\.?|S\\.?C\\.?C\\.?|S\\.?C\\.?A\\.?L\\.?E\\.?|Cr\\.?L\\.?J\\.?|A\\.?I\\.?R\\.?)\\s*\\d+"
-                    + "|\\bAIR\\s+\\d{4}\\s+[A-Z.]+\\s+\\d+\\b"
-                    + "|\\b\\d{4}\\s+INSC\\s+\\d+\\b)"
+                    + "|(?:\\[\\d{4}\\]|\\(\\d{4}\\)|\\d{4})\\s+(?:INSC|SCC\\s+OnLine\\s+[A-Za-z]+|LiveLaw\\s*\\([A-Za-z]+\\))\\s+\\d+"
+                    + "|\\bAIR\\s+\\d{4}\\s+[A-Z.]+\\s+\\d+\\b)"
                     + ")"
     );
     private static final Pattern REPORTER_TOKEN_EXTRACT = Pattern.compile(
             "(?:\\[\\d{4}\\]|\\(\\d{4}\\))\\s*\\d+\\s*(?:S\\.?C\\.?R\\.?|S\\.?C\\.?C\\.?|S\\.?C\\.?A\\.?L\\.?E\\.?|Cr\\.?L\\.?J\\.?|A\\.?I\\.?R\\.?)\\s*\\d+"
-                    + "|\\b\\d{4}\\s+INSC\\s+\\d+\\b"
+                    + "|(?:\\[\\d{4}\\]|\\(\\d{4}\\)|\\b\\d{4})\\s+(?:INSC|SCC\\s+OnLine\\s+[A-Za-z]+|LiveLaw\\s*\\([A-Za-z]+\\))\\s+\\d+\\b"
                     + "|\\bAIR\\s+\\d{4}\\s+[A-Z.]+\\s+\\d+\\b",
             Pattern.CASE_INSENSITIVE
     );

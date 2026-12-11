@@ -562,16 +562,22 @@ public class WorkspaceUploadedPrecedentProvider implements PrecedentAuthorityPro
             }
 
             seenIds.add(authId);
+            boolean isCounselSupplied = authId.startsWith("counsel:");
             String title = sa.getCaseTitle() != null && !sa.getCaseTitle().isBlank() ? sa.getCaseTitle() : authId;
             String citationText = sa.getPrimaryCitation() != null && !sa.getPrimaryCitation().isBlank()
                     ? title + " (" + sa.getPrimaryCitation() + ")"
                     : title;
+            String customRatio = (isCounselSupplied
+                    && workspace.getLatestDraftingContext() != null
+                    && workspace.getLatestDraftingContext().counselAuthorityRatios() != null)
+                    ? workspace.getLatestDraftingContext().counselAuthorityRatios().getOrDefault(authId, "Counsel-supplied authority")
+                    : (isCounselSupplied ? "Counsel-supplied authority" : "[Saved Authority]");
             verifiedList.add(new VerifiedPrecedentAuthority(
                     authId,
                     citationText,
                     List.of(),
-                    "[Saved Authority]",
-                    "SAVED_AUTHORITY",
+                    customRatio,
+                    isCounselSupplied ? "COUNSEL_SUPPLIED" : "SAVED_AUTHORITY",
                     null,
                     0
             ));

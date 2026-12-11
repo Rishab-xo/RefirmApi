@@ -165,6 +165,8 @@ class SinglePassTerraDraftingTest {
         ), List.of("Excluded OVERRULED pinned authority: Old Overruled Case")));
 
         HybridTemplateDraftService service = createService(true);
+        // This test asserts the optional auto-retrieved group, so it opts in explicitly (production default is false).
+        service.setIncludeOptionalAutoPrecedents(true);
         WorkspaceDraft draft = service.initializeDraft(workspaceId, clerkUserId, "bnss_sec483_regular_bail", Map.of());
         draft.setDraftId(draftId);
         when(draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserIdForUpdate(draftId, workspaceId, clerkUserId))

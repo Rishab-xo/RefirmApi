@@ -182,10 +182,16 @@ public class HybridTemplateDraftService {
      * each bounded by the reasoning client's read timeout).
      */
     private long stalePopulatingMinutes = 20;
+    private boolean includeOptionalAutoPrecedents = false;
 
     @Value("${refirm.drafting.stale-populating-minutes:20}")
     void setStalePopulatingMinutes(long minutes) {
         this.stalePopulatingMinutes = minutes > 0 ? minutes : 20;
+    }
+
+    @Value("${app.drafting.include-optional-auto-precedents:false}")
+    public void setIncludeOptionalAutoPrecedents(boolean includeOptionalAutoPrecedents) {
+        this.includeOptionalAutoPrecedents = includeOptionalAutoPrecedents;
     }
 
     @Autowired
@@ -1285,6 +1291,7 @@ public class HybridTemplateDraftService {
             finalDraft.setPopulationError(null);
             finalDraft.setSourceFactLedgerVersion(grounding.factLedgerVersion());
             finalDraft.setSourceArgumentSheetVersion(grounding.argumentSheetVersion());
+            DraftVerificationReport prevReport = finalDraft.getVerificationReport();
             finalDraft.setVerificationReport(new DraftVerificationReport(
                     strippedCitations.size(),
                     List.copyOf(strippedCitations),
@@ -1295,7 +1302,8 @@ public class HybridTemplateDraftService {
                     Instant.now(),
                     List.copyOf(incompleteSections),
                     List.copyOf(unverifiedAuthoritiesFlagged),
-                    strategyPlan
+                    strategyPlan,
+                    prevReport != null ? prevReport.readyToWeaveAuthorityIds() : List.of()
             ));
             finalDraft.setVersion(finalDraft.getVersion() + 1);
             finalDraft.setUpdatedAt(Instant.now());
@@ -1425,7 +1433,18 @@ public class HybridTemplateDraftService {
             );
             if (resolution != null) {
                 negativeAlerts.addAll(resolution.exclusionAlerts());
+                List<VerifiedPrecedentAuthority> counselSelected = new ArrayList<>();
+                List<VerifiedPrecedentAuthority> autoOptional = new ArrayList<>();
                 for (VerifiedPrecedentAuthority auth : resolution.authorities()) {
+                    (isCounselSelected(auth) ? counselSelected : autoOptional).add(auth);
+                }
+                // Two-State Default: 0 counsel-selected => 0 surprise Priority-2 citations.
+                // When >= 1 counsel-selected, include Priority-2 only if explicitly enabled.
+                List<VerifiedPrecedentAuthority> chosen = new ArrayList<>(counselSelected);
+                if (!counselSelected.isEmpty() && includeOptionalAutoPrecedents) {
+                    chosen.addAll(autoOptional);
+                }
+                for (VerifiedPrecedentAuthority auth : chosen) {
                     pinnedAuthorities.add(auth);
                     if ("POTENTIALLY_OVERRULED".equalsIgnoreCase(auth.goodLawStatus())) {
                         negativeAlerts.add("Caution (POTENTIALLY_OVERRULED): " + auth.caseTitleAndCitation());
@@ -1469,10 +1488,18 @@ public class HybridTemplateDraftService {
                                 0
                         ));
                     } else {
-                        String title = sa.getCaseTitle() != null ? sa.getCaseTitle() : sa.getAuthorityId();
+                        String authId = sa.getAuthorityId() != null ? sa.getAuthorityId() : "";
+                        boolean isCounselSupplied = authId.startsWith("counsel:");
+                        String title = sa.getCaseTitle() != null ? sa.getCaseTitle() : authId;
                         String cit = sa.getPrimaryCitation() != null ? " (" + sa.getPrimaryCitation() + ")" : "";
+                        String customRatio = (isCounselSupplied
+                                && workspace.getLatestDraftingContext() != null
+                                && workspace.getLatestDraftingContext().counselAuthorityRatios() != null)
+                                ? workspace.getLatestDraftingContext().counselAuthorityRatios().getOrDefault(authId, "Counsel-supplied authority")
+                                : (isCounselSupplied ? "Counsel-supplied authority" : "Pinned matter authority");
                         pinnedAuthorities.add(new VerifiedPrecedentAuthority(
-                                sa.getAuthorityId(), title + cit, List.of(), "Pinned matter authority", "PINNED_SAVED_AUTHORITY", null, 0
+                                authId, title + cit, List.of(), customRatio,
+                                isCounselSupplied ? "COUNSEL_SUPPLIED" : "PINNED_SAVED_AUTHORITY", null, 0
                         ));
                     }
                 }
@@ -1692,6 +1719,7 @@ public class HybridTemplateDraftService {
         String src = auth.sourceType() != null ? auth.sourceType() : "";
         return "PINNED_SAVED_AUTHORITY".equals(src)
                 || "SAVED_AUTHORITY".equals(src)
+                || "COUNSEL_SUPPLIED".equals(src)
                 || "WORKSPACE_UPLOADED_JUDGMENT".equals(src);
     }
 

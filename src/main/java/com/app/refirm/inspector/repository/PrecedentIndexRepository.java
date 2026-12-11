@@ -495,6 +495,153 @@ public class PrecedentIndexRepository {
     }
 
     /**
+     * Fast case-title, neutral-citation (INSC), and reported-citation (S.C.R., SCC, AIR) lookup.
+     * Candidates are gathered as a UNION of independent branches so the GIN-indexed branches
+     * (search_vector full-text and equivalent_citations array overlap) stay index-eligible, and
+     * only the small candidate set is scored. LIKE inputs are escaped so user-typed '%', '_' and '\'
+     * are matched literally. Never executes session-level SET commands on pooled Neon connections.
+     */
+    public List<PrecedentIndexRecord> searchByCaseTitleOrCitationFast(String rawQuery, int limit) {
+        if (rawQuery == null || rawQuery.trim().length() < 2) {
+            return List.of();
+        }
+        String trimmed = rawQuery.trim();
+        int maxRows = Math.min(Math.max(limit, 1), 15);
+        String escapedLower = escapeLikePattern(trimmed.toLowerCase(Locale.ROOT));
+        String lowerPrefix = escapedLower + "%";
+        String lowerWild = "%" + escapedLower + "%";
+
+        String sql = """
+            WITH candidate_ids AS (
+                SELECT lpi.authority_id
+                FROM legal_precedent_index lpi
+                WHERE lpi.search_vector @@ plainto_tsquery('english', CAST(:trimmed AS TEXT))
+                UNION
+                SELECT lpi.authority_id
+                FROM legal_precedent_index lpi
+                WHERE lpi.equivalent_citations && ARRAY[CAST(:trimmed AS TEXT), UPPER(CAST(:trimmed AS TEXT))]
+                UNION
+                SELECT lpi.authority_id
+                FROM legal_precedent_index lpi
+                WHERE LOWER(lpi.case_title) LIKE CAST(:lowerWild AS TEXT) ESCAPE '\\'
+                UNION
+                SELECT lpi.authority_id
+                FROM legal_precedent_index lpi
+                WHERE LOWER(lpi.primary_citation) LIKE CAST(:lowerWild AS TEXT) ESCAPE '\\'
+            ),
+            params AS (
+                SELECT
+                    CAST(:trimmed AS TEXT) AS q_raw,
+                    CAST(:lowerPrefix AS TEXT) AS q_prefix,
+                    CAST(:lowerWild AS TEXT) AS q_wild,
+                    plainto_tsquery('english', CAST(:trimmed AS TEXT)) AS ts_q
+            )
+            SELECT lpi.*,
+                (
+                    (CASE WHEN LOWER(lpi.primary_citation) = LOWER(p.q_raw) THEN 300.0
+                          WHEN LOWER(lpi.case_title) LIKE p.q_prefix ESCAPE '\\' THEN 220.0
+                          WHEN LOWER(lpi.primary_citation) LIKE p.q_wild ESCAPE '\\' THEN 180.0
+                          WHEN lpi.equivalent_citations && ARRAY[p.q_raw, UPPER(p.q_raw)] THEN 170.0
+                          WHEN LOWER(lpi.case_title) LIKE p.q_wild ESCAPE '\\' THEN 130.0
+                          WHEN lpi.search_vector @@ p.ts_q THEN ts_rank_cd(lpi.search_vector, p.ts_q) * 80.0
+                          ELSE 0.0 END)
+                    + LEAST(lpi.court_tier_weight, 15)
+                    + (LN(GREATEST(lpi.cited_by_count, 0) + 1.0) * 5.0)
+                ) AS fast_score
+            FROM candidate_ids c
+            JOIN legal_precedent_index lpi ON lpi.authority_id = c.authority_id
+            CROSS JOIN params p
+            WHERE UPPER(COALESCE(lpi.good_law_status, '')) NOT IN ('OVERRULED', 'PER_INCURIAM')
+            ORDER BY fast_score DESC, lpi.cited_by_count DESC, lpi.decision_year DESC
+            LIMIT :limit
+        """;
+
+        MapSqlParameterSource params = PostgresSafeQueryExecutor.params()
+                .addVarchar("trimmed", trimmed)
+                .addVarchar("lowerPrefix", lowerPrefix)
+                .addVarchar("lowerWild", lowerWild)
+                .addInteger("limit", maxRows);
+
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> namedJdbcTemplate.query(sql, params, rowMapper),
+                e -> {
+                    log.warn("Notice during fast case/citation search '{}': {}", trimmed, e.getMessage());
+                    return List.of();
+                }
+        );
+    }
+
+    /**
+     * Escapes LIKE metacharacters so user input is matched literally with {@code ESCAPE '\'}.
+     * The backslash is escaped first so later escapes are not doubled.
+     */
+    public static String escapeLikePattern(String input) {
+        if (input == null) {
+            return "";
+        }
+        return input.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    /**
+     * Batch reads concise excerpts from {@code legal_precedent_okf_content} (Table 2)
+     * in one SQL roundtrip without touching R2 or modifying DB state.
+     */
+    public Map<String, String> findOkfExcerptsByAuthorityIds(Collection<String> authorityIds) {
+        if (authorityIds == null || authorityIds.isEmpty()) {
+            return Map.of();
+        }
+        List<String> cleanIds = authorityIds.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isBlank() && !s.startsWith("counsel:"))
+                .distinct()
+                .toList();
+        if (cleanIds.isEmpty()) {
+            return Map.of();
+        }
+
+        String sql = """
+            SELECT authority_id,
+                   LEFT(COALESCE(NULLIF(btrim(okf_markdown_full), ''), ''), 1400) AS okf_excerpt,
+                   pages_json::text AS pages_text
+            FROM legal_precedent_okf_content
+            WHERE authority_id IN (:authorityIds)
+        """;
+        MapSqlParameterSource params = new MapSqlParameterSource("authorityIds", cleanIds);
+
+        return PostgresSafeQueryExecutor.queryWithSavepoint(
+                namedJdbcTemplate,
+                () -> {
+                    Map<String, String> excerpts = new LinkedHashMap<>();
+                    namedJdbcTemplate.query(sql, params, rs -> {
+                        String id = rs.getString("authority_id");
+                        String okf = rs.getString("okf_excerpt");
+                        if (okf != null && !okf.isBlank()) {
+                            excerpts.put(id, okf.trim());
+                            return;
+                        }
+                        String pagesRaw = rs.getString("pages_text");
+                        if (pagesRaw != null && !pagesRaw.isBlank() && !pagesRaw.trim().equals("[]")) {
+                            try {
+                                List<DrawerPage> pages = objectMapper.readValue(pagesRaw, new TypeReference<List<DrawerPage>>() {});
+                                if (pages != null && !pages.isEmpty() && pages.get(0).pageMarkdown() != null) {
+                                    String p1 = pages.get(0).pageMarkdown().trim();
+                                    excerpts.put(id, p1.length() > 1200 ? p1.substring(0, 1200) + "..." : p1);
+                                }
+                            } catch (Exception ignored) {}
+                        }
+                    });
+                    return Map.copyOf(excerpts);
+                },
+                e -> {
+                    log.warn("Notice batch querying OKF excerpts: {}", e.getMessage());
+                    return Map.of();
+                }
+        );
+    }
+
+    /**
      * Milestone 1 Dedup-Safe Check:
      * Checks if an R2-backed row already exists matching by authorityId, canonicalDedupKey,
      * or case-insensitive title and decision year (within +-1 year).

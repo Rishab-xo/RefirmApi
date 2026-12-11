@@ -23,6 +23,22 @@ public interface WorkspaceDraftRepository extends JpaRepository<WorkspaceDraft, 
 
     Optional<WorkspaceDraft> findByDraftIdAndWorkspaceIdAndClerkUserId(UUID draftId, UUID workspaceId, String clerkUserId);
 
+    Optional<WorkspaceDraft> findByDraftIdAndClerkUserId(UUID draftId, String clerkUserId);
+
+    /** Scalar lookup that does NOT attach the draft entity, so a later FOR UPDATE read is never served stale state. */
+    @Query("SELECT d.workspaceId FROM WorkspaceDraft d WHERE d.draftId = :draftId AND d.clerkUserId = :clerkUserId")
+    Optional<UUID> findWorkspaceIdByDraftIdAndClerkUserId(
+            @Param("draftId") UUID draftId,
+            @Param("clerkUserId") String clerkUserId
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT d FROM WorkspaceDraft d WHERE d.draftId = :draftId AND d.clerkUserId = :clerkUserId")
+    Optional<WorkspaceDraft> findByDraftIdAndClerkUserIdForUpdate(
+            @Param("draftId") UUID draftId,
+            @Param("clerkUserId") String clerkUserId
+    );
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT d FROM WorkspaceDraft d WHERE d.draftId = :draftId AND d.workspaceId = :workspaceId AND d.clerkUserId = :clerkUserId")
     Optional<WorkspaceDraft> findByDraftIdAndWorkspaceIdAndClerkUserIdForUpdate(
