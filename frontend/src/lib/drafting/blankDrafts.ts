@@ -137,6 +137,10 @@ function writeOverrides(items: LocalTemplateDraftOverride[]): void {
   }
 }
 
+/**
+ * @deprecated Server drafts load from `documentBlocks` (Pillar 3A); no longer read by the editor.
+ * Kept only so existing browser data is not touched.
+ */
 export function loadTemplateDraftOverride(
   draftId: string,
   version: number,
@@ -146,6 +150,7 @@ export function loadTemplateDraftOverride(
   );
 }
 
+/** @deprecated Server drafts save to `PUT .../blocks` (Pillar 3A); no longer written. */
 export function saveTemplateDraftOverride(
   draftId: string,
   version: number,

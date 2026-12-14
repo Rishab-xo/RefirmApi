@@ -62,7 +62,7 @@ function Eyebrow({ label }: { label: string }) {
   return (
     <div className="inline-flex items-center gap-2">
       <span aria-hidden="true" className="h-[2px] w-3.5 rounded-full bg-[#C84B1E]" />
-      <span className="text-[11px] font-semibold tracking-[0.08em] text-[#A83814] uppercase">
+      <span className="text-xs font-semibold tracking-[0.08em] text-[#A83814] uppercase">
         {label}
       </span>
     </div>
@@ -124,7 +124,7 @@ export function LandingSections() {
             </div>
             <Link
               href="/workspaces?tab=home"
-              className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#111110] transition-colors hover:text-[#A83814]"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#111110] transition-colors hover:text-[#A83814]"
             >
               <span>Enter workspace</span>
               <ArrowRight size={14} aria-hidden="true" />
@@ -153,7 +153,7 @@ export function LandingSections() {
                   <h3 className="font-display mb-1.5 text-[16px] leading-snug font-semibold tracking-[-0.015em] text-[#111110]">
                     {item.title}
                   </h3>
-                  <p className="text-[13px] leading-[1.5] text-[#3A3A3A]/75">{item.description}</p>
+                  <p className="text-sm leading-[1.5] text-[#3A3A3A]/75">{item.description}</p>
                 </Link>
               );
             })}
@@ -185,7 +185,7 @@ export function LandingSections() {
                 className="group rounded-2xl border border-white/85 bg-white/65 p-5 shadow-[0_10px_30px_rgba(180,80,35,0.05)] backdrop-blur-xl transition-all hover:border-[#C84B1E]/25 hover:bg-white/88 sm:p-6"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[11px] font-semibold tracking-[0.06em] text-[#A83814] uppercase">
+                  <span className="text-xs font-semibold tracking-[0.06em] text-[#A83814] uppercase">
                     Statutory Crosswalk
                   </span>
                   <ArrowRight
@@ -213,7 +213,7 @@ export function LandingSections() {
                 className="group rounded-2xl border border-white/85 bg-white/65 p-5 shadow-[0_10px_30px_rgba(180,80,35,0.05)] backdrop-blur-xl transition-all hover:border-[#C84B1E]/25 hover:bg-white/88 sm:p-6"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[11px] font-semibold tracking-[0.06em] text-[#A83814] uppercase">
+                  <span className="text-xs font-semibold tracking-[0.06em] text-[#A83814] uppercase">
                     Verified Precedent Library
                   </span>
                   <ArrowRight
@@ -258,7 +258,7 @@ export function LandingSections() {
                 <Show when="signed-in">
                   <Link
                     href="/workspaces?tab=home"
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#111110] px-5 text-[13px] font-semibold text-white shadow-[0_10px_24px_rgba(17,17,16,0.2)] transition-colors hover:bg-[#232323]"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#111110] px-5 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(17,17,16,0.2)] transition-colors hover:bg-[#232323]"
                   >
                     <span>Open Workspace</span>
                     <ArrowRight size={14} aria-hidden="true" />
@@ -267,7 +267,7 @@ export function LandingSections() {
                 <Show when="signed-out">
                   <Link
                     href="/sign-in"
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#111110] px-5 text-[13px] font-semibold text-white shadow-[0_10px_24px_rgba(17,17,16,0.2)] transition-colors hover:bg-[#232323]"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#111110] px-5 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(17,17,16,0.2)] transition-colors hover:bg-[#232323]"
                   >
                     <span>Get Started</span>
                     <ArrowRight size={14} aria-hidden="true" />
@@ -276,7 +276,7 @@ export function LandingSections() {
 
                 <Link
                   href="/intake"
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-white/90 bg-white/80 px-5 text-[13px] font-semibold text-[#111110] shadow-xs backdrop-blur-md transition-colors hover:bg-white"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-white/90 bg-white/80 px-5 text-sm font-semibold text-[#111110] shadow-xs backdrop-blur-md transition-colors hover:bg-white"
                 >
                   <span>Start Case Intake</span>
                 </Link>

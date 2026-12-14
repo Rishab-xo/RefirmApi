@@ -5,6 +5,7 @@ import {
   Braces,
   FileCheck2,
   FileText,
+  Gavel,
   ListPlus,
   ListTree,
   MessageSquareText,
@@ -52,6 +53,7 @@ const COMMAND_ICONS: Record<SlashCommandId, ReactNode> = {
   'insert-clause': <BookOpen size={15} aria-hidden="true" />,
   'smart-variable': <Braces size={15} aria-hidden="true" />,
   'page-break': <SeparatorHorizontal size={15} aria-hidden="true" />,
+  cite: <Gavel size={15} aria-hidden="true" />,
 };
 
 export const SlashCommandMenu = forwardRef<SlashCommandMenuHandle, SlashCommandMenuProps>(
@@ -124,7 +126,7 @@ export const SlashCommandMenu = forwardRef<SlashCommandMenuHandle, SlashCommandM
               key={section.title}
               className={cn(sectionIdx > 0 && 'mt-1.5 border-t border-[#E7E7E4]/75 pt-1.5')}
             >
-              <div className="px-2.5 py-1 text-[10.5px] font-semibold tracking-wider text-[#3A3A3A]/55 uppercase">
+              <div className="px-2.5 py-1 text-[11.5px] font-semibold tracking-wider text-[#3A3A3A]/55 uppercase">
                 {section.title}
               </div>
               {section.items.map((item) => {
@@ -162,16 +164,16 @@ export const SlashCommandMenu = forwardRef<SlashCommandMenuHandle, SlashCommandM
                         {COMMAND_ICONS[item.id]}
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate text-[13px] font-semibold text-[#111110]">
+                        <p className="truncate text-sm font-semibold text-[#111110]">
                           {item.label}
                         </p>
-                        <p className="truncate text-[11.5px] text-[#3A3A3A]/65">
+                        <p className="truncate text-xs text-[#3A3A3A]/65">
                           {item.description}
                         </p>
                       </div>
                     </div>
                     {isActive && (
-                      <kbd className="shrink-0 rounded border border-[#E7E7E4] bg-white px-1.5 py-0.5 font-sans text-[10px] font-medium text-[#3A3A3A]/70">
+                      <kbd className="shrink-0 rounded border border-[#E7E7E4] bg-white px-1.5 py-0.5 font-sans text-[11px] font-medium text-[#3A3A3A]/70">
                         Enter
                       </kbd>
                     )}

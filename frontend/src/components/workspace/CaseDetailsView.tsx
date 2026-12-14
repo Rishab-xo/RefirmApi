@@ -325,12 +325,12 @@ export function CaseDetailsView({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span aria-hidden="true" className="h-4 w-1 rounded-full bg-[#963417]" />
-                <span className="font-mono text-xs font-semibold text-[#111110] sm:text-[13px]">
+                <span className="font-mono text-xs font-semibold text-[#111110] sm:text-sm">
                   CNR: {matchedCase.cnr || 'Pending Sync'}
                 </span>
                 <span
                   className={cn(
-                    'rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold',
+                    'rounded-full px-2.5 py-0.5 text-xs font-semibold',
                     statusBadgeClass,
                   )}
                 >
@@ -405,7 +405,7 @@ export function CaseDetailsView({
                   aria-selected={active}
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    '-mb-px inline-flex cursor-pointer items-center gap-1.5 border-b-2 pt-2 pb-3 text-[13.5px] whitespace-nowrap transition-colors',
+                    '-mb-px inline-flex cursor-pointer items-center gap-1.5 border-b-2 pt-2 pb-3 text-sm whitespace-nowrap transition-colors',
                     active
                       ? 'border-[#963417] font-semibold text-[#963417]'
                       : 'border-transparent font-medium text-[#3A3A3A]/75 hover:text-[#111110]',
@@ -415,7 +415,7 @@ export function CaseDetailsView({
                   {typeof tab.count === 'number' && tab.count > 0 && (
                     <span
                       className={cn(
-                        'rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold',
+                        'rounded-full px-1.5 py-0.5 text-[11.5px] font-semibold',
                         active ? 'bg-[#FBE4D6] text-[#963417]' : 'bg-[#F3F2EF] text-[#3A3A3A]',
                       )}
                     >
@@ -607,7 +607,7 @@ export function CaseDetailsView({
                           key={`${prov.act}-${prov.section}-${idx}`}
                           type="button"
                           onClick={() => setActiveTab('provisions')}
-                          className="cursor-pointer rounded-xl border border-[#E7E7E4] bg-[#F3F2EF] px-3.5 py-1.5 text-[13px] font-medium text-[#111110] transition-colors hover:border-[#963417]/30 hover:bg-[#FDE6D8]/70"
+                          className="cursor-pointer rounded-xl border border-[#E7E7E4] bg-[#F3F2EF] px-3.5 py-1.5 text-sm font-medium text-[#111110] transition-colors hover:border-[#963417]/30 hover:bg-[#FDE6D8]/70"
                         >
                           {prov.act} § {prov.section}
                         </button>
@@ -631,7 +631,7 @@ export function CaseDetailsView({
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Link
                       href={parentMatterHref}
-                      className="inline-flex items-center gap-2 rounded-full border border-[#E7E7E4] bg-white/80 px-5 py-2.5 text-[13.5px] font-medium text-[#111110] shadow-xs transition-colors hover:bg-white"
+                      className="inline-flex items-center gap-2 rounded-full border border-[#E7E7E4] bg-white/80 px-5 py-2.5 text-sm font-medium text-[#111110] shadow-xs transition-colors hover:bg-white"
                     >
                       <MatterDossierIcon size={15} aria-hidden="true" />
                       <span>Open Linked Matter</span>
@@ -640,7 +640,7 @@ export function CaseDetailsView({
                     <button
                       type="button"
                       onClick={() => void handleDownloadOrdersClick()}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#E7E7E4] bg-white/80 px-5 py-2.5 text-[13.5px] font-medium text-[#111110] shadow-xs transition-colors hover:bg-white"
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#E7E7E4] bg-white/80 px-5 py-2.5 text-sm font-medium text-[#111110] shadow-xs transition-colors hover:bg-white"
                     >
                       <Download size={15} aria-hidden="true" />
                       <span>Download Orders</span>
@@ -650,7 +650,7 @@ export function CaseDetailsView({
                   <button
                     type="button"
                     onClick={() => void handleRefresh()}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#111110] px-5 py-2.5 text-[13.5px] font-medium text-white shadow-sm transition-colors hover:bg-[#232323]"
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#111110] px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#232323]"
                   >
                     <span>Refresh Case</span>
                     <RefreshCw
@@ -684,7 +684,7 @@ export function CaseDetailsView({
                               <span className="text-sm font-semibold text-[#111110]">
                                 {d ? formatFullDateWithYear(d) : item.date}
                               </span>
-                              <span className="rounded-full bg-[#FBE4D6]/85 px-2.5 py-0.5 text-[11.5px] font-semibold text-[#963417]">
+                              <span className="rounded-full bg-[#FBE4D6]/85 px-2.5 py-0.5 text-xs font-semibold text-[#963417]">
                                 {item.stage}
                               </span>
                             </div>
@@ -731,7 +731,7 @@ export function CaseDetailsView({
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-md bg-[#FBE4D6]/80 px-2 py-0.5 text-[11px] font-semibold text-[#963417]">
+                                <span className="rounded-md bg-[#FBE4D6]/80 px-2 py-0.5 text-xs font-semibold text-[#963417]">
                                   {order.orderType}
                                 </span>
                                 <span className="text-xs font-medium text-[#3A3A3A]/70">
@@ -869,7 +869,7 @@ function TimelineNode({
   return (
     <div className="relative flex items-start gap-3 sm:flex-col sm:items-center sm:gap-0 sm:text-center">
       {state === 'completed' ? (
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#C84B1E] text-[10px] font-bold text-white shadow-xs">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#C84B1E] text-[11px] font-bold text-white shadow-xs">
           ✓
         </span>
       ) : state === 'active' ? (
@@ -884,7 +884,7 @@ function TimelineNode({
         <div className="flex flex-wrap items-center gap-1.5 sm:justify-center">
           <span className="text-xs font-semibold text-[#111110]">{label}</span>
           {badge && (
-            <span className="rounded-full bg-[#FBEAD2] px-1.5 py-0.5 text-[10px] font-semibold text-[#9A4A0B]">
+            <span className="rounded-full bg-[#FBEAD2] px-1.5 py-0.5 text-[11px] font-semibold text-[#9A4A0B]">
               {badge}
             </span>
           )}

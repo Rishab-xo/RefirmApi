@@ -27,10 +27,12 @@ import { matchRioLocalIntent, RIO_HELP_TOPICS, RIO_NAV_ITEMS } from '@/lib/rio/a
 import { deleteWorkspace, submitWorkspacePrompt } from '@/lib/workspaces/api';
 import { formatDateShort, workspaceHref } from '@/lib/workspaces/view';
 import { RioMascotAvatar } from './RioMascotAvatar';
+import { rioActionFor } from './rio/behavior';
 
 const MAX_RIO_PROMPT_LENGTH = 4000;
 
 interface RioMessage {
+  answerReady?: boolean;
   id: string;
   role: 'user' | 'rio';
   text: string;
@@ -206,6 +208,7 @@ export function RioPopup() {
         },
         controller.signal,
       );
+      if (controller.signal.aborted) return;
       const targetId = response.workspaceId ?? activeWorkspaceId;
       if (targetId) reloadWorkspaces();
 
@@ -214,6 +217,7 @@ export function RioPopup() {
         {
           id: `r-${Date.now()}`,
           role: 'rio',
+          answerReady: true,
           text:
             response.answerMarkdown ||
             'Your request has been processed. Open full chat to inspect the complete output.',
@@ -246,6 +250,14 @@ export function RioPopup() {
   };
 
   const canSend = input.trim().length > 0 && !isThinking;
+  const lastMessage = messages.at(-1);
+  const rioAction = rioActionFor({
+    surface: 'popup',
+    sending: isThinking,
+    history: showHistory,
+    typing: Boolean(input.trim()),
+    reply: lastMessage,
+  });
 
   return (
     <section
@@ -258,14 +270,16 @@ export function RioPopup() {
         <div className="flex min-w-0 items-center gap-2.5">
           <RioMascotAvatar
             alt="Rio"
+            action={rioAction}
+            actionKey={lastMessage?.id}
             blink
-            className="h-7 w-7 rounded-full border border-white/90 bg-white/80 p-0.5 shadow-xs"
+            className="h-11 w-11 drop-shadow-sm"
           />
           <div className="min-w-0">
             <div className="font-display text-sm leading-tight font-semibold text-[#111110]">
               Rio
             </div>
-            <div className="truncate text-[11px] leading-tight text-[#3A3A3A]/65">
+            <div className="truncate text-xs leading-tight text-[#3A3A3A]/65">
               Navigator &amp; Help
             </div>
           </div>
@@ -305,7 +319,7 @@ export function RioPopup() {
         {showHistory ? (
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between px-0.5">
-              <span className="text-[11px] font-semibold tracking-[0.07em] text-[#3A3A3A]/60 uppercase">
+              <span className="text-xs font-semibold tracking-[0.07em] text-[#3A3A3A]/60 uppercase">
                 Recent Chats
               </span>
               <button
@@ -314,7 +328,7 @@ export function RioPopup() {
                   setAssistantOpen(false);
                   triggerNewChat();
                 }}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C84B1E] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#C84B1E] hover:underline"
               >
                 <Plus size={12} aria-hidden="true" />
                 New chat
@@ -364,7 +378,7 @@ export function RioPopup() {
                           <div className="truncate text-xs font-medium text-[#111110]">
                             {ws.title || 'Untitled session'}
                           </div>
-                          <div className="text-[10.5px] text-[#3A3A3A]/65">
+                          <div className="text-[11.5px] text-[#3A3A3A]/65">
                             {ws.mode === 'CASE_PROJECT' ? 'Matter' : 'Chat'}
                             {ws.updatedAt ? ` · ${formatDateShort(ws.updatedAt)}` : ''}
                           </div>
@@ -409,7 +423,7 @@ export function RioPopup() {
               <button
                 type="button"
                 onClick={resetToMenu}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#3A3A3A]/75 transition-colors hover:text-[#111110]"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#3A3A3A]/75 transition-colors hover:text-[#111110]"
               >
                 <ChevronLeft size={13} aria-hidden="true" />
                 <span>Back to menu</span>
@@ -417,7 +431,7 @@ export function RioPopup() {
               <button
                 type="button"
                 onClick={resetToMenu}
-                className="text-[11px] font-semibold text-[#C84B1E] hover:underline"
+                className="text-xs font-semibold text-[#C84B1E] hover:underline"
               >
                 New chat
               </button>
@@ -455,7 +469,7 @@ export function RioPopup() {
                           setAssistantOpen(false);
                           openNewMatterDialog(null);
                         }}
-                        className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#111110] px-3 py-1.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#232323]"
+                        className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#111110] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#232323]"
                       >
                         <span>{msg.actionLabel}</span>
                         <ArrowRight size={12} aria-hidden="true" />
@@ -466,7 +480,7 @@ export function RioPopup() {
                       <Link
                         href={msg.actionHref}
                         onClick={() => setAssistantOpen(false)}
-                        className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#C84B1E]/25 bg-[#FDE6D8]/80 px-3 py-1.5 text-[11.5px] font-semibold text-[#8F3214] transition-colors hover:bg-[#FDE6D8]"
+                        className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#C84B1E]/25 bg-[#FDE6D8]/80 px-3 py-1.5 text-xs font-semibold text-[#8F3214] transition-colors hover:bg-[#FDE6D8]"
                       >
                         <span>{msg.actionLabel}</span>
                         <ArrowRight size={12} aria-hidden="true" />
@@ -488,13 +502,13 @@ export function RioPopup() {
         ) : (
           <>
             {/* Warm Peach Greeting Bubble */}
-            <div className="rounded-2xl bg-[#F7DDD0]/75 px-3.5 py-2.5 text-[13.5px] leading-snug text-[#111110]">
+            <div className="rounded-2xl bg-[#F7DDD0]/75 px-3.5 py-2.5 text-sm leading-snug text-[#111110]">
               Hi {greetingName}! I&apos;m Rio — where can I take you, or what can I help with?
             </div>
 
             {/* JUMP TO Navigation Pills */}
             <div className="space-y-2">
-              <div className="px-0.5 text-[10.5px] font-semibold tracking-[0.08em] text-[#3A3A3A]/55 uppercase">
+              <div className="px-0.5 text-[11.5px] font-semibold tracking-[0.08em] text-[#3A3A3A]/55 uppercase">
                 Jump to
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -503,7 +517,7 @@ export function RioPopup() {
                     key={item.id}
                     type="button"
                     onClick={() => navigateAndClose(item.href(activeWorkspaceId))}
-                    className="inline-flex h-7 items-center rounded-full border border-white/90 bg-white/75 px-3 text-[12px] font-medium text-[#111110] shadow-[0_2px_8px_rgba(180,80,35,0.04)] transition-all hover:border-[#C84B1E]/30 hover:bg-white"
+                    className="inline-flex h-7 items-center rounded-full border border-white/90 bg-white/75 px-3 text-xs font-medium text-[#111110] shadow-[0_2px_8px_rgba(180,80,35,0.04)] transition-all hover:border-[#C84B1E]/30 hover:bg-white"
                   >
                     {item.label}
                   </button>
@@ -513,7 +527,7 @@ export function RioPopup() {
 
             {/* QUICK HELP Doubt & Support Rows */}
             <div className="space-y-1">
-              <div className="px-0.5 text-[10.5px] font-semibold tracking-[0.08em] text-[#3A3A3A]/55 uppercase">
+              <div className="px-0.5 text-[11.5px] font-semibold tracking-[0.08em] text-[#3A3A3A]/55 uppercase">
                 Quick help
               </div>
               <div className="flex flex-col gap-0.5">

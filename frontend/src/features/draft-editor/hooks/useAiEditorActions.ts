@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/core';
 import type { Transaction } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { findDocumentBlockAt } from '../extensions/DocumentBlockNode';
 import { getPendingSuggestions, type PendingSuggestionItem } from '../extensions/TrackChanges';
 import {
   inferModeForCommand,
@@ -31,9 +32,31 @@ export interface RunAiCommandOptions {
   explicitRange?: { from: number; to: number };
 }
 
+/** A server-side block command request resolved from the editor selection. */
+export interface ServerBlockCommandRequest {
+  command: DraftAiCommandId;
+  label: string;
+  blockId: string;
+  blockTitle: string | null;
+  /** Plain text of the selection inside the block ('' when only the cursor is placed). */
+  selectedText: string;
+  customInstruction?: string;
+  signal: AbortSignal;
+}
+
+/**
+ * Routes supported rewrite commands of a server draft to the backend instead of the local
+ * streaming route. Commands it does not support (and Q&A) keep using the local route.
+ */
+export interface ServerBlockCommandRunner {
+  supports: (command: DraftAiCommandId) => boolean;
+  run: (request: ServerBlockCommandRequest) => Promise<void>;
+}
+
 export interface UseAiEditorActionsOptions {
   draftId?: string;
   editor: Editor | null;
+  serverBlockCommands?: ServerBlockCommandRunner | null;
   matterVariables?: Record<string, string>;
   caseBundle?: CaseBundleItem[];
   onOpenAiDrawer?: () => void;
@@ -95,6 +118,7 @@ function getParagraphTargetAtSelection(editor: Editor): {
 export function useAiEditorActions({
   draftId = 'default-draft',
   editor,
+  serverBlockCommands = null,
   matterVariables,
   caseBundle,
   onOpenAiDrawer,
@@ -116,11 +140,13 @@ export function useAiEditorActions({
   const liveRangeRef = useRef<{ from: number; to: number } | null>(null);
   const notifyRef = useRef(onNotify);
   const openDrawerRef = useRef(onOpenAiDrawer);
+  const serverCommandsRef = useRef(serverBlockCommands);
 
   useEffect(() => {
     notifyRef.current = onNotify;
     openDrawerRef.current = onOpenAiDrawer;
-  }, [onNotify, onOpenAiDrawer]);
+    serverCommandsRef.current = serverBlockCommands;
+  }, [onNotify, onOpenAiDrawer, serverBlockCommands]);
 
   // Reset AI cards & cancel any in-flight stream when switching drafts.
   useEffect(() => {
@@ -256,6 +282,75 @@ export function useAiEditorActions({
     [focusSuggestion, trackedState.activeSuggestionId, trackedState.suggestions],
   );
 
+  /** Resolves the target block from the selection and hands the command to the server runner. */
+  const runServerBlockCommand = useCallback(
+    async (
+      runner: ServerBlockCommandRunner,
+      {
+        command,
+        label,
+        customInstruction,
+        explicitRange,
+      }: Pick<RunAiCommandOptions, 'command' | 'customInstruction' | 'explicitRange'> & {
+        label: string;
+      },
+    ) => {
+      if (!editor || editor.isDestroyed) return;
+      const { selection } = editor.state;
+      const from = explicitRange ? explicitRange.from : selection.from;
+      const to = explicitRange ? explicitRange.to : selection.to;
+      const target = findDocumentBlockAt(editor.state, from);
+      if (!target || !target.blockId) {
+        notifyRef.current?.('Place the cursor inside a draft section to use this AI command.');
+        return;
+      }
+      if (target.locked) {
+        notifyRef.current?.(
+          `“${target.title ?? 'This section'}” is locked. Unlock it before asking AI to change it.`,
+        );
+        return;
+      }
+      if (to > from && findDocumentBlockAt(editor.state, to)?.blockId !== target.blockId) {
+        notifyRef.current?.('Select text inside a single section for this AI command.');
+        return;
+      }
+      const selectedText = to > from ? editor.state.doc.textBetween(from, to, '\n') : '';
+
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      liveRangeRef.current = null;
+      setError(null);
+      setStreamedText('');
+      setTargetRange(null);
+      setActiveCommand(command);
+      setIsStreaming(true);
+      try {
+        await runner.run({
+          command,
+          label,
+          blockId: target.blockId,
+          blockTitle: target.title,
+          selectedText,
+          customInstruction,
+          signal: controller.signal,
+        });
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        const message = err instanceof Error ? err.message : 'Unable to complete AI command.';
+        setError(message);
+        notifyRef.current?.(message);
+      } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setIsStreaming(false);
+          setActiveCommand(null);
+        }
+      }
+    },
+    [editor],
+  );
+
   const runCommand = useCallback(
     async ({
       command,
@@ -265,6 +360,17 @@ export function useAiEditorActions({
       explicitRange,
     }: RunAiCommandOptions) => {
       if (!editor || editor.isDestroyed) return;
+
+      const serverCommands = serverCommandsRef.current;
+      if (serverCommands && interactionKind !== 'qa' && serverCommands.supports(command)) {
+        await runServerBlockCommand(serverCommands, {
+          command,
+          label: label || COMMAND_LABELS[command] || 'AI Edit',
+          customInstruction,
+          explicitRange,
+        });
+        return;
+      }
 
       const selection = editor.state.selection;
       const hasExplicit = Boolean(explicitRange && explicitRange.from < explicitRange.to);
@@ -501,7 +607,7 @@ export function useAiEditorActions({
         }
       }
     },
-    [caseBundle, editor, matterVariables, representingRole, tone],
+    [caseBundle, editor, matterVariables, representingRole, runServerBlockCommand, tone],
   );
 
   const insertTextAsSuggestion = useCallback(

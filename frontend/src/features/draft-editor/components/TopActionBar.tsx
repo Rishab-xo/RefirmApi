@@ -4,24 +4,21 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
-  Download,
   FileDown,
   FileText,
-  GitCompare,
   History,
   ListTree,
   Loader2,
   MessageSquare,
+  MoreHorizontal,
   PenLine,
   Printer,
   RefreshCw,
-  Save,
   Settings2,
-  SlidersHorizontal,
   Sparkles,
   Upload,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/DropdownMenu';
@@ -31,9 +28,21 @@ import type {
   CollaborationActiveUser,
   CollaborationConnectionStatus,
 } from '../hooks/useCollaboration';
+import { useIsNarrowerThan } from '../hooks/useIsNarrowerThan';
 import type { DraftStatus, SaveStatus } from '../types/persistence';
 
 export type RightWorkbenchPanel = 'ai' | 'bundle' | 'history' | 'comments' | null;
+
+const DRAFT_STATUSES: readonly DraftStatus[] = ['Draft', 'In Review', 'Final'];
+
+const MENU_CLASS =
+  'absolute top-[calc(100%+6px)] right-0 z-50 min-w-[230px] max-w-[calc(100vw-24px)] rounded-lg border border-[#e5e7eb] bg-white p-1 shadow-lg';
+const MENU_ITEM_CLASS =
+  'flex w-full items-center rounded-md px-3 py-2 text-left text-sm font-medium text-[#111827] hover:bg-[#f8f9fa]';
+const MENU_ICON_CLASS = 'shrink-0 text-[#6b7280]';
+
+/** Below this bar width `extraRightControls` move into the More menu (as `extraRightMenuItems`). */
+const COMPACT_BAR_WIDTH = 560;
 
 interface TopActionBarProps {
   title: string;
@@ -60,6 +69,8 @@ interface TopActionBarProps {
   activeRightPanel?: RightWorkbenchPanel;
   onToggleRightPanel?: (panel: Exclude<RightWorkbenchPanel, null>) => void;
   caseBundleCount?: number;
+  /** Lists `Case bundle` in the More menu (default true). Server drafts pass false. */
+  showCaseBundle?: boolean;
   versionCount?: number;
   openCommentCount?: number;
   collabEnabled?: boolean;
@@ -67,14 +78,28 @@ interface TopActionBarProps {
   collabUsers?: CollaborationActiveUser[];
   onAskAi?: () => void;
   askAiOpen?: boolean;
+  /** Renders the `Ask AI` assistant toggle (default true). */
+  showAskAi?: boolean;
   suggestingMode?: boolean;
   onToggleSuggestingMode?: () => void;
   pendingSuggestionCount?: number;
   outlineOpen?: boolean;
   onToggleOutline?: () => void;
   onOpenPageSetup?: () => void;
-  /** Optional custom controls (e.g. Authorities toggle, Copy). */
+  /** Extra items appended to the end of the More (three-dot) menu. */
+  moreMenuItems?: DropdownMenuItem[];
+  /** Left-side slot rendered after the save status (e.g. a health pill). */
+  statusSlot?: ReactNode;
+  /** Right-side controls rendered before the Export menu (e.g. Copy). */
   extraRightControls?: ReactNode;
+  /**
+   * Menu versions of `extraRightControls`. When the bar is too narrow for the controls (a phone,
+   * or the editor column squeezed by side panels) they are hidden and these items are listed at
+   * the top of the More menu instead.
+   */
+  extraRightMenuItems?: DropdownMenuItem[];
+  /** Right-most slot rendered after the More menu (e.g. a side panel toggle). */
+  trailingSlot?: ReactNode;
 }
 
 function formatSavedAgo(date: Date | null | undefined): string {
@@ -87,8 +112,38 @@ function formatSavedAgo(date: Date | null | undefined): string {
   return ` · ${diffHr}h ago`;
 }
 
+function MenuLabel({
+  icon,
+  text,
+  trailing,
+}: {
+  icon?: ReactNode;
+  text: ReactNode;
+  trailing?: ReactNode;
+}) {
+  return (
+    <span className="inline-flex w-full items-center justify-between gap-3">
+      <span className="inline-flex min-w-0 items-center gap-2">
+        {icon}
+        <span className="truncate">{text}</span>
+      </span>
+      {trailing}
+    </span>
+  );
+}
+
+function CountPill({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="rounded-full bg-[#f3f4f6] px-1.5 py-0.5 text-[11px] font-semibold text-[#374151] tabular-nums">
+      {count}
+    </span>
+  );
+}
+
 /**
- * Document workbench header: back button, editable title, save state, and legal action controls.
+ * Document workbench header: one calm row with back, title, version, save state and slots on
+ * the left; Copy, Export and a More menu (all secondary document tools) on the right.
  */
 export function TopActionBar({
   title,
@@ -115,6 +170,7 @@ export function TopActionBar({
   activeRightPanel,
   onToggleRightPanel,
   caseBundleCount = 0,
+  showCaseBundle = true,
   versionCount = 0,
   openCommentCount = 0,
   collabEnabled = false,
@@ -122,31 +178,120 @@ export function TopActionBar({
   collabUsers = [],
   onAskAi,
   askAiOpen = false,
+  showAskAi = true,
   suggestingMode = false,
   onToggleSuggestingMode,
   pendingSuggestionCount = 0,
   outlineOpen = false,
   onToggleOutline,
   onOpenPageSetup,
+  moreMenuItems,
+  statusSlot,
   extraRightControls,
+  extraRightMenuItems,
+  trailingSlot,
 }: TopActionBarProps) {
+  const headerRef = useRef<HTMLElement>(null);
+  const compactBar = useIsNarrowerThan(headerRef, COMPACT_BAR_WIDTH);
   const effectiveSaveStatus: SaveStatus =
     saveStatus ?? (isSaving ? 'saving' : isDirty ? 'unsaved' : 'saved');
   const aiPanelActive = activeRightPanel === 'ai' || askAiOpen;
+  const showCollaborators = collabEnabled && collabUsers.length >= 2;
 
+  // ── Export menu: exports first, then Import below a hairline. ──
+  const exportItems: DropdownMenuItem[] = [
+    ...(onExportPdf
+      ? [
+          {
+            key: 'pdf',
+            label: (
+              <MenuLabel
+                icon={<FileDown size={14} className={MENU_ICON_CLASS} aria-hidden="true" />}
+                text="Export as Court PDF (.pdf)"
+              />
+            ),
+            onSelect: onExportPdf,
+          },
+        ]
+      : []),
+    ...(onExportDocx
+      ? [
+          {
+            key: 'docx',
+            label: (
+              <MenuLabel
+                icon={<FileText size={14} className={MENU_ICON_CLASS} aria-hidden="true" />}
+                text="Export as Word (.docx)"
+              />
+            ),
+            onSelect: onExportDocx,
+          },
+        ]
+      : []),
+    ...(extraExportItems ?? []),
+    ...(onPrintPreview
+      ? [
+          {
+            key: 'print',
+            label: (
+              <MenuLabel
+                icon={<Printer size={14} className={MENU_ICON_CLASS} aria-hidden="true" />}
+                text="Print Preview"
+              />
+            ),
+            onSelect: onPrintPreview,
+          },
+        ]
+      : []),
+  ];
+
+  const exportMenuItems: DropdownMenuItem[] = [
+    ...exportItems,
+    ...(onImport
+      ? [
+          {
+            key: 'import-docx',
+            separatorBefore: exportItems.length > 0,
+            label: (
+              <MenuLabel
+                icon={
+                  isImporting ? (
+                    <Loader2
+                      size={14}
+                      className={cn(MENU_ICON_CLASS, 'animate-spin')}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Upload size={14} className={MENU_ICON_CLASS} aria-hidden="true" />
+                  )
+                }
+                text={isImporting ? 'Importing…' : 'Import Word (.docx)'}
+              />
+            ),
+            onSelect: () => {
+              if (!isImporting) onImport();
+            },
+          },
+        ]
+      : []),
+  ];
+
+  // ── More menu: document tools, then mode and status. ──
   const toolItems: DropdownMenuItem[] = [
     ...(onToggleOutline
       ? [
           {
             key: 'outline',
             label: (
-              <span className="inline-flex w-full items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2">
-                  <ListTree size={14} className="text-[#963417]" aria-hidden="true" />
-                  <span>Document Outline</span>
-                </span>
-                {outlineOpen && <Check size={13} className="text-[#963417]" aria-hidden="true" />}
-              </span>
+              <MenuLabel
+                icon={<ListTree size={14} className={MENU_ICON_CLASS} aria-hidden="true" />}
+                text="Outline"
+                trailing={
+                  outlineOpen ? (
+                    <Check size={13} className="text-[#111827]" aria-hidden="true" />
+                  ) : undefined
+                }
+              />
             ),
             selected: outlineOpen,
             onSelect: onToggleOutline,
@@ -158,144 +303,131 @@ export function TopActionBar({
           {
             key: 'page-setup',
             label: (
-              <span className="inline-flex items-center gap-2">
-                <Settings2 size={14} className="text-[#3A3A3A]" aria-hidden="true" />
-                <span>Page Setup &amp; Headers</span>
-              </span>
+              <MenuLabel
+                icon={<Settings2 size={14} className={MENU_ICON_CLASS} aria-hidden="true" />}
+                text="Page setup"
+              />
             ),
             onSelect: onOpenPageSetup,
-          },
-        ]
-      : []),
-    ...(onImport
-      ? [
-          {
-            key: 'import-docx',
-            label: (
-              <span className="inline-flex items-center gap-2">
-                <Upload size={14} className="text-[#3A3A3A]" aria-hidden="true" />
-                <span>{isImporting ? 'Importing…' : 'Import Word (.docx)'}</span>
-              </span>
-            ),
-            onSelect: onImport,
           },
         ]
       : []),
     ...(onToggleRightPanel
       ? [
           {
-            key: 'bundle',
-            label: (
-              <span className="inline-flex w-full items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2">
-                  <MatterDossierIcon size={14} className="text-[#963417]" aria-hidden="true" />
-                  <span>Case Bundle</span>
-                </span>
-                {caseBundleCount > 0 && (
-                  <span className="rounded-full bg-[#963417]/12 px-1.5 py-0.5 text-[10px] font-bold text-[#963417] tabular-nums">
-                    {caseBundleCount}
-                  </span>
-                )}
-              </span>
-            ),
-            selected: activeRightPanel === 'bundle',
-            onSelect: () => onToggleRightPanel('bundle'),
-          },
-          {
-            key: 'history',
-            label: (
-              <span className="inline-flex w-full items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2">
-                  <History size={14} className="text-[#3A3A3A]" aria-hidden="true" />
-                  <span>Version History</span>
-                </span>
-                {versionCount > 0 && (
-                  <span className="rounded-full bg-[#E7E7E4] px-1.5 py-0.5 text-[10px] font-bold text-[#232323] tabular-nums">
-                    {versionCount}
-                  </span>
-                )}
-              </span>
-            ),
-            selected: activeRightPanel === 'history',
-            onSelect: () => onToggleRightPanel('history'),
-          },
-          {
             key: 'comments',
             label: (
-              <span className="inline-flex w-full items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2">
-                  <MessageSquare size={14} className="text-[#3A3A3A]" aria-hidden="true" />
-                  <span>Comments</span>
-                </span>
-                {openCommentCount > 0 && (
-                  <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 tabular-nums">
-                    {openCommentCount}
-                  </span>
-                )}
-              </span>
+              <MenuLabel
+                icon={<MessageSquare size={14} className={MENU_ICON_CLASS} aria-hidden="true" />}
+                text="Comments"
+                trailing={<CountPill count={openCommentCount} />}
+              />
             ),
             selected: activeRightPanel === 'comments',
             onSelect: () => onToggleRightPanel('comments'),
           },
+          {
+            key: 'history',
+            label: (
+              <MenuLabel
+                icon={<History size={14} className={MENU_ICON_CLASS} aria-hidden="true" />}
+                text="Version history"
+                trailing={<CountPill count={versionCount} />}
+              />
+            ),
+            selected: activeRightPanel === 'history',
+            onSelect: () => onToggleRightPanel('history'),
+          },
+          ...(showCaseBundle
+            ? [
+                {
+                  key: 'bundle',
+                  label: (
+                    <MenuLabel
+                      icon={
+                        <MatterDossierIcon
+                          size={14}
+                          className={MENU_ICON_CLASS}
+                          aria-hidden="true"
+                        />
+                      }
+                      text="Case bundle"
+                      trailing={<CountPill count={caseBundleCount} />}
+                    />
+                  ),
+                  selected: activeRightPanel === 'bundle',
+                  onSelect: () => onToggleRightPanel('bundle'),
+                },
+              ]
+            : []),
         ]
       : []),
   ];
 
-  const toolsBadgeCount =
-    (activeRightPanel === 'bundle' ||
-    activeRightPanel === 'history' ||
-    activeRightPanel === 'comments' ||
-    outlineOpen
-      ? 1
-      : 0) + openCommentCount;
-
-  const exportItems: DropdownMenuItem[] = [
-    ...(onExportDocx
+  const modeItems: DropdownMenuItem[] = [
+    ...(onToggleSuggestingMode
       ? [
           {
-            key: 'docx',
+            key: 'suggesting-mode',
             label: (
-              <span className="inline-flex items-center gap-2">
-                <FileText size={14} className="text-[#963417]" aria-hidden="true" />
-                <span>Export as Word (.docx)</span>
-              </span>
+              <MenuLabel
+                icon={<PenLine size={14} className={MENU_ICON_CLASS} aria-hidden="true" />}
+                text="Suggesting mode"
+                trailing={
+                  <span className="inline-flex items-center gap-1.5">
+                    <CountPill count={pendingSuggestionCount} />
+                    {suggestingMode && (
+                      <Check size={13} className="text-[#111827]" aria-hidden="true" />
+                    )}
+                  </span>
+                }
+              />
             ),
-            onSelect: onExportDocx,
+            selected: suggestingMode,
+            onSelect: onToggleSuggestingMode,
           },
         ]
       : []),
-    ...(onExportPdf
-      ? [
-          {
-            key: 'pdf',
-            label: (
-              <span className="inline-flex items-center gap-2">
-                <FileDown size={14} className="text-[#963417]" aria-hidden="true" />
-                <span>Export as Court PDF (.pdf)</span>
-              </span>
-            ),
-            onSelect: onExportPdf,
-          },
-        ]
+    ...(onDraftStatusChange && draftStatus
+      ? DRAFT_STATUSES.map((status) => ({
+          key: `status-${status}`,
+          label: (
+            <MenuLabel
+              icon={
+                <span className="inline-flex w-[14px] justify-center" aria-hidden="true">
+                  {draftStatus === status && <Check size={13} className="text-[#111827]" />}
+                </span>
+              }
+              text={`Status: ${status}`}
+            />
+          ),
+          selected: draftStatus === status,
+          onSelect: () => onDraftStatusChange(status),
+        }))
       : []),
-    ...(onPrintPreview
-      ? [
-          {
-            key: 'print',
-            label: (
-              <span className="inline-flex items-center gap-2">
-                <Printer size={14} className="text-[#3A3A3A]/75" aria-hidden="true" />
-                <span>Print Preview</span>
-              </span>
-            ),
-            onSelect: onPrintPreview,
-          },
-        ]
-      : []),
-    ...(extraExportItems ?? []),
   ];
+
+  const extraMoreItems = moreMenuItems ?? [];
+  const overflowControlItems = compactBar ? (extraRightMenuItems ?? []) : [];
+  const moreItems: DropdownMenuItem[] = [
+    ...overflowControlItems,
+    ...toolItems.map((item, index) =>
+      index === 0 && overflowControlItems.length > 0 ? { ...item, separatorBefore: true } : item,
+    ),
+    ...modeItems.map((item, index) =>
+      index === 0 && toolItems.length > 0 ? { ...item, separatorBefore: true } : item,
+    ),
+    ...extraMoreItems,
+  ];
+
   return (
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E4]/85 bg-white px-3 py-1.5 sm:px-4">
+    <header
+      ref={headerRef}
+      className="@container/topbar flex h-[50px] shrink-0 items-center justify-between gap-2 border-b border-[#e5e7eb] bg-white px-3 sm:px-4"
+    >
+      {/* ── Left: back, title, version, save status, status slot ──
+          "Saved · …" follows the bar's own width (container query), not the window's, so it
+          drops out when the chat and side panels squeeze the editor column. */}
       <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
         {onBack && (
           <Button variant="ghost" size="sm" onClick={onBack} aria-label="Back to drafts">
@@ -304,98 +436,97 @@ export function TopActionBar({
           </Button>
         )}
 
-        <div className="min-w-0 flex-1">
+        <div className="max-w-[420px] min-w-[64px] flex-1">
           {onTitleChange ? (
             <input
               type="text"
               aria-label="Document title"
               maxLength={140}
               value={title}
+              title={title || 'Untitled Document'}
               onChange={(event) => onTitleChange(event.target.value)}
               placeholder="Untitled Document"
-              className="w-full min-w-0 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-semibold text-[#111110] outline-none hover:border-[#E7E7E4] focus:border-[#D4D3CE] focus:bg-[#FAF9F6] sm:text-[15px]"
+              className="w-full min-w-0 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-semibold text-[#111827] outline-none hover:border-[#e5e7eb] focus:border-[#d1d5db] focus:bg-[#f8f9fa] sm:text-[15px]"
             />
           ) : (
-            <h2 className="truncate px-1 text-sm font-semibold text-[#111110] sm:text-[15px]">
+            <h2
+              className="truncate px-1 text-sm font-semibold text-[#111827] sm:text-[15px]"
+              title={title || 'Untitled Document'}
+            >
               {title || 'Untitled Document'}
             </h2>
           )}
-          <p className="flex items-center gap-1 truncate px-1.5 text-[11px] text-[#3A3A3A]/65">
-            <span className="hidden sm:inline">Legal Document ·</span>
-            {effectiveSaveStatus === 'error' ? (
-              <button
-                type="button"
-                onClick={onRetrySave ?? onSave}
-                title={saveError ?? 'Retry save'}
-                className="inline-flex items-center gap-1 font-medium text-rose-700 hover:underline"
-              >
-                <RefreshCw size={10} aria-hidden="true" />
-                <span>Save failed · Retry Save</span>
-              </button>
-            ) : effectiveSaveStatus === 'saving' ? (
-              <span className="font-medium text-[#3A3A3A]/80">Saving…</span>
-            ) : effectiveSaveStatus === 'unsaved' ? (
-              <span className="font-medium text-[#963417]">Unsaved changes</span>
-            ) : (
-              <span className="text-[#3A3A3A]/65">Saved{formatSavedAgo(lastSavedAt)}</span>
-            )}
-          </p>
         </div>
-      </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        {onDraftStatusChange && draftStatus ? (
-          <select
-            aria-label="Draft status"
-            value={draftStatus}
-            onChange={(e) => onDraftStatusChange(e.target.value as DraftStatus)}
-            className="hidden h-7 rounded-full border border-[#E7E7E4] bg-[#FAF9F6] px-2.5 text-[11.5px] font-medium text-[#232323] outline-none hover:border-[#D4D3CE] focus:border-[#963417] sm:inline-block"
+        {onToggleRightPanel ? (
+          <button
+            type="button"
+            title="Version history"
+            aria-label={`Version ${statusLabel}: open version history`}
+            aria-pressed={activeRightPanel === 'history'}
+            onClick={() => onToggleRightPanel('history')}
+            className={cn(
+              'hidden h-6 shrink-0 items-center gap-0.5 rounded-full border px-2 text-xs font-medium tabular-nums transition-colors sm:inline-flex',
+              activeRightPanel === 'history'
+                ? 'border-[#111827] bg-[#111827] text-white'
+                : 'border-[#e5e7eb] bg-white text-[#374151] hover:bg-[#f8f9fa]',
+            )}
           >
-            <option value="Draft">Draft</option>
-            <option value="In Review">In Review</option>
-            <option value="Final">Final</option>
-          </select>
+            <span>{statusLabel}</span>
+            <ChevronDown size={12} aria-hidden="true" />
+          </button>
         ) : (
-          <Badge variant="neutral" className="hidden sm:inline-flex">
+          <Badge variant="neutral" className="hidden shrink-0 sm:inline-flex">
             {statusLabel}
           </Badge>
         )}
 
-        {onToggleSuggestingMode && (
-          <button
-            type="button"
-            aria-pressed={suggestingMode}
-            title={
-              suggestingMode
-                ? 'Suggesting mode active (edits tracked as redlines)'
-                : 'Switch to Suggesting mode (track manual edits as redlines)'
-            }
-            onClick={onToggleSuggestingMode}
-            className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors',
-              suggestingMode
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                : 'border-[#E7E7E4] bg-white text-[#3A3A3A] hover:bg-[#FAF8F5]',
-            )}
-          >
-            {suggestingMode ? (
-              <GitCompare size={13} aria-hidden="true" />
+        <span className="inline-flex shrink-0 items-center text-xs whitespace-nowrap">
+          {effectiveSaveStatus === 'error' ? (
+            <button
+              type="button"
+              onClick={onRetrySave ?? onSave}
+              title={saveError ?? 'Retry save'}
+              className="inline-flex items-center gap-1 font-medium text-rose-700 hover:underline"
+            >
+              <RefreshCw size={11} aria-hidden="true" />
+              <span>Save failed · Retry</span>
+            </button>
+          ) : effectiveSaveStatus === 'saving' ? (
+            <span className="inline-flex items-center gap-1 text-[#6b7280]">
+              <Loader2 size={11} className="animate-spin" aria-hidden="true" />
+              <span>Saving…</span>
+            </span>
+          ) : effectiveSaveStatus === 'unsaved' ? (
+            onSave ? (
+              <button
+                type="button"
+                onClick={onSave}
+                title="Save now (Ctrl+S)"
+                className="font-medium text-[#374151] hover:text-[#111827] hover:underline"
+              >
+                <span className="hidden @lg/topbar:inline">Unsaved · </span>
+                Save
+              </button>
             ) : (
-              <PenLine size={13} aria-hidden="true" />
-            )}
-            <span className="hidden md:inline">{suggestingMode ? 'Suggesting' : 'Editing'}</span>
-            {pendingSuggestionCount > 0 && (
-              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#963417] px-1 text-[10px] font-bold text-white tabular-nums">
-                {pendingSuggestionCount}
-              </span>
-            )}
-          </button>
-        )}
+              <span className="font-medium text-[#374151]">Unsaved changes</span>
+            )
+          ) : (
+            <span className="hidden text-[#6b7280] @3xl/topbar:inline">
+              Saved{formatSavedAgo(lastSavedAt)}
+            </span>
+          )}
+        </span>
 
-        {collabEnabled && (
+        {statusSlot}
+      </div>
+
+      {/* ── Right: collaborators, Copy, Ask AI, Export, More, trailing slot ── */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        {showCollaborators && (
           <div
             title={`Live collaboration: ${collabStatus} (${collabUsers.length} active)`}
-            className="hidden items-center gap-1.5 rounded-full border border-[#E7E7E4] bg-[#FAF9F6] px-2 py-0.5 text-[11px] sm:inline-flex"
+            className="hidden items-center gap-1.5 sm:inline-flex"
           >
             <span
               className={cn(
@@ -403,219 +534,42 @@ export function TopActionBar({
                 collabStatus === 'connected'
                   ? 'bg-emerald-500'
                   : collabStatus === 'connecting'
-                    ? 'bg-amber-500 animate-pulse'
+                    ? 'animate-pulse bg-amber-500'
                     : 'bg-gray-400',
               )}
               aria-hidden="true"
             />
-            {collabUsers.length === 0 ? (
-              <span className="text-[#3A3A3A]/75 capitalize">{collabStatus}</span>
-            ) : (
-              <div className="flex items-center -space-x-1">
-                {collabUsers.slice(0, 4).map((u) => {
-                  const initials = u.name
-                    .split(/\s+/)
-                    .filter(Boolean)
-                    .slice(0, 2)
-                    .map((p) => p[0]?.toUpperCase() ?? '')
-                    .join('');
-                  return (
-                    <span
-                      key={u.clientId}
-                      title={u.name}
-                      style={{ backgroundColor: u.color }}
-                      className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-white text-[9px] font-bold text-white"
-                    >
-                      {initials || 'A'}
-                    </span>
-                  );
-                })}
-                {collabUsers.length > 4 && (
-                  <span className="inline-flex h-5 items-center justify-center rounded-full bg-[#E7E7E4] px-1.5 text-[9.5px] font-semibold text-[#111110]">
-                    +{collabUsers.length - 4}
+            <div className="flex items-center -space-x-1">
+              {collabUsers.slice(0, 4).map((u) => {
+                const initials = u.name
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((p) => p[0]?.toUpperCase() ?? '')
+                  .join('');
+                return (
+                  <span
+                    key={u.clientId}
+                    title={u.name}
+                    style={{ backgroundColor: u.color }}
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-[9px] font-bold text-white"
+                  >
+                    {initials || 'A'}
                   </span>
-                )}
-              </div>
-            )}
+                );
+              })}
+              {collabUsers.length > 4 && (
+                <span className="inline-flex h-6 items-center justify-center rounded-full border-2 border-white bg-[#f3f4f6] px-1.5 text-[9.5px] font-semibold text-[#111827]">
+                  +{collabUsers.length - 4}
+                </span>
+              )}
+            </div>
           </div>
         )}
 
-        {onToggleOutline && (
-          <Button
-            variant={outlineOpen ? 'primary' : 'ghost'}
-            size="sm"
-            aria-pressed={outlineOpen}
-            title="Toggle Document Outline"
-            onClick={onToggleOutline}
-            className="hidden 2xl:inline-flex"
-          >
-            <ListTree size={14} aria-hidden="true" />
-            <span>Outline</span>
-          </Button>
-        )}
+        {!(compactBar && extraRightMenuItems?.length) && extraRightControls}
 
-        {onOpenPageSetup && (
-          <Button
-            variant="ghost"
-            size="sm"
-            title="Page Setup & Headers"
-            onClick={onOpenPageSetup}
-            className="hidden 2xl:inline-flex"
-          >
-            <Settings2 size={14} aria-hidden="true" />
-            <span>Page Setup</span>
-          </Button>
-        )}
-
-        {extraRightControls}
-
-        {onImport && (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={isImporting}
-            title="Import Word (.docx)"
-            onClick={onImport}
-            className="hidden 2xl:inline-flex"
-          >
-            {isImporting ? (
-              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-            ) : (
-              <Upload size={14} aria-hidden="true" />
-            )}
-            <span>{isImporting ? 'Importing…' : 'Import'}</span>
-          </Button>
-        )}
-
-        {exportItems.length > 0 ? (
-          <DropdownMenu
-            wrapperClassName="relative"
-            triggerLabel="Export document"
-            trigger={
-              <>
-                {isExporting ? (
-                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <Download size={14} aria-hidden="true" />
-                )}
-                <span className="hidden sm:inline">{isExporting ? 'Exporting…' : 'Export'}</span>
-                <ChevronDown size={13} aria-hidden="true" />
-              </>
-            }
-            triggerClassName={cn(
-              'btn btn-secondary btn-sm',
-              isExporting && 'pointer-events-none opacity-60',
-            )}
-            menuClassName="absolute top-[calc(100%+6px)] right-0 z-50 min-w-[225px] max-w-[calc(100vw-24px)] rounded-lg border border-[#E7E7E4] bg-white p-1.5 shadow-lg"
-            itemClassName="flex w-full items-center rounded-md px-3 py-2 text-left text-[13px] font-medium text-[#111110] hover:bg-[#FAF8F5]"
-            items={isExporting ? [] : exportItems}
-          />
-        ) : (
-          onExport && (
-            <Button variant="secondary" size="sm" title="Export document" onClick={onExport}>
-              <Download size={14} aria-hidden="true" />
-              <span className="hidden sm:inline">Export</span>
-            </Button>
-          )
-        )}
-
-        {toolItems.length > 0 && (
-          <DropdownMenu
-            wrapperClassName="relative 2xl:hidden"
-            triggerLabel="Document tools and panels"
-            trigger={
-              <>
-                <SlidersHorizontal size={14} aria-hidden="true" />
-                <span className="hidden sm:inline">Tools</span>
-                {toolsBadgeCount > 0 && (
-                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#963417]/12 px-1 text-[10px] font-bold text-[#963417] tabular-nums">
-                    {toolsBadgeCount}
-                  </span>
-                )}
-                <ChevronDown size={12} aria-hidden="true" />
-              </>
-            }
-            triggerClassName="btn btn-ghost btn-sm"
-            menuClassName="absolute top-[calc(100%+6px)] right-0 z-50 min-w-[230px] max-w-[calc(100vw-24px)] rounded-xl border border-[#E7E7E4] bg-white p-1.5 shadow-lg"
-            itemClassName="flex w-full items-center rounded-md px-3 py-2 text-left text-[13px] font-medium text-[#111110] hover:bg-[#FAF8F5]"
-            items={toolItems}
-          />
-        )}
-
-        {onToggleRightPanel && (
-          <div className="hidden 2xl:flex 2xl:items-center 2xl:gap-1.5">
-            <Button
-              variant={activeRightPanel === 'bundle' ? 'primary' : 'ghost'}
-              size="sm"
-              aria-pressed={activeRightPanel === 'bundle'}
-              title="Matter Fields & Case Bundle"
-              onClick={() => onToggleRightPanel('bundle')}
-            >
-              <MatterDossierIcon size={14} aria-hidden="true" />
-              <span>Case Bundle</span>
-              {caseBundleCount > 0 && (
-                <span
-                  className={cn(
-                    'inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums',
-                    activeRightPanel === 'bundle'
-                      ? 'bg-white/20 text-white'
-                      : 'bg-[#963417]/12 text-[#963417]',
-                  )}
-                >
-                  {caseBundleCount}
-                </span>
-              )}
-            </Button>
-
-            <Button
-              variant={activeRightPanel === 'history' ? 'primary' : 'ghost'}
-              size="sm"
-              aria-pressed={activeRightPanel === 'history'}
-              title="Version History & Visual Diff"
-              onClick={() => onToggleRightPanel('history')}
-            >
-              <History size={14} aria-hidden="true" />
-              <span>History</span>
-              {versionCount > 0 && (
-                <span
-                  className={cn(
-                    'inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums',
-                    activeRightPanel === 'history'
-                      ? 'bg-white/20 text-white'
-                      : 'bg-[#E7E7E4] text-[#232323]',
-                  )}
-                >
-                  {versionCount}
-                </span>
-              )}
-            </Button>
-
-            <Button
-              variant={activeRightPanel === 'comments' ? 'primary' : 'ghost'}
-              size="sm"
-              aria-pressed={activeRightPanel === 'comments'}
-              title="Anchored Inline Comments"
-              onClick={() => onToggleRightPanel('comments')}
-            >
-              <MessageSquare size={14} aria-hidden="true" />
-              <span>Comments</span>
-              {openCommentCount > 0 && (
-                <span
-                  className={cn(
-                    'inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums',
-                    activeRightPanel === 'comments'
-                      ? 'bg-white/20 text-white'
-                      : 'bg-amber-100 text-amber-900',
-                  )}
-                >
-                  {openCommentCount}
-                </span>
-              )}
-            </Button>
-          </div>
-        )}
-
-        {(onToggleRightPanel || onAskAi) && (
+        {showAskAi && (onToggleRightPanel || onAskAi) && (
           <Button
             variant={aiPanelActive ? 'primary' : 'secondary'}
             size="sm"
@@ -631,36 +585,53 @@ export function TopActionBar({
           </Button>
         )}
 
-        {(onSave || onRetrySave) && (
-          <Button
-            variant={
-              effectiveSaveStatus === 'unsaved' || effectiveSaveStatus === 'error'
-                ? 'primary'
-                : 'secondary'
+        {exportMenuItems.length > 0 ? (
+          <DropdownMenu
+            wrapperClassName="relative"
+            triggerLabel="Export or import document"
+            trigger={
+              <>
+                {isExporting || isImporting ? (
+                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <FileDown size={14} className="@lg/topbar:hidden" aria-hidden="true" />
+                )}
+                <span className={cn(!isExporting && 'hidden @lg/topbar:inline')}>
+                  {isExporting ? 'Exporting…' : 'Export'}
+                </span>
+                <ChevronDown size={13} aria-hidden="true" />
+              </>
             }
-            size="sm"
-            disabled={effectiveSaveStatus === 'saving' || effectiveSaveStatus === 'saved'}
-            onClick={() => {
-              if (onRetrySave && effectiveSaveStatus === 'error') onRetrySave();
-              else onSave?.();
-            }}
-          >
-            {effectiveSaveStatus === 'saving' ? (
-              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-            ) : effectiveSaveStatus === 'saved' ? (
-              <Check size={14} aria-hidden="true" />
-            ) : (
-              <Save size={14} aria-hidden="true" />
+            triggerClassName={cn(
+              'btn btn-primary btn-sm',
+              isExporting && 'pointer-events-none opacity-60',
             )}
-            <span>
-              {effectiveSaveStatus === 'saving'
-                ? 'Saving…'
-                : effectiveSaveStatus === 'saved'
-                  ? 'Saved'
-                  : 'Save'}
-            </span>
-          </Button>
+            menuClassName={MENU_CLASS}
+            itemClassName={MENU_ITEM_CLASS}
+            items={isExporting ? [] : exportMenuItems}
+          />
+        ) : (
+          onExport && (
+            <Button variant="primary" size="sm" title="Export document" onClick={onExport}>
+              <span>Export</span>
+            </Button>
+          )
         )}
+
+        {moreItems.length > 0 && (
+          <DropdownMenu
+            wrapperClassName="relative"
+            triggerLabel="More document actions"
+            trigger={<MoreHorizontal size={16} aria-hidden="true" />}
+            triggerClassName="btn btn-ghost btn-sm btn-icon"
+            menuClassName={MENU_CLASS}
+            itemClassName={MENU_ITEM_CLASS}
+            selectedClassName="bg-[#f8f9fa]"
+            items={moreItems}
+          />
+        )}
+
+        {trailingSlot}
       </div>
     </header>
   );

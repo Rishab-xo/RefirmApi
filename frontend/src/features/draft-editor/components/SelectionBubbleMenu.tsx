@@ -26,6 +26,8 @@ interface SelectionBubbleMenuProps {
     explicitRange?: { from: number; to: number };
   }) => void;
   onComment?: (selection: PendingCommentSelection) => void;
+  /** Renders the free-form `Ask AI…` prompt (default true). */
+  showAskAi?: boolean;
 }
 
 export function SelectionBubbleMenu({
@@ -33,6 +35,7 @@ export function SelectionBubbleMenu({
   isStreaming,
   onRunCommand,
   onComment,
+  showAskAi = true,
 }: SelectionBubbleMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const customInputRef = useRef<HTMLInputElement>(null);
@@ -239,26 +242,28 @@ export function SelectionBubbleMenu({
           <span>Add detail</span>
         </button>
 
-        <button
-          type="button"
-          aria-expanded={askAiOpen}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            setAskAiOpen((open) => {
-              const next = !open;
-              if (next) {
-                requestAnimationFrame(() => customInputRef.current?.focus());
-              }
-              return next;
-            });
-          }}
-          className={cn(
-            'inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors',
-            askAiOpen ? 'bg-[#963417] text-white' : 'text-[#111110] hover:bg-[#FAF8F5]',
-          )}
-        >
-          <span>Ask AI…</span>
-        </button>
+        {showAskAi && (
+          <button
+            type="button"
+            aria-expanded={askAiOpen}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setAskAiOpen((open) => {
+                const next = !open;
+                if (next) {
+                  requestAnimationFrame(() => customInputRef.current?.focus());
+                }
+                return next;
+              });
+            }}
+            className={cn(
+              'inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors',
+              askAiOpen ? 'bg-[#963417] text-white' : 'text-[#111110] hover:bg-[#FAF8F5]',
+            )}
+          >
+            <span>Ask AI…</span>
+          </button>
+        )}
 
         {onComment && (
           <button
@@ -332,7 +337,7 @@ export function SelectionBubbleMenu({
         </button>
       </div>
 
-      {askAiOpen && (
+      {showAskAi && askAiOpen && (
         <form
           onSubmit={handleCustomSubmit}
           className="flex items-center gap-1 border-t border-[#E7E7E4]/80 pt-1"

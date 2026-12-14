@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ArrowLeft,
   CheckCircle2,
   Eye,
   Lock,
@@ -23,6 +24,8 @@ import type {
 interface CommentsPanelProps {
   open: boolean;
   onClose: () => void;
+  /** Shows a Back button that returns to the host's own side panel. */
+  onBack?: () => void;
   threads: CommentThread[];
   activeThreadId: string | null;
   anchoredThreadIds: Set<string>;
@@ -65,6 +68,7 @@ function formatRelativeTime(iso: string): string {
 export function CommentsPanel({
   open,
   onClose,
+  onBack,
   threads,
   activeThreadId,
   anchoredThreadIds,
@@ -122,12 +126,24 @@ export function CommentsPanel({
     >
       <div className="flex items-center justify-between border-b border-[#E7E7E4]/85 px-4 py-3">
         <div className="flex items-center gap-2">
+          {onBack && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onBack}
+              aria-label="Back to the side panel"
+              title="Back"
+            >
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Back</span>
+            </Button>
+          )}
           <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#FFF5EF] text-[#963417]">
             <MessageSquare size={14} aria-hidden="true" />
           </span>
           <div>
-            <h3 className="text-[13px] font-semibold text-[#111110]">Comments</h3>
-            <p className="text-[11px] text-[#3A3A3A]/65">
+            <h3 className="text-sm font-semibold text-[#111110]">Comments</h3>
+            <p className="text-xs text-[#3A3A3A]/65">
               {openCount} open · {resolvedCount} resolved
             </p>
           </div>
@@ -157,7 +173,7 @@ export function CommentsPanel({
             aria-selected={filter === tab.key}
             onClick={() => setFilter(tab.key)}
             className={cn(
-              'rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors',
+              'rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
               filter === tab.key
                 ? 'bg-[#111110] text-white'
                 : 'text-[#3A3A3A]/75 hover:bg-white hover:text-[#111110]',
@@ -176,10 +192,10 @@ export function CommentsPanel({
             className="space-y-2 rounded-xl border border-[#963417]/40 bg-[#FFF8F4] p-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold tracking-wide text-[#963417] uppercase">
+              <span className="text-xs font-semibold tracking-wide text-[#963417] uppercase">
                 New Comment
               </span>
-              <div className="flex items-center gap-1 rounded-full border border-[#E7E7E4] bg-white p-0.5 text-[10.5px]">
+              <div className="flex items-center gap-1 rounded-full border border-[#E7E7E4] bg-white p-0.5 text-[11.5px]">
                 <button
                   type="button"
                   onClick={() => setNewVisibility('internal')}
@@ -207,7 +223,7 @@ export function CommentsPanel({
               </div>
             </div>
 
-            <blockquote className="line-clamp-2 border-l-2 border-[#963417] pl-2 text-[11px] text-[#3A3A3A] italic">
+            <blockquote className="line-clamp-2 border-l-2 border-[#963417] pl-2 text-xs text-[#3A3A3A] italic">
               “{pendingSelection.quotedText}”
             </blockquote>
 
@@ -281,7 +297,7 @@ export function CommentsPanel({
                     }
                     title="Click to toggle visibility"
                     className={cn(
-                      'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold',
+                      'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold',
                       thread.visibility === 'external'
                         ? 'bg-sky-50 text-sky-800 hover:bg-sky-100'
                         : 'bg-amber-50 text-amber-800 hover:bg-amber-100',
@@ -300,7 +316,7 @@ export function CommentsPanel({
                       type="button"
                       onClick={() => onToggleResolve(thread.id)}
                       className={cn(
-                        'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium',
+                        'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium',
                         thread.resolved
                           ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                           : 'text-[#3A3A3A]/75 hover:bg-[#FAF8F5]',
@@ -353,13 +369,13 @@ export function CommentsPanel({
                 <button
                   type="button"
                   onClick={() => onFocusThread(thread.id)}
-                  className="mb-2 block w-full border-l-2 border-[#D4D3CE] pl-2 text-left text-[11px] text-[#3A3A3A]/80 italic hover:border-[#963417] hover:text-[#111110]"
+                  className="mb-2 block w-full border-l-2 border-[#D4D3CE] pl-2 text-left text-xs text-[#3A3A3A]/80 italic hover:border-[#963417] hover:text-[#111110]"
                 >
                   <span className="line-clamp-2">“{thread.quotedText}”</span>
                 </button>
 
                 {!isAnchored && (
-                  <p className="mb-2 inline-flex rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600">
+                  <p className="mb-2 inline-flex rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600">
                     Anchored text removed
                   </p>
                 )}
@@ -372,7 +388,7 @@ export function CommentsPanel({
 
                     return (
                       <div key={reply.id} className="rounded-lg bg-[#FAF9F6] px-2.5 py-2">
-                        <div className="flex items-center justify-between gap-2 text-[10.5px] text-[#3A3A3A]/65">
+                        <div className="flex items-center justify-between gap-2 text-[11.5px] text-[#3A3A3A]/65">
                           <span className="font-semibold text-[#111110]">{reply.authorName}</span>
                           <div className="flex items-center gap-1">
                             <span>{formatRelativeTime(reply.createdAt)}</span>
@@ -430,7 +446,7 @@ export function CommentsPanel({
                             </div>
                           </form>
                         ) : (
-                          <p className="mt-1 whitespace-pre-wrap text-[12px] leading-snug text-[#232323]">
+                          <p className="mt-1 whitespace-pre-wrap text-xs leading-snug text-[#232323]">
                             {reply.body}
                           </p>
                         )}
@@ -457,7 +473,7 @@ export function CommentsPanel({
                     }
                     placeholder="Reply to thread…"
                     aria-label="Reply to comment thread"
-                    className="h-7 flex-1 rounded-lg border border-[#D4D3CE] bg-[#FAF9F6] px-2 text-[11.5px] text-[#111110] outline-none focus:border-[#963417] focus:bg-white"
+                    className="h-7 flex-1 rounded-lg border border-[#D4D3CE] bg-[#FAF9F6] px-2 text-xs text-[#111110] outline-none focus:border-[#963417] focus:bg-white"
                   />
                   <Button type="submit" variant="secondary" size="sm" disabled={!replyText.trim()}>
                     Reply

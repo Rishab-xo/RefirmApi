@@ -61,7 +61,7 @@ function TocNodeView({ editor, selected }: NodeViewProps) {
           <ListTree size={14} className="text-[#963417]" aria-hidden="true" />
           <span>Table of Contents</span>
         </span>
-        <span className="text-[11px] text-[#3A3A3A]/60">{headings.length} sections</span>
+        <span className="text-xs text-[#3A3A3A]/60">{headings.length} sections</span>
       </div>
 
       {headings.length === 0 ? (
@@ -85,7 +85,7 @@ function TocNodeView({ editor, selected }: NodeViewProps) {
                 )}
               >
                 <span className="truncate">{item.textContent || 'Untitled section'}</span>
-                <span className="shrink-0 text-[10.5px] text-[#3A3A3A]/45">
+                <span className="shrink-0 text-[11.5px] text-[#3A3A3A]/45">
                   H{item.originalLevel}
                 </span>
               </button>

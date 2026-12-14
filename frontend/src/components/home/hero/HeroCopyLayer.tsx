@@ -22,7 +22,7 @@ export function HeroCopyLayer() {
         </div>
 
         {/* Subheading — Below heading on mobile; bottom-left on tablet/desktop */}
-        <p className="hero-sub-desktop pointer-events-auto mx-auto mt-2.5 max-w-[38ch] text-center font-sans text-[13.5px] leading-[1.4] font-medium tracking-[-0.02em] text-[#3A3A3A] sm:text-[15px] md:absolute md:mx-0 md:mt-0 md:text-left md:leading-[1.45] md:text-[#111110]">
+        <p className="hero-sub-desktop pointer-events-auto mx-auto mt-2.5 max-w-[38ch] text-center font-sans text-sm leading-[1.4] font-medium tracking-[-0.02em] text-[#3A3A3A] sm:text-[15px] md:absolute md:mx-0 md:mt-0 md:text-left md:leading-[1.45] md:text-[#111110]">
           Research, draft, manage and prepare your legal work in one connected workspace.
         </p>
 

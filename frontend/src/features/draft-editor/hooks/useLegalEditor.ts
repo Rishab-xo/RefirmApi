@@ -6,6 +6,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { useEditor, type Editor } from '@tiptap/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { countWords, markdownToEditorHtml } from '@/lib/drafting/markdownBridge';
+import type { SlashCommandId } from '../lib/slashCommands';
 import type { LegalCollaborationBinding } from './useCollaboration';
 import {
   createLegalEditorExtensions,
@@ -13,6 +14,7 @@ import {
   LEGAL_PAGE_SIZE_OPTIONS,
   type LegalPageConfig,
   type SlashAiCommandPayload,
+  type SlashCiteLookupPayload,
 } from '../extensions';
 
 export interface LegalEditorSnapshot {
@@ -40,6 +42,10 @@ export interface UseLegalEditorOptions {
   onAiCommand?: (payload: SlashAiCommandPayload) => void;
   onOpenClauseLibrary?: (insertPos: number) => void;
   onOpenSmartVariablePicker?: (insertPos: number) => void;
+  /** Server drafts: handles `/cite` (omit to hide `/cite` from the slash menu). */
+  onCiteLookup?: (payload: SlashCiteLookupPayload) => void;
+  /** Slash commands to leave out of the `/` menu (e.g. drawer-only commands on server drafts). */
+  hiddenSlashCommands?: readonly SlashCommandId[];
 }
 
 function normalizeInitialContent(content: Content | string): Content {
@@ -96,6 +102,8 @@ export function useLegalEditor({
   onAiCommand,
   onOpenClauseLibrary,
   onOpenSmartVariablePicker,
+  onCiteLookup,
+  hiddenSlashCommands,
 }: UseLegalEditorOptions): UseLegalEditorResult {
   const normalizedContent = useMemo(
     () => normalizeInitialContent(initialContent),
@@ -117,6 +125,8 @@ export function useLegalEditor({
     onAiCommand,
     onOpenClauseLibrary,
     onOpenSmartVariablePicker,
+    onCiteLookup,
+    hiddenSlashCommands,
   });
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasPendingFlushRef = useRef(false);
@@ -136,8 +146,16 @@ export function useLegalEditor({
       onAiCommand,
       onOpenClauseLibrary,
       onOpenSmartVariablePicker,
+      onCiteLookup,
+      hiddenSlashCommands,
     };
-  }, [onAiCommand, onOpenClauseLibrary, onOpenSmartVariablePicker]);
+  }, [
+    hiddenSlashCommands,
+    onAiCommand,
+    onCiteLookup,
+    onOpenClauseLibrary,
+    onOpenSmartVariablePicker,
+  ]);
 
   const [initialSetup] = useState(() => ({
     placeholder,
@@ -248,6 +266,9 @@ export function useLegalEditor({
       onOpenClauseLibrary: (pos) => slashCallbacksRef.current.onOpenClauseLibrary?.(pos),
       onOpenSmartVariablePicker: (pos) =>
         slashCallbacksRef.current.onOpenSmartVariablePicker?.(pos),
+      isCiteLookupEnabled: () => Boolean(slashCallbacksRef.current.onCiteLookup),
+      onCiteLookup: (payload) => slashCallbacksRef.current.onCiteLookup?.(payload),
+      getHiddenCommandIds: () => slashCallbacksRef.current.hiddenSlashCommands ?? [],
     });
   }, [editor]);
 

@@ -59,11 +59,11 @@ export function SmartVariablePickerDialog({
                 >
                   <div>
                     <p className="text-xs font-semibold text-[#111110]">{item.label}</p>
-                    <p className="text-[11px] text-[#3A3A3A]/60">
+                    <p className="text-xs text-[#3A3A3A]/60">
                       {resolved ? `Current: ${resolved}` : `Token: {{${item.label}}}`}
                     </p>
                   </div>
-                  <span className="rounded-md bg-[#FFF5EF] px-2 py-0.5 font-mono text-[11px] text-[#963417]">
+                  <span className="rounded-md bg-[#FFF5EF] px-2 py-0.5 font-mono text-xs text-[#963417]">
                     {`{{${item.variableKey}}}`}
                   </span>
                 </button>

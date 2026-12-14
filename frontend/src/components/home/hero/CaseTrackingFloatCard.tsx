@@ -36,7 +36,7 @@ export function CaseTrackingFloatCard({
 
       <span className="flex flex-1 items-center justify-between gap-2 truncate rounded-full border border-white/50 bg-white/40 px-3.5 py-1.5 text-sm font-medium text-[#262422]">
         <span className="truncate">{title}</span>
-        <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-[#3B6B4C]">
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[#3B6B4C]">
           <span className="h-1.5 w-1.5 rounded-full bg-[#6B9E78]" aria-hidden="true" />
           <span>{statusText}</span>
         </span>

@@ -34,7 +34,7 @@ export function PdfToolsFloatCard({
         <span>{label}</span>
       </span>
 
-      <span className="text-[11px] font-medium tracking-[-0.01em] text-[#3A3A3A]/80">{meta}</span>
+      <span className="text-xs font-medium tracking-[-0.01em] text-[#3A3A3A]/80">{meta}</span>
     </Link>
   );
 }

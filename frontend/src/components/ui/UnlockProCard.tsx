@@ -45,19 +45,19 @@ export function UnlockProCard({ onUpgrade, compact = false, className }: UnlockP
               className="shrink-0 fill-[#D94E24] text-[#D94E24]"
               aria-hidden="true"
             />
-            <h3 className="font-display text-[13px] leading-tight font-semibold tracking-[-0.01em] text-[#111110]">
+            <h3 className="font-display text-sm leading-tight font-semibold tracking-[-0.01em] text-[#111110]">
               Unlock Pro Features
             </h3>
           </div>
 
           <div className="relative z-10 flex items-end justify-between gap-2">
-            <p className="min-w-0 flex-1 text-[10.5px] leading-[1.35] text-[#3A3A3A]/90">
+            <p className="min-w-0 flex-1 text-[11.5px] leading-[1.35] text-[#3A3A3A]/90">
               Get advanced research tools, AI drafting and more.
             </p>
             <button
               type="button"
               onClick={onUpgrade}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-[#111110] px-3 text-[11px] font-semibold text-white shadow-xs transition-colors hover:bg-[#232323]"
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-[#111110] px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#232323]"
             >
               <span>Upgrade</span>
               <ArrowRight size={11} aria-hidden="true" />
@@ -73,11 +73,11 @@ export function UnlockProCard({ onUpgrade, compact = false, className }: UnlockP
                 className="shrink-0 fill-[#D94E24] text-[#D94E24]"
                 aria-hidden="true"
               />
-              <h3 className="font-display text-[13.5px] font-semibold tracking-[-0.01em] text-[#111110]">
+              <h3 className="font-display text-sm font-semibold tracking-[-0.01em] text-[#111110]">
                 Unlock Pro Features
               </h3>
             </div>
-            <p className="mt-1 text-[11.5px] leading-snug text-[#3A3A3A]/90">
+            <p className="mt-1 text-xs leading-snug text-[#3A3A3A]/90">
               Get advanced research tools, AI drafting and more.
             </p>
           </div>

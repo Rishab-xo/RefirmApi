@@ -104,7 +104,7 @@ export function PageSetupDialog({ open, config, onChange, onClose }: PageSetupDi
               <div>
                 <label
                   htmlFor="header-left-input"
-                  className="mb-1 block text-[11px] font-medium text-[#3A3A3A]/75"
+                  className="mb-1 block text-xs font-medium text-[#3A3A3A]/75"
                 >
                   Header Left
                 </label>
@@ -120,7 +120,7 @@ export function PageSetupDialog({ open, config, onChange, onClose }: PageSetupDi
               <div>
                 <label
                   htmlFor="header-right-input"
-                  className="mb-1 block text-[11px] font-medium text-[#3A3A3A]/75"
+                  className="mb-1 block text-xs font-medium text-[#3A3A3A]/75"
                 >
                   Header Right
                 </label>
@@ -139,7 +139,7 @@ export function PageSetupDialog({ open, config, onChange, onClose }: PageSetupDi
           <div className="rounded-xl border border-[#E7E7E4] bg-[#FAF9F6] p-3.5">
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <p className="text-xs font-semibold text-[#111110]">Running Footer</p>
-              <span className="text-[11px] text-[#3A3A3A]/65">
+              <span className="text-xs text-[#3A3A3A]/65">
                 Use <code className="rounded bg-white px-1 py-0.5 text-[#963417]">{'{page}'}</code>{' '}
                 for page number
               </span>
@@ -148,7 +148,7 @@ export function PageSetupDialog({ open, config, onChange, onClose }: PageSetupDi
               <div>
                 <label
                   htmlFor="footer-left-input"
-                  className="mb-1 block text-[11px] font-medium text-[#3A3A3A]/75"
+                  className="mb-1 block text-xs font-medium text-[#3A3A3A]/75"
                 >
                   Footer Left
                 </label>
@@ -164,7 +164,7 @@ export function PageSetupDialog({ open, config, onChange, onClose }: PageSetupDi
               <div>
                 <label
                   htmlFor="footer-right-input"
-                  className="mb-1 block text-[11px] font-medium text-[#3A3A3A]/75"
+                  className="mb-1 block text-xs font-medium text-[#3A3A3A]/75"
                 >
                   Footer Right
                 </label>

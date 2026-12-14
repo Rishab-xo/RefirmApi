@@ -18,11 +18,18 @@ import { PAGE_SIZES, PaginationPlus, type PageSize } from 'tiptap-pagination-plu
 import type * as Y from 'yjs';
 import { CauseTitleNode } from './CauseTitleNode';
 import { CommentMark, findCommentThreadRange, findCommentThreadRangeInDoc } from './CommentMark';
+import {
+  ALLOW_LOCKED_BLOCK_EDIT_META,
+  DocumentBlockNode,
+  findDocumentBlockAt,
+  type DocumentBlockAtPosition,
+} from './DocumentBlockNode';
 import { PageBreak } from './PageBreak';
 import {
   createSlashCommandExtension,
   type CreateSlashCommandOptions,
   type SlashAiCommandPayload,
+  type SlashCiteLookupPayload,
 } from './SlashCommand';
 import { LEGAL_SMART_VARIABLES, SmartVariableNode } from './SmartVariableNode';
 import { TocNode } from './TocNode';
@@ -67,7 +74,8 @@ export const LEGAL_PAGE_SIZE_OPTIONS: Record<LegalPageSizeKey, { label: string; 
 const LegalDocument = Node.create({
   name: 'doc',
   topNode: true,
-  content: 'block+ footnotes?',
+  // Server drafts are a sequence of `documentBlock` wrappers; local drafts use plain blocks.
+  content: '(documentBlock | block)+ footnotes?',
 });
 
 export interface CreateLegalEditorExtensionsOptions {
@@ -153,6 +161,7 @@ export function createLegalEditorExtensions(
     }),
     TocNode,
     CauseTitleNode,
+    DocumentBlockNode,
     SmartVariableNode.configure({
       values: options.smartVariableValues ?? {},
     }),
@@ -193,7 +202,11 @@ export function createLegalEditorExtensions(
 }
 
 export {
+  ALLOW_LOCKED_BLOCK_EDIT_META,
   CauseTitleNode,
+  DocumentBlockNode,
+  findDocumentBlockAt,
+  type DocumentBlockAtPosition,
   CommentMark,
   LEGAL_SMART_VARIABLES,
   OfficePaste,
@@ -210,4 +223,5 @@ export {
   getPendingSuggestions,
   type PendingSuggestionItem,
   type SlashAiCommandPayload,
+  type SlashCiteLookupPayload,
 };

@@ -68,7 +68,7 @@ export function WorkspaceGlanceDock({ className }: { className?: string }) {
               {glanceMetrics.loading ? '—' : glanceMetrics.mattersCount}
             </div>
             <div className="mt-1 text-xs font-medium text-[#3A3A3A]">Matters</div>
-            <div className="mt-0.5 truncate text-[11px] font-medium text-[#2F5C3F]">
+            <div className="mt-0.5 truncate text-xs font-medium text-[#2F5C3F]">
               {mattersSubtext}
             </div>
           </div>
@@ -87,7 +87,7 @@ export function WorkspaceGlanceDock({ className }: { className?: string }) {
               {glanceMetrics.loading ? '—' : glanceMetrics.documentsCount}
             </div>
             <div className="mt-1 text-xs font-medium text-[#3A3A3A]">Documents</div>
-            <div className="mt-0.5 truncate text-[11px] font-medium text-[#3A3A3A]/75">
+            <div className="mt-0.5 truncate text-xs font-medium text-[#3A3A3A]/75">
               {documentsSubtext}
             </div>
           </div>
@@ -106,7 +106,7 @@ export function WorkspaceGlanceDock({ className }: { className?: string }) {
               {glanceMetrics.loading ? '—' : glanceMetrics.upcomingHearingsCount}
             </div>
             <div className="mt-1 text-xs font-medium text-[#3A3A3A]">Upcoming Hearings</div>
-            <div className="mt-0.5 truncate text-[11px] text-[#3A3A3A]/75">{hearingsSubtext}</div>
+            <div className="mt-0.5 truncate text-xs text-[#3A3A3A]/75">{hearingsSubtext}</div>
           </div>
         </Link>
 

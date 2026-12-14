@@ -59,7 +59,7 @@ export function KeyboardShortcutsDialog({ open, onClose }: KeyboardShortcutsDial
         <DialogBody className="flex-1 space-y-4 overflow-y-auto text-xs text-[#3A3A3A]">
           {SHORTCUT_GROUPS.map((group) => (
             <section key={group.title} aria-label={group.title}>
-              <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-[#3A3A3A]/70 uppercase">
+              <h3 className="mb-2 text-xs font-semibold tracking-wider text-[#3A3A3A]/70 uppercase">
                 {group.title}
               </h3>
               <div className="divide-y divide-[#E7E7E4] rounded-xl border border-[#E7E7E4] bg-[#FAF6F2]/50">
@@ -69,7 +69,7 @@ export function KeyboardShortcutsDialog({ open, onClose }: KeyboardShortcutsDial
                     className="flex items-center justify-between gap-3 px-3 py-2"
                   >
                     <span className="font-medium text-[#111110]">{item.action}</span>
-                    <kbd className="shrink-0 rounded-md border border-[#E7E7E4] bg-white px-2 py-0.5 font-mono text-[11px] text-[#3A3A3A] shadow-2xs">
+                    <kbd className="shrink-0 rounded-md border border-[#E7E7E4] bg-white px-2 py-0.5 font-mono text-xs text-[#3A3A3A] shadow-2xs">
                       {item.keys}
                     </kbd>
                   </div>

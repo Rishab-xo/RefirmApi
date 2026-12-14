@@ -83,7 +83,7 @@ export function ReviewSuggestionBar({
       ) : (
         <>
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="inline-flex shrink-0 items-center rounded-full bg-[#963417]/10 px-2 py-0.5 text-[11px] font-semibold text-[#963417]">
+            <span className="inline-flex shrink-0 items-center rounded-full bg-[#963417]/10 px-2 py-0.5 text-xs font-semibold text-[#963417]">
               {suggestions.length} pending suggestion{suggestions.length === 1 ? '' : 's'}
             </span>
             {current && (
@@ -105,7 +105,7 @@ export function ReviewSuggestionBar({
                 >
                   <ChevronLeft size={13} aria-hidden="true" />
                 </button>
-                <span className="px-1 text-[11px] font-medium tabular-nums text-[#3A3A3A]/75">
+                <span className="px-1 text-xs font-medium tabular-nums text-[#3A3A3A]/75">
                   {activeIndex + 1}/{suggestions.length}
                 </span>
                 <button

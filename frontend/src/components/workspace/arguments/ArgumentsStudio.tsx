@@ -237,57 +237,21 @@ export function ArgumentsStudio({
           className="relative flex min-h-0 flex-col overflow-hidden"
           aria-label="Arguments conversation"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E7E4]/65 bg-white/55 px-4 py-3 backdrop-blur-md sm:px-6">
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E7E4]/65 bg-white/55 px-4 py-2.5 backdrop-blur-md sm:px-6">
+            <div className="flex min-w-0 items-center gap-2.5">
               <div
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#111110] text-white"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#111110] text-white"
                 aria-hidden="true"
               >
-                <AdvocacyIcon size={15} />
+                <AdvocacyIcon size={14} />
               </div>
-              <div className="min-w-0">
-                <h1 className="font-display truncate text-md font-semibold text-[#111110]">
-                  {matterTitle}
-                </h1>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#3A3A3A]/75">
-                  <label className="text-xs font-medium text-[#3A3A3A]/75" htmlFor={domainId}>
-                    Domain:
-                  </label>
-                  <Select
-                    id={domainId}
-                    className="h-7 w-auto px-2 text-xs"
-                    value={domain}
-                    onChange={(event) => setDomain(event.target.value as ArgumentDomain)}
-                  >
-                    {ARGUMENT_DOMAINS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </Select>
-                  <label className="text-xs font-medium text-[#3A3A3A]/75" htmlFor={perspectiveId}>
-                    Perspective:
-                  </label>
-                  <Select
-                    id={perspectiveId}
-                    className="h-7 w-auto px-2 text-xs"
-                    value={perspective}
-                    onChange={(event) => setPerspective(event.target.value as PartyPerspective)}
-                  >
-                    {(Object.keys(PERSPECTIVE_LABELS) as PartyPerspective[]).map((value) => (
-                      <option key={value} value={value}>
-                        {PERSPECTIVE_LABELS[value]}
-                      </option>
-                    ))}
-                  </Select>
-                  <Badge variant="neutral">
-                    {workspaceId ? (workspaceTitle ? 'Linked matter' : 'Matter') : 'Standalone'}
-                  </Badge>
-                </div>
-              </div>
+              <h1 className="font-display truncate text-md font-semibold text-[#111110]">
+                {matterTitle}
+              </h1>
+              {!workspaceId && <Badge variant="neutral">Standalone</Badge>}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               {sheetList.length > 0 && (
                 <DropdownMenu
                   wrapperClassName="relative"
@@ -434,8 +398,38 @@ export function ArgumentsStudio({
                   }
                 }}
               />
-              <div className="flex items-center justify-between gap-2 border-t border-[#E7E7E4]/70 px-4 py-2.5">
-                <span className="text-xs text-[#3A3A3A]/55">Shift+Enter for new line</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E7E4]/70 px-4 py-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <Select
+                    id={domainId}
+                    aria-label="Legal domain"
+                    className="h-7 w-auto border-[#E7E7E4]/80 bg-[#FAF9F6] px-2 text-xs font-medium text-[#3A3A3A]"
+                    value={domain}
+                    onChange={(event) => setDomain(event.target.value as ArgumentDomain)}
+                  >
+                    {ARGUMENT_DOMAINS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </Select>
+                  <Select
+                    id={perspectiveId}
+                    aria-label="Party perspective"
+                    className="h-7 w-auto border-[#E7E7E4]/80 bg-[#FAF9F6] px-2 text-xs font-medium text-[#3A3A3A]"
+                    value={perspective}
+                    onChange={(event) => setPerspective(event.target.value as PartyPerspective)}
+                  >
+                    {(Object.keys(PERSPECTIVE_LABELS) as PartyPerspective[]).map((value) => (
+                      <option key={value} value={value}>
+                        {PERSPECTIVE_LABELS[value]}
+                      </option>
+                    ))}
+                  </Select>
+                  <span className="hidden pl-1 text-xs text-[#3A3A3A]/50 lg:inline">
+                    Shift+Enter for new line
+                  </span>
+                </div>
                 <button
                   type="submit"
                   className={cn(

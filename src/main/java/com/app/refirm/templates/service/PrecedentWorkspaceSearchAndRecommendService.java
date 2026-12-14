@@ -13,6 +13,7 @@ import com.app.refirm.inspector.service.PariMateriaCrosswalkService;
 import com.app.refirm.triage.domain.LegalDomain;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PinPrecedentRequest;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PinPrecedentResponse;
+import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PinnedPrecedentDTO;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PrecedentSearchHitDTO;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.RecommendedPrecedentDTO;
 import com.app.refirm.templates.domain.DraftVerificationReport;
@@ -245,6 +246,110 @@ public class PrecedentWorkspaceSearchAndRecommendService {
         }
 
         return List.copyOf(recommendations);
+    }
+
+    /**
+     * Lists every authority pinned to the matter (newest first), read-only and with zero LLM calls.
+     * Verified ids are hydrated from the precedent index (then the corpus); {@code counsel:} ids from the
+     * saved row plus the counsel ratio map. With {@code draftId} (which must belong to the workspace) each
+     * row also carries the draft's cited / ready-to-weave flags.
+     */
+    @Transactional(readOnly = true)
+    public List<PinnedPrecedentDTO> listPinned(UUID workspaceId, UUID draftId, String clerkUserId) {
+        LegalWorkspace workspace = workspaceRepository.findByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workspace not found: " + workspaceId));
+
+        Set<String> citedIds = new HashSet<>();
+        Set<String> readyIds = new HashSet<>();
+        String draftMarkdown = "";
+        if (draftId != null) {
+            WorkspaceDraft draft = draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserId(draftId, workspaceId, clerkUserId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Draft not found: " + draftId));
+            DraftVerificationReport report = draft.getVerificationReport();
+            if (report != null) {
+                citedIds.addAll(report.citedAuthorityIds());
+                readyIds.addAll(report.readyToWeaveAuthorityIds());
+            }
+            draftMarkdown = draft.getRenderedMarkdown() != null ? draft.getRenderedMarkdown() : "";
+        }
+
+        List<WorkspaceSavedAuthority> saved = savedAuthorityRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtDesc(
+                workspaceId, clerkUserId);
+        if (saved == null || saved.isEmpty()) {
+            return List.of();
+        }
+
+        List<String> verifiedIds = saved.stream()
+                .map(WorkspaceSavedAuthority::getAuthorityId)
+                .filter(id -> id != null && !id.startsWith("counsel:"))
+                .distinct()
+                .toList();
+        Map<String, PrecedentIndexRecord> indexById = new HashMap<>();
+        if (!verifiedIds.isEmpty() && precedentIndexRepository != null) {
+            for (PrecedentIndexRecord rec : precedentIndexRepository.findByAuthorityIds(verifiedIds)) {
+                if (rec != null && rec.authorityId() != null) {
+                    indexById.put(rec.authorityId(), rec);
+                }
+            }
+        }
+        Map<String, String> counselRatios = workspace.getLatestDraftingContext() != null
+                ? workspace.getLatestDraftingContext().counselAuthorityRatios()
+                : Map.of();
+
+        List<PinnedPrecedentDTO> out = new ArrayList<>(saved.size());
+        Set<String> seen = new HashSet<>();
+        for (WorkspaceSavedAuthority sa : saved) {
+            String id = sa.getAuthorityId();
+            if (id == null || id.isBlank() || !seen.add(id)) {
+                continue;
+            }
+            String caseTitle = sa.getCaseTitle() != null ? sa.getCaseTitle() : "";
+            String primary = sa.getPrimaryCitation();
+            List<String> equivs = List.of();
+            String ratio = "";
+            String sourceType;
+            if (id.startsWith("counsel:")) {
+                sourceType = "COUNSEL_SUPPLIED";
+                ratio = trimRatio(counselRatios.getOrDefault(id, ""));
+            } else if (indexById.containsKey(id)) {
+                PrecedentIndexRecord rec = indexById.get(id);
+                sourceType = "SC_VERIFIED";
+                caseTitle = rec.caseTitle();
+                primary = rec.primaryCitation();
+                equivs = rec.equivalentCitations();
+                ratio = extractBestRatio(rec);
+            } else {
+                Optional<CorpusPrecedentEntry> entry = corpusRegistry != null ? corpusRegistry.findById(id) : Optional.empty();
+                if (entry.isPresent()) {
+                    sourceType = "SC_VERIFIED";
+                    caseTitle = entry.get().caseTitle();
+                    primary = entry.get().primaryCitation();
+                    equivs = entry.get().equivalentCitations();
+                    ratio = trimRatio(entry.get().summary());
+                } else {
+                    // Never label an id that no longer resolves as verified.
+                    sourceType = "SAVED_UNRESOLVED";
+                }
+            }
+
+            String titleAndCit = caseTitle + (primary != null && !primary.isBlank() ? " (" + primary + ")" : "");
+            boolean cited = citedIds.contains(id)
+                    || (!draftMarkdown.isBlank() && !caseTitle.isBlank()
+                    && AuthorityFirewallSanitizer.matchesAllowedAuthority(draftMarkdown, titleAndCit));
+            boolean counsel = "COUNSEL_SUPPLIED".equals(sourceType);
+            out.add(new PinnedPrecedentDTO(
+                    id,
+                    caseTitle,
+                    counsel ? null : extractNeutralCitation(primary, equivs),
+                    counsel ? (primary != null ? primary.trim() : "") : resolveReportedCitation(primary, equivs),
+                    ratio,
+                    sourceType,
+                    sa.getCreatedAt(),
+                    cited,
+                    readyIds.contains(id)
+            ));
+        }
+        return List.copyOf(out);
     }
 
     /**

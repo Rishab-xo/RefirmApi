@@ -104,6 +104,18 @@ export function BlankDraftEditor({
       extraExportItems={[
         { key: 'md', label: 'Export as Markdown (.md)', onSelect: downloadMarkdown },
       ]}
+      extraRightMenuItems={[
+        {
+          key: 'copy-draft',
+          label: (
+            <span className="inline-flex items-center gap-2">
+              <Copy size={14} className="text-[#6b7280]" aria-hidden="true" />
+              <span>Copy draft</span>
+            </span>
+          ),
+          onSelect: () => void copy(currentMarkdown(), 'Draft copied to clipboard'),
+        },
+      ]}
       extraRightControls={
         <Button
           variant="ghost"

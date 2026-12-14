@@ -118,11 +118,11 @@ export function ClauseLibraryModal({ open, onClose, onInsertClause }: ClauseLibr
                           : 'border-[#E7E7E4] bg-white hover:bg-[#FAF9F6]',
                       )}
                     >
-                      <span className="text-[10px] font-semibold tracking-wider text-[#963417] uppercase">
+                      <span className="text-[11px] font-semibold tracking-wider text-[#963417] uppercase">
                         {clause.category}
                       </span>
                       <p className="mt-0.5 text-xs font-semibold text-[#111110]">{clause.title}</p>
-                      <p className="mt-0.5 line-clamp-2 text-[11px] text-[#3A3A3A]/70">
+                      <p className="mt-0.5 line-clamp-2 text-xs text-[#3A3A3A]/70">
                         {clause.summary}
                       </p>
                     </button>
@@ -135,7 +135,7 @@ export function ClauseLibraryModal({ open, onClose, onInsertClause }: ClauseLibr
               {activeClause ? (
                 <>
                   <div className="mb-3 border-b border-[#E7E7E4] pb-2.5">
-                    <span className="text-[10.5px] font-semibold tracking-wider text-[#963417] uppercase">
+                    <span className="text-[11.5px] font-semibold tracking-wider text-[#963417] uppercase">
                       {activeClause.category}
                     </span>
                     <h3 className="mt-0.5 font-serif text-base font-bold text-[#111110]">

@@ -41,7 +41,7 @@ export function CaseSummaryFloatCard({
           </svg>
         </span>
 
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#76A888]/20 px-2.5 py-0.5 text-[11px] font-medium text-[#3B6B4C]">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#76A888]/20 px-2.5 py-0.5 text-xs font-medium text-[#3B6B4C]">
           <Check size={11} strokeWidth={1.8} aria-hidden="true" />
           <span>{statusLabel}</span>
         </span>

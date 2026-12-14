@@ -31,6 +31,7 @@ import {
 import { LanguageMenu, MatterMenu, ModeMenu, TemporaryToggle } from './PromptControls';
 import { MAX_PROMPT_LENGTH, type PromptState } from './PromptState';
 import { RioMascotAvatar } from './RioMascotAvatar';
+import { rioActionFor } from './rio/behavior';
 
 interface WorkspaceHomeProps {
   prompt: PromptState;
@@ -57,7 +58,7 @@ function formatRelativeAge(iso?: string | null): string {
 const CIRCLE_BTN_CLS =
   'inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#E7E7E4]/90 bg-white/80 text-[#111110] shadow-[0_6px_18px_rgba(150,52,23,0.06),inset_0_1px_1px_rgba(255,255,255,0.95)] backdrop-blur-md transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-[#963417]/30 group-hover:bg-white group-hover:text-[#963417] group-hover:shadow-[0_10px_24px_rgba(150,52,23,0.10)] sm:h-[52px] sm:w-[52px] [@media(min-height:820px)]:h-14 [@media(min-height:820px)]:w-14';
 const CIRCLE_LABEL_CLS =
-  'mt-2 whitespace-nowrap text-[12px] font-medium text-[#232323]/80 transition-colors group-hover:text-[#111110] [@media(min-height:820px)]:mt-2.5 [@media(min-height:820px)]:text-[12.5px]';
+  'mt-2 whitespace-nowrap text-xs font-medium text-[#232323]/80 transition-colors group-hover:text-[#111110] [@media(min-height:820px)]:mt-2.5 [@media(min-height:820px)]:text-[12.5px]';
 
 /**
  * Calm, single-column Workspace Home inspired by ultra-minimal accessible layouts:
@@ -69,7 +70,7 @@ const CIRCLE_LABEL_CLS =
 export function WorkspaceHome({ prompt, onTask: _onTask, onNavigateView }: WorkspaceHomeProps) {
   void _onTask;
   const { user } = useUser();
-  const { activeWorkspaceId, workspaces, openNewMatterDialog, setAssistantOpen } =
+  const { activeWorkspaceId, workspaces, openNewMatterDialog, assistantOpen, setAssistantOpen } =
     useWorkspaceShell();
 
   const [greetingSalutation] = useState(() =>
@@ -92,6 +93,12 @@ export function WorkspaceHome({ prompt, onTask: _onTask, onNavigateView }: Works
 
   const canSend = prompt.input.trim().length > 0 && !prompt.isSending;
   const hasExtraOptions = prompt.temporary;
+  const rioAction = rioActionFor({
+    surface: 'home',
+    uploading: prompt.isUploading,
+    sending: prompt.isSending,
+    typing: Boolean(prompt.input.trim()),
+  });
 
   const matterWorkspaces = useMemo(
     () => workspaces.filter((ws) => ws.mode === 'CASE_PROJECT'),
@@ -145,9 +152,10 @@ export function WorkspaceHome({ prompt, onTask: _onTask, onNavigateView }: Works
               onClick={() => setAssistantOpen((open) => !open)}
               aria-label="Open Rio companion"
               title="Ask Rio"
-              className="group inline-flex shrink-0 transition-transform hover:scale-105"
+              className="group inline-flex shrink-0 motion-safe:transition-transform motion-safe:hover:scale-105"
             >
               <RioMascotAvatar
+                action={assistantOpen ? undefined : rioAction}
                 decorative
                 blink
                 happyOnHover
@@ -443,7 +451,7 @@ export function WorkspaceHome({ prompt, onTask: _onTask, onNavigateView }: Works
 
                   {optionsOpen && (
                     <div className="absolute bottom-[calc(100%+10px)] left-0 z-[120] flex w-[250px] flex-col gap-2 rounded-2xl border border-white/90 bg-white/95 p-3 shadow-xl backdrop-blur-xl">
-                      <div className="text-[11px] font-semibold tracking-[0.06em] text-[#3A3A3A]/60 uppercase">
+                      <div className="text-xs font-semibold tracking-[0.06em] text-[#3A3A3A]/60 uppercase">
                         Session Controls
                       </div>
                       <TemporaryToggle

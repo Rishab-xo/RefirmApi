@@ -258,7 +258,7 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
                       setUpgradeOpen(false);
                       setOpenMenu((m) => (m === 'matter' ? null : 'matter'));
                     }}
-                    className="inline-flex h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-white/85 bg-white/65 px-3 text-[13.5px] font-medium text-[#111110] shadow-xs backdrop-blur-md transition-all hover:bg-white/85"
+                    className="inline-flex h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-white/85 bg-white/65 px-3 text-sm font-medium text-[#111110] shadow-xs backdrop-blur-md transition-all hover:bg-white/85"
                   >
                     <MatterDossierIcon
                       size={13}
@@ -295,7 +295,7 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
                               setOpenMenu(null);
                               router.push(workspaceHref(null, breadcrumb.overviewView!));
                             }}
-                            className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-[#3A3A3A] transition-colors hover:bg-white/80 hover:text-[#111110]"
+                            className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-[#3A3A3A] transition-colors hover:bg-white/80 hover:text-[#111110]"
                           >
                             <span>All matters / Overview</span>
                           </button>
@@ -323,7 +323,7 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
                                   router.push(workspaceHref(ws.workspaceId, targetView));
                                 }}
                                 className={cn(
-                                  'flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] transition-colors',
+                                  'flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition-colors',
                                   isSelected
                                     ? 'bg-[#FBE4D6]/80 font-semibold text-[#963417]'
                                     : 'font-medium text-[#111110] hover:bg-white/80',
@@ -361,7 +361,7 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
                           setOpenMenu(null);
                           openNewMatterDialog(null);
                         }}
-                        className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] font-semibold text-[#963417] transition-colors hover:bg-[#FBE4D6]/55"
+                        className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-semibold text-[#963417] transition-colors hover:bg-[#FBE4D6]/55"
                       >
                         <Plus size={14} className="shrink-0" aria-hidden="true" />
                         <span>New matter</span>
@@ -386,7 +386,7 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
                 setUpgradeOpen(false);
                 setOpenMenu((m) => (m === 'credits' ? null : 'credits'));
               }}
-              className="relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/55 bg-[#FFF6F0]/35 px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-[#3A3A3A] shadow-[0_6px_20px_rgba(190,90,45,0.08),inset_0_1.5px_2px_rgba(255,255,255,0.95),inset_0_0_10px_rgba(255,255,255,0.65)] backdrop-blur-md transition-all hover:bg-[#FFF6F0]/50 hover:text-[#111110]"
+              className="relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/55 bg-[#FFF6F0]/35 px-3.5 py-1.5 text-sm font-medium whitespace-nowrap text-[#3A3A3A] shadow-[0_6px_20px_rgba(190,90,45,0.08),inset_0_1.5px_2px_rgba(255,255,255,0.95),inset_0_0_10px_rgba(255,255,255,0.65)] backdrop-blur-md transition-all hover:bg-[#FFF6F0]/50 hover:text-[#111110]"
             >
               <span>Credits left</span>
               <ChevronDown size={13} aria-hidden="true" />
@@ -413,7 +413,7 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
                 setOpenMenu(null);
                 setUpgradeOpen(!upgradeOpen);
               }}
-              className="relative inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-white/55 bg-[#FFF6F0]/35 px-4 py-1.5 text-[13.5px] font-semibold tracking-[-0.01em] whitespace-nowrap text-[#8F3214] shadow-[0_6px_20px_rgba(190,90,45,0.08),inset_0_1.5px_2px_rgba(255,255,255,0.95),inset_0_0_10px_rgba(255,255,255,0.65)] backdrop-blur-md transition-all hover:bg-[#FFF6F0]/50"
+              className="relative inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-white/55 bg-[#FFF6F0]/35 px-4 py-1.5 text-sm font-semibold tracking-[-0.01em] whitespace-nowrap text-[#8F3214] shadow-[0_6px_20px_rgba(190,90,45,0.08),inset_0_1.5px_2px_rgba(255,255,255,0.95),inset_0_0_10px_rgba(255,255,255,0.65)] backdrop-blur-md transition-all hover:bg-[#FFF6F0]/50"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -493,8 +493,8 @@ export function AppTopbar({ mobileSidebarOpen, onToggleMobileSidebar }: AppTopba
               setAssistantOpen((open) => !open);
             }}
             className={cn(
-              'relative inline-flex h-9 w-9 shrink-0 items-center justify-center transition-transform duration-150 hover:scale-105 focus-visible:outline-none',
-              assistantOpen && 'scale-105',
+              'relative inline-flex h-9 w-9 shrink-0 items-center justify-center motion-safe:transition-transform duration-150 motion-safe:hover:scale-105 focus-visible:outline-none',
+              assistantOpen && 'motion-safe:scale-105',
             )}
           >
             <RioMascotAvatar

@@ -156,7 +156,7 @@ export class EditorErrorBoundary extends Component<
           </div>
 
           {this.state.errorMessage && (
-            <div className="mt-4 rounded-xl border border-[#E7E7E4] bg-[#FAF6F2] px-3 py-2 font-mono text-[11.5px] break-words text-[#3A3A3A]">
+            <div className="mt-4 rounded-xl border border-[#E7E7E4] bg-[#FAF6F2] px-3 py-2 font-mono text-xs break-words text-[#3A3A3A]">
               {this.state.errorMessage}
             </div>
           )}

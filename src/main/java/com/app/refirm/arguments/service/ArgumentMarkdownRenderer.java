@@ -127,7 +127,12 @@ public class ArgumentMarkdownRenderer {
         // ─── 2B. APPLICABLE STATUTORY FRAMEWORK (3-column table) ───
         List<StatutePin> candidatePack = resolveEffectiveStatutePack(statutePack, dossier);
         Set<ActSectionRef> citedRefs = extractCitedActSectionRefs(dossier, sb.toString());
-        List<StatutePin> effectiveStatutePack = filterToActivelyCitedStatutes(candidatePack, citedRefs);
+        // An explicit OKF pack is filtered strictly (never dump un-cited sections); pins derived from
+        // the dossier's own pinnedStatutes carry no section number, so they keep the lenient filter.
+        boolean hasExplicitPack = statutePack != null && !statutePack.isEmpty();
+        List<StatutePin> effectiveStatutePack = hasExplicitPack
+                ? filterToStrictlyCitedStatutes(candidatePack, citedRefs)
+                : filterToActivelyCitedStatutes(candidatePack, citedRefs);
         if (!effectiveStatutePack.isEmpty()) {
             sb.append("### 2B. APPLICABLE STATUTORY FRAMEWORK\n\n");
             sb.append("| Statute | Provision | Statutory Rule & Core Application |\n");
@@ -280,8 +285,8 @@ public class ArgumentMarkdownRenderer {
         // 3. Extract cited (Act, Section) tuples from dossier + terraMarkdown
         Set<ActSectionRef> citedRefs = extractCitedActSectionRefs(dossier, terraMarkdown);
 
-        // 4. Filter allowedStatutes to actively cited OKF pins
-        List<StatutePin> citedOkfPins = filterToActivelyCitedStatutes(allowedStatutes, citedRefs);
+        // 4. Filter allowedStatutes to actively cited OKF pins (strict: zero citations → no coverage line)
+        List<StatutePin> citedOkfPins = filterToStrictlyCitedStatutes(allowedStatutes, citedRefs);
 
         // 5. At the very bottom, if actively cited OKF pins exist, append 1-line Statutory Source Coverage
         if (!citedOkfPins.isEmpty()) {
@@ -1146,12 +1151,28 @@ public class ArgumentMarkdownRenderer {
         return false;
     }
 
+    /**
+     * Lenient filter: the pins actually cited, or the whole {@code statutePack} when none match.
+     * Kept for callers whose pins cannot be matched by section (dossier-derived pins with a blank
+     * section number) and for the draft Statutes drawer. Use {@link #filterToStrictlyCitedStatutes}
+     * wherever an un-cited pack must never be shown as "verified" coverage.
+     */
     public static List<StatutePin> filterToActivelyCitedStatutes(List<StatutePin> statutePack, Collection<?> citedRefsOrSections) {
         if (statutePack == null || statutePack.isEmpty()) {
             return List.of();
         }
-        if (citedRefsOrSections == null || citedRefsOrSections.isEmpty()) {
-            return statutePack;
+        List<StatutePin> cited = filterToStrictlyCitedStatutes(statutePack, citedRefsOrSections);
+        return cited.isEmpty() ? statutePack : cited;
+    }
+
+    /**
+     * Strict filter: only the pins whose (Act, Section) is actually cited. Returns an empty list
+     * when nothing is cited or nothing matches, so an un-cited OKF pack never leaks onto a sheet.
+     */
+    public static List<StatutePin> filterToStrictlyCitedStatutes(List<StatutePin> statutePack, Collection<?> citedRefsOrSections) {
+        if (statutePack == null || statutePack.isEmpty()
+                || citedRefsOrSections == null || citedRefsOrSections.isEmpty()) {
+            return List.of();
         }
 
         Set<ActSectionRef> citedRefs = new HashSet<>();
@@ -1166,7 +1187,7 @@ public class ArgumentMarkdownRenderer {
         }
 
         if (citedRefs.isEmpty()) {
-            return statutePack;
+            return List.of();
         }
 
         Map<String, List<ActSectionRef>> refsBySec = citedRefs.stream()
@@ -1201,7 +1222,7 @@ public class ArgumentMarkdownRenderer {
             }
         }
 
-        return filtered.isEmpty() ? statutePack : filtered;
+        return filtered;
     }
 
     public static List<StatutePin> filterToActivelyCitedStatutes(List<StatutePin> statutePack, Set<String> citedSectionNumbers, boolean legacyMode) {

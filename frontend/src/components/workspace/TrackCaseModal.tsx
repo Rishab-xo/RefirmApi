@@ -372,7 +372,7 @@ function FrostedSelect({
                       setOpen(false);
                     }}
                     className={cn(
-                      'flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors sm:text-[13px]',
+                      'flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors sm:text-sm',
                       isSelected
                         ? 'bg-[#FBE4D6]/85 font-semibold text-[#963417]'
                         : 'font-medium text-[#111110] hover:bg-white',
@@ -671,7 +671,7 @@ export function TrackCaseModal({
 
             {/* Court Portal Selection */}
             <div className="space-y-2.5">
-              <div className="text-[11px] font-semibold tracking-[0.08em] text-[#3A3A3A]/65 uppercase">
+              <div className="text-xs font-semibold tracking-[0.08em] text-[#3A3A3A]/65 uppercase">
                 Select Court
               </div>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -705,7 +705,7 @@ export function TrackCaseModal({
                         </div>
                         <div
                           className={cn(
-                            'truncate text-[11px]',
+                            'truncate text-xs',
                             selected ? 'font-medium text-[#963417]' : 'text-[#3A3A3A]/65',
                           )}
                         >
@@ -754,7 +754,7 @@ export function TrackCaseModal({
                         </div>
                         <div
                           className={cn(
-                            'truncate text-[11px]',
+                            'truncate text-xs',
                             selected ? 'font-medium text-[#963417]' : 'text-[#3A3A3A]/65',
                           )}
                         >
@@ -777,7 +777,7 @@ export function TrackCaseModal({
               {/* Left: Search Identifier Fields */}
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <div className="text-[11px] font-semibold tracking-[0.08em] text-[#3A3A3A]/65 uppercase">
+                  <div className="text-xs font-semibold tracking-[0.08em] text-[#3A3A3A]/65 uppercase">
                     Search By
                   </div>
                   {courtSpec.supportsCnr ? (
@@ -828,7 +828,7 @@ export function TrackCaseModal({
                       </label>
                       <span
                         className={cn(
-                          'font-mono text-[11px] font-medium',
+                          'font-mono text-xs font-medium',
                           cnrIsValid ? 'text-[#963417]' : 'text-[#3A3A3A]/60',
                         )}
                       >
@@ -847,7 +847,7 @@ export function TrackCaseModal({
                       autoComplete="off"
                       className="rounded-xl border-[#111110]/12 bg-white/85 font-mono uppercase focus:bg-white"
                     />
-                    <p className="text-[11px] leading-relaxed text-[#3A3A3A]/70">
+                    <p className="text-xs leading-relaxed text-[#3A3A3A]/70">
                       Details like court name, hearing dates, and orders sync automatically once
                       connected to eCourts.
                     </p>
@@ -893,7 +893,7 @@ export function TrackCaseModal({
                           setFormError(null);
                         }}
                       />
-                      <p className="text-[11px] text-[#3A3A3A]/65">{courtSpec.caseTypeHint}</p>
+                      <p className="text-xs text-[#3A3A3A]/65">{courtSpec.caseTypeHint}</p>
                     </div>
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.2fr_0.8fr]">
@@ -938,7 +938,7 @@ export function TrackCaseModal({
                   </p>
                 )}
                 {fetchHint && (
-                  <p className="rounded-xl border border-[#963417]/15 bg-[#FBE4D6]/45 px-3 py-2 text-[11.5px] text-[#6E3219]">
+                  <p className="rounded-xl border border-[#963417]/15 bg-[#FBE4D6]/45 px-3 py-2 text-xs text-[#6E3219]">
                     {fetchHint}
                   </p>
                 )}
@@ -1039,10 +1039,10 @@ export function TrackCaseModal({
                 ) : (
                   <div className="space-y-4">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold tracking-[0.08em] text-[#963417] uppercase">
+                      <span className="text-xs font-semibold tracking-[0.08em] text-[#963417] uppercase">
                         Case Preview
                       </span>
-                      <span className="rounded-full bg-[#FBE4D6]/85 px-2.5 py-0.5 text-[11px] font-semibold text-[#963417]">
+                      <span className="rounded-full bg-[#FBE4D6]/85 px-2.5 py-0.5 text-xs font-semibold text-[#963417]">
                         {courtSpec.label}
                       </span>
                     </div>

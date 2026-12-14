@@ -4,6 +4,7 @@ import com.app.refirm.templates.domain.DocumentBlock;
 import com.app.refirm.templates.domain.DraftVerificationReport;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -51,6 +52,25 @@ public final class PrecedentWeaveDTOs {
                     alreadyPinned, alreadyCitedInDraft, "SC_VERIFIED", false);
         }
     }
+
+    /**
+     * One authority pinned to the matter ({@code GET /workspaces/{id}/precedents/pinned}).
+     * {@code sourceType} is {@code SC_VERIFIED} only when the id resolves against the verified
+     * precedent index or corpus, {@code COUNSEL_SUPPLIED} for server-derived {@code counsel:} ids, and
+     * {@code SAVED_UNRESOLVED} for any other saved id that no longer resolves (never shown as verified).
+     * Draft flags are false when no {@code draftId} is given.
+     */
+    public record PinnedPrecedentDTO(
+            String id,
+            String caseTitle,
+            String neutralCitation,
+            String reportedCitation,
+            String oneLineRatio,
+            String sourceType,
+            Instant pinnedAt,
+            boolean alreadyCitedInDraft,
+            boolean readyToWeave
+    ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record CounselCitationInput(

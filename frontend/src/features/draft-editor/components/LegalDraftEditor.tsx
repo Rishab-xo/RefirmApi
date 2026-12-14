@@ -1,6 +1,6 @@
 'use client';
 
-import type { Content } from '@tiptap/core';
+import type { Content, Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { HelpCircle, RotateCcw, X } from 'lucide-react';
 import {
@@ -18,8 +18,8 @@ import { Dialog, DialogBody, DialogCard, DialogFooter, DialogHeader } from '@/co
 import type { DropdownMenuItem } from '@/components/ui/DropdownMenu';
 import { useToast } from '@/components/ui/Toast';
 import { countWords } from '@/lib/drafting/markdownBridge';
-import type { LegalPageConfig, SlashAiCommandPayload } from '../extensions';
-import { useAiEditorActions } from '../hooks/useAiEditorActions';
+import type { LegalPageConfig, SlashAiCommandPayload, SlashCiteLookupPayload } from '../extensions';
+import { useAiEditorActions, type ServerBlockCommandRunner } from '../hooks/useAiEditorActions';
 import { useCollaboration } from '../hooks/useCollaboration';
 import { useDraftComments } from '../hooks/useDraftComments';
 import { useDraftPersistence } from '../hooks/useDraftPersistence';
@@ -35,6 +35,7 @@ import {
 } from '../lib/draftStorage';
 import type { DraftAiCommandId } from '../lib/legalDraftPrompts';
 import { buildPrintableHtml, exportToPdf, printHtmlDocument } from '../lib/pdfExport';
+import { DRAWER_ONLY_SLASH_COMMAND_IDS } from '../lib/slashCommands';
 import type { PendingCommentSelection } from '../types/comments';
 import type {
   CaseBundleItem,
@@ -88,8 +89,54 @@ export interface LegalDraftEditorProps {
   onExport?: () => void;
   extraExportItems?: DropdownMenuItem[];
   onAskAi?: () => void;
+  /** Header controls rendered before the Export menu (e.g. Copy). */
   extraRightControls?: ReactNode;
+  /** Menu versions of `extraRightControls`, listed in More when the header is narrow. */
+  extraRightMenuItems?: DropdownMenuItem[];
+  /** Header slot rendered after the save status (e.g. a health pill). */
+  headerStatusSlot?: ReactNode;
+  /** Header slot rendered after the More menu (e.g. a side panel toggle). */
+  headerTrailingSlot?: ReactNode;
+  /** Extra items appended to the header's More menu. */
+  moreMenuItems?: DropdownMenuItem[];
+  /** Lists `Case bundle` in the header's More menu (default true). */
+  showCaseBundle?: boolean;
+  /**
+   * Controlled right workbench panel. When omitted the editor keeps its own state, so callers
+   * such as the blank-draft editor are unaffected.
+   */
+  rightPanel?: RightWorkbenchPanel;
+  /** Receives every right-panel change when `rightPanel` is controlled. */
+  onRightPanelChange?: (panel: RightWorkbenchPanel) => void;
+  /** Shows a "Back" button at the top of History and Comments that calls this. */
+  onWorkbenchBack?: () => void;
   bannerSlot?: ReactNode;
+  /** Blocks all canvas edits (e.g. while the server is populating AI sections). */
+  readOnly?: boolean;
+  /** Server drafts: routes supported AI rewrite commands to the backend block command API. */
+  serverBlockCommands?: ServerBlockCommandRunner | null;
+  /** Server drafts: replaces client-side PDF / Word export with the server court export. */
+  serverExport?: {
+    onExportDocx: () => void;
+    onExportPdf: () => void;
+    isExporting: boolean;
+  } | null;
+  /** Shows the import action as busy when `onImport` is handled by the parent. */
+  isImportingExternal?: boolean;
+  /**
+   * Shows the client-side AI Assistant drawer, its `Ask AI` toolbar button, the selection
+   * bubble's free-form `Ask AI…` prompt and the drawer-only `/summarize` / `/review` slash
+   * commands (default true). Server drafts pass false: those surfaces call the local
+   * `/api/drafts/ai-command` route, while server block commands and `/cite` stay available.
+   */
+  showAiDrawer?: boolean;
+  /** Server drafts: handles `/cite` (omit to keep `/cite` out of the slash menu). */
+  onCiteLookup?: (payload: SlashCiteLookupPayload) => void;
+  /**
+   * Receives the editor instance (null on teardown) so a server draft can update one block in
+   * place after a server-side change, without reloading the canvas.
+   */
+  onEditorReady?: (editor: Editor | null) => void;
 }
 
 interface PendingDocxImport extends DocxImportResult {
@@ -129,13 +176,42 @@ export function LegalDraftEditor({
   extraExportItems,
   onAskAi,
   extraRightControls,
+  extraRightMenuItems,
+  headerStatusSlot,
+  headerTrailingSlot,
+  moreMenuItems,
+  showCaseBundle = true,
+  rightPanel,
+  onRightPanelChange,
+  onWorkbenchBack,
   bannerSlot,
+  readOnly = false,
+  serverBlockCommands = null,
+  serverExport = null,
+  isImportingExternal = false,
+  showAiDrawer = true,
+  onCiteLookup,
+  onEditorReady,
 }: LegalDraftEditorProps) {
   const showToast = useToast();
   const importDialogTitleId = useId();
 
   const [outlineOpen, setOutlineOpen] = useState(false);
-  const [activeRightPanel, setActiveRightPanel] = useState<RightWorkbenchPanel>(null);
+  const [internalRightPanel, setInternalRightPanel] = useState<RightWorkbenchPanel>(null);
+  const isRightPanelControlled = rightPanel !== undefined;
+  const activeRightPanel: RightWorkbenchPanel = isRightPanelControlled
+    ? rightPanel
+    : internalRightPanel;
+  const setActiveRightPanel = useCallback(
+    (next: RightWorkbenchPanel | ((current: RightWorkbenchPanel) => RightWorkbenchPanel)) => {
+      if (isRightPanelControlled) {
+        onRightPanelChange?.(typeof next === 'function' ? next(rightPanel) : next);
+      } else {
+        setInternalRightPanel(next);
+      }
+    },
+    [isRightPanelControlled, onRightPanelChange, rightPanel],
+  );
   const [pageSetupOpen, setPageSetupOpen] = useState(false);
   const [clauseModalOpen, setClauseModalOpen] = useState(false);
   const [variableModalOpen, setVariableModalOpen] = useState(false);
@@ -214,7 +290,19 @@ export function LegalDraftEditor({
     onAiCommand: handleDefaultAiCommand,
     onOpenClauseLibrary: (pos) => openClauseModalAt(pos),
     onOpenSmartVariablePicker: (pos) => openVariableModalAt(pos),
+    onCiteLookup,
+    // Summarize / Review render only in the AI Assistant drawer, so hide them with it.
+    hiddenSlashCommands: showAiDrawer ? undefined : DRAWER_ONLY_SLASH_COMMAND_IDS,
   });
+
+  const onEditorReadyRef = useRef(onEditorReady);
+  useEffect(() => {
+    onEditorReadyRef.current = onEditorReady;
+  }, [onEditorReady]);
+  useEffect(() => {
+    onEditorReadyRef.current?.(editor ?? null);
+    return () => onEditorReadyRef.current?.(null);
+  }, [editor]);
 
   const comments = useDraftComments({
     draftId,
@@ -265,12 +353,20 @@ export function LegalDraftEditor({
     onNotify: showToast,
   });
 
+  // Keep the canvas read-only while the parent forbids edits (server population in progress).
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    if (editor.isEditable === !readOnly) return;
+    editor.setEditable(!readOnly, false);
+  }, [editor, readOnly]);
+
   const ai = useAiEditorActions({
     draftId,
     editor,
+    serverBlockCommands,
     matterVariables: variableValues,
     caseBundle: mergedBundleItems,
-    onOpenAiDrawer: () => setActiveRightPanel('ai'),
+    onOpenAiDrawer: showAiDrawer ? () => setActiveRightPanel('ai') : undefined,
     onNotify: showToast,
   });
 
@@ -338,7 +434,7 @@ export function LegalDraftEditor({
       }
       setActiveRightPanel((current) => (current === panel ? null : panel));
     },
-    [onAskAi],
+    [onAskAi, setActiveRightPanel],
   );
 
   const handleTitleChangeWithAutosave = useCallback(
@@ -646,19 +742,21 @@ export function LegalDraftEditor({
         onRetrySave={() => void persistence.flushSave()}
         isDirty={isDirty}
         isSaving={isSaving}
-        isImporting={isImporting}
-        isExporting={isExporting}
+        isImporting={isImporting || isImportingExternal}
+        isExporting={serverExport ? serverExport.isExporting : isExporting}
         onBack={onBack}
         onSave={() => void persistence.flushSave()}
         onImport={handleImportClick}
-        onExportDocx={() => void handleExportDocx()}
-        onExportPdf={() => void handleExportPdf()}
+        onExportDocx={serverExport ? serverExport.onExportDocx : () => void handleExportDocx()}
+        onExportPdf={serverExport ? serverExport.onExportPdf : () => void handleExportPdf()}
         onPrintPreview={handlePrintPreview}
         extraExportItems={extraExportItems}
         onExport={onExport}
         activeRightPanel={activeRightPanel}
         onToggleRightPanel={toggleRightPanel}
+        showAskAi={showAiDrawer}
         caseBundleCount={activeBundleCount}
+        showCaseBundle={showCaseBundle}
         versionCount={persistence.versions.length}
         openCommentCount={comments.openCount}
         collabEnabled={collab.enabled}
@@ -670,7 +768,11 @@ export function LegalDraftEditor({
         outlineOpen={outlineOpen}
         onToggleOutline={() => setOutlineOpen((open) => !open)}
         onOpenPageSetup={() => setPageSetupOpen(true)}
+        moreMenuItems={moreMenuItems}
+        statusSlot={headerStatusSlot}
         extraRightControls={extraRightControls}
+        extraRightMenuItems={extraRightMenuItems}
+        trailingSlot={headerTrailingSlot}
       />
 
       {persistence.recoveryOffer && (
@@ -726,6 +828,7 @@ export function LegalDraftEditor({
           editor={editor}
           isStreaming={ai.isStreaming}
           onRunCommand={(opts) => void ai.runCommand(opts)}
+          showAskAi={showAiDrawer}
           onComment={(sel) => {
             setPendingComment(sel);
             setActiveRightPanel('comments');
@@ -742,22 +845,24 @@ export function LegalDraftEditor({
           )}
           <EditorCanvas editor={editor} />
 
-          <AiAssistantDrawer
-            open={activeRightPanel === 'ai'}
-            onClose={() => setActiveRightPanel(null)}
-            representingRole={ai.representingRole}
-            onRoleChange={ai.setRepresentingRole}
-            tone={ai.tone}
-            onToneChange={ai.setTone}
-            groundedFileCount={activeBundleCount}
-            groundedFieldCount={filledFieldCount}
-            isStreaming={ai.isStreaming}
-            analysisCards={ai.analysisCards}
-            onClearCards={ai.clearAnalysisCards}
-            onRunCommand={(opts) => void ai.runCommand(opts)}
-            onStopStreaming={ai.stopStreaming}
-            onInsertAsSuggestion={ai.insertTextAsSuggestion}
-          />
+          {showAiDrawer && (
+            <AiAssistantDrawer
+              open={activeRightPanel === 'ai'}
+              onClose={() => setActiveRightPanel(null)}
+              representingRole={ai.representingRole}
+              onRoleChange={ai.setRepresentingRole}
+              tone={ai.tone}
+              onToneChange={ai.setTone}
+              groundedFileCount={activeBundleCount}
+              groundedFieldCount={filledFieldCount}
+              isStreaming={ai.isStreaming}
+              analysisCards={ai.analysisCards}
+              onClearCards={ai.clearAnalysisCards}
+              onRunCommand={(opts) => void ai.runCommand(opts)}
+              onStopStreaming={ai.stopStreaming}
+              onInsertAsSuggestion={ai.insertTextAsSuggestion}
+            />
+          )}
 
           <CaseBundlePanel
             open={activeRightPanel === 'bundle'}
@@ -782,6 +887,7 @@ export function LegalDraftEditor({
               if (snap) showToast(`Saved checkpoint v${snap.versionNumber}`);
             }}
             onSelectVersion={(snap) => setInspectingVersion(snap)}
+            onBack={onWorkbenchBack}
           />
 
           <CommentsPanel
@@ -807,11 +913,19 @@ export function LegalDraftEditor({
             onToggleResolve={comments.toggleResolveThread}
             onUpdateVisibility={comments.updateThreadVisibility}
             onDeleteThread={comments.deleteThread}
+            onBack={
+              onWorkbenchBack
+                ? () => {
+                    setPendingComment(null);
+                    onWorkbenchBack();
+                  }
+                : undefined
+            }
           />
         </div>
       </EditorErrorBoundary>
 
-      <footer className="flex items-center justify-between gap-3 border-t border-[#E7E7E4]/85 bg-white px-3 py-1.5 text-[11.5px] text-[#3A3A3A]/70 sm:px-4">
+      <footer className="flex items-center justify-between gap-3 border-t border-[#E7E7E4]/85 bg-white px-3 py-1.5 text-xs text-[#3A3A3A]/70 sm:px-4">
         <span className="min-w-0 truncate">
           {title || 'Untitled Document'} · {pageConfig.pageSize}
           <span className="hidden sm:inline">

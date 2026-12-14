@@ -206,7 +206,7 @@ public class DraftHealthService {
                     missing.size() + (hasCoreBlocker
                             ? " core cause-title/party particular(s) or inline placeholder(s) remain unfilled."
                             : " routine particular(s) or inline [FILL: ...] placeholder(s) remain unfilled."),
-                    "Fill missing template particulars via PATCH /particulars and resolve any inline [FILL: ...] placeholders inside AI blocks before court export.",
+                    "Fill missing fields in the Fields tab and resolve any [FILL: ...] placeholders in the draft before court export.",
                     List.copyOf(missing)
             ));
         }

@@ -175,7 +175,7 @@ export function RefirmAssistantPanel({
         {showHistory ? (
           <div className="flex min-h-0 flex-1 flex-col">
             <div className="mb-2 flex items-center justify-between px-1">
-              <span className="text-[11px] font-semibold tracking-[0.07em] text-[#3A3A3A]/60 uppercase">
+              <span className="text-xs font-semibold tracking-[0.07em] text-[#3A3A3A]/60 uppercase">
                 Recent Chats
               </span>
               <button
@@ -185,7 +185,7 @@ export function RefirmAssistantPanel({
                   setShowHistory(false);
                   onClose?.();
                 }}
-                className="inline-flex items-center gap-1 rounded-full bg-[#111110] px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#232323]"
+                className="inline-flex items-center gap-1 rounded-full bg-[#111110] px-2.5 py-0.5 text-xs font-semibold text-white hover:bg-[#232323]"
               >
                 <Plus size={11} aria-hidden="true" />
                 <span>New</span>
@@ -224,7 +224,7 @@ export function RefirmAssistantPanel({
                         className="min-w-0 flex-1 text-left"
                       >
                         <div className="truncate text-xs font-semibold text-[#111110]">{title}</div>
-                        <div className="flex items-center gap-1.5 text-[10.5px] text-[#3A3A3A]/65">
+                        <div className="flex items-center gap-1.5 text-[11.5px] text-[#3A3A3A]/65">
                           <span>{ws.mode === 'CASE_PROJECT' ? 'Matter' : 'Consult'}</span>
                           {ws.updatedAt && <span>· {formatDateShort(ws.updatedAt)}</span>}
                         </div>
@@ -262,7 +262,7 @@ export function RefirmAssistantPanel({
         ) : (
           <>
             {/* Soft warm peach greeting bubble */}
-            <div className="mb-3 rounded-2xl bg-[#FDE6D8]/85 px-3.5 py-2.5 text-[13px] leading-snug font-medium text-[#111110]">
+            <div className="mb-3 rounded-2xl bg-[#FDE6D8]/85 px-3.5 py-2.5 text-sm leading-snug font-medium text-[#111110]">
               How can I help you today?
             </div>
 
@@ -275,7 +275,7 @@ export function RefirmAssistantPanel({
                     key={item.id}
                     type="button"
                     onClick={() => handlePromptStarter(item.prefill)}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-[#3A3A3A] transition-colors hover:bg-white/75 hover:text-[#111110]"
+                    className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-[#3A3A3A] transition-colors hover:bg-white/75 hover:text-[#111110]"
                   >
                     <Icon size={15} strokeWidth={1.65} className="shrink-0 text-[#3A3A3A]/75" />
                     <span className="truncate">{item.label}</span>

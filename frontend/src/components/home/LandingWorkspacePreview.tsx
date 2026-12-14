@@ -91,7 +91,7 @@ function PreviewCanvas({ tabId }: { tabId: PreviewTabId }) {
               ABA 1184/2026 · Sessions Court, Greater Bombay
             </p>
           </div>
-          <span className="inline-flex items-center rounded-full bg-[#FBE4D6]/90 px-3 py-1 text-[11px] font-semibold text-[#A83814]">
+          <span className="inline-flex items-center rounded-full bg-[#FBE4D6]/90 px-3 py-1 text-xs font-semibold text-[#A83814]">
             Next · 5 Oct · Interim active
           </span>
         </div>
@@ -119,12 +119,12 @@ function PreviewCanvas({ tabId }: { tabId: PreviewTabId }) {
               className="flex items-center justify-between gap-3 rounded-xl border border-white/90 bg-white/75 px-4 py-3 shadow-[0_2px_10px_rgba(17,17,16,0.03)]"
             >
               <div className="min-w-0">
-                <div className="truncate text-[13px] font-semibold text-[#111110]">
+                <div className="truncate text-sm font-semibold text-[#111110]">
                   {item.title}
                 </div>
-                <div className="truncate text-[11.5px] text-[#3A3A3A]/70">{item.meta}</div>
+                <div className="truncate text-xs text-[#3A3A3A]/70">{item.meta}</div>
               </div>
-              <span className="shrink-0 rounded-full border border-[#EAE3DC] bg-[#FAF6F2] px-2.5 py-0.5 text-[11px] font-medium text-[#3A3A3A]">
+              <span className="shrink-0 rounded-full border border-[#EAE3DC] bg-[#FAF6F2] px-2.5 py-0.5 text-xs font-medium text-[#3A3A3A]">
                 {item.tag}
               </span>
             </div>
@@ -138,10 +138,10 @@ function PreviewCanvas({ tabId }: { tabId: PreviewTabId }) {
     return (
       <div className="flex h-full flex-col justify-between gap-5">
         <div className="border-b border-[#111110]/[0.06] pb-4">
-          <div className="mb-1.5 text-[11px] font-semibold tracking-[0.06em] text-[#A83814] uppercase">
+          <div className="mb-1.5 text-xs font-semibold tracking-[0.06em] text-[#A83814] uppercase">
             Grounded Answer
           </div>
-          <p className="text-[13.5px] leading-relaxed text-[#111110]">
+          <p className="text-sm leading-relaxed text-[#111110]">
             Filing a chargesheet or taking cognizance does not automatically bar anticipatory bail.
             Protection granted under BNSS § 482 may continue through trial unless curtailed for
             recorded reasons.
@@ -153,10 +153,10 @@ function PreviewCanvas({ tabId }: { tabId: PreviewTabId }) {
             <div className="text-[12.5px] font-semibold text-[#111110]">
               Sushila Aggarwal v. State
             </div>
-            <div className="mt-0.5 text-[11px] font-medium text-[#A83814]">
+            <div className="mt-0.5 text-xs font-medium text-[#A83814]">
               (2020) 5 SCC 1 · Constitution Bench
             </div>
-            <p className="mt-1.5 text-[11.5px] leading-snug text-[#3A3A3A]/80">
+            <p className="mt-1.5 text-xs leading-snug text-[#3A3A3A]/80">
               Anticipatory bail need not be restricted to a fixed period.
             </p>
           </div>
@@ -164,10 +164,10 @@ function PreviewCanvas({ tabId }: { tabId: PreviewTabId }) {
             <div className="text-[12.5px] font-semibold text-[#111110]">
               Bharat Chaudhary v. Bihar
             </div>
-            <div className="mt-0.5 text-[11px] font-medium text-[#3A3A3A]/65">
+            <div className="mt-0.5 text-xs font-medium text-[#3A3A3A]/65">
               (2003) 8 SCC 77 · Supreme Court
             </div>
-            <p className="mt-1.5 text-[11.5px] leading-snug text-[#3A3A3A]/80">
+            <p className="mt-1.5 text-xs leading-snug text-[#3A3A3A]/80">
               Cognizance or chargesheet does not extinguish jurisdiction.
             </p>
           </div>
@@ -183,7 +183,7 @@ function PreviewCanvas({ tabId }: { tabId: PreviewTabId }) {
           <span className="text-xs font-semibold text-[#111110]">
             Anticipatory Bail Application · § 482 BNSS
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#FBE4D6]/90 px-2.5 py-0.5 text-[11px] font-semibold text-[#A83814]">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#FBE4D6]/90 px-2.5 py-0.5 text-xs font-semibold text-[#A83814]">
             <Sparkles size={11} aria-hidden="true" />
             AI Refined
           </span>
@@ -206,7 +206,7 @@ function PreviewCanvas({ tabId }: { tabId: PreviewTabId }) {
           {['Make formal', 'Strengthen ground', 'Cite BNSS'].map((chip) => (
             <span
               key={chip}
-              className="rounded-full border border-[#EAE3DC] bg-white/80 px-2.5 py-1 text-[11px] font-medium text-[#3A3A3A]"
+              className="rounded-full border border-[#EAE3DC] bg-white/80 px-2.5 py-1 text-xs font-medium text-[#3A3A3A]"
             >
               {chip}
             </span>
@@ -223,11 +223,11 @@ function PreviewCanvas({ tabId }: { tabId: PreviewTabId }) {
           <span className="text-xs font-semibold text-[#111110]">
             Clause 7 · Delayed Payment Risk
           </span>
-          <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-[#A83814]">
+          <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-[#A83814]">
             Missing Remedy
           </span>
         </div>
-        <p className="text-[12px] leading-relaxed text-[#3A3A3A]/85">
+        <p className="text-xs leading-relaxed text-[#3A3A3A]/85">
           Payment is fixed at 30 days from invoice, with no contractual interest rate specified for
           post-due delay prior to recovery notice.
         </p>
@@ -239,7 +239,7 @@ function PreviewCanvas({ tabId }: { tabId: PreviewTabId }) {
             <StatutePillarIcon size={13} className="text-[#A83814]" aria-hidden="true" />
             <span>§ 61 · Sale of Goods Act</span>
           </div>
-          <p className="mt-1 text-[11.5px] text-[#3A3A3A]/75">
+          <p className="mt-1 text-xs text-[#3A3A3A]/75">
             Claim interest by way of statutory damages
           </p>
         </div>
@@ -248,7 +248,7 @@ function PreviewCanvas({ tabId }: { tabId: PreviewTabId }) {
             <StatutePillarIcon size={13} className="text-[#A83814]" aria-hidden="true" />
             <span>§ 3 · Interest Act, 1978</span>
           </div>
-          <p className="mt-1 text-[11.5px] text-[#3A3A3A]/75">
+          <p className="mt-1 text-xs text-[#3A3A3A]/75">
             Court discretion where contract is silent
           </p>
         </div>
@@ -319,7 +319,7 @@ export function LandingWorkspacePreview() {
         <div className="grid grid-cols-1 gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-stretch lg:gap-10 lg:p-10">
           <div className="flex flex-col justify-between gap-6">
             <div>
-              <span className="text-[11px] font-semibold tracking-[0.08em] text-[#A83814] uppercase">
+              <span className="text-xs font-semibold tracking-[0.08em] text-[#A83814] uppercase">
                 {activeTab.eyebrow}
               </span>
               <h3 className="font-display mt-2.5 text-2xl leading-[1.18] font-semibold tracking-[-0.02em] text-[#111110] sm:text-[28px]">
@@ -348,7 +348,7 @@ export function LandingWorkspacePreview() {
               <div>
                 <Link
                   href={activeTab.ctaHref}
-                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#111110] transition-colors hover:text-[#A83814]"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#111110] transition-colors hover:text-[#A83814]"
                 >
                   <span>{activeTab.ctaLabel}</span>
                   <ArrowRight size={14} aria-hidden="true" />

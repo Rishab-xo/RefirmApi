@@ -35,6 +35,7 @@ import {
   type LibraryFilters,
 } from '@/lib/judgments/library';
 import type { JudgmentAuthorityCard, TopicDetailResponse } from '@/lib/judgments/types';
+import { AddToMatterControl } from './AddToMatterControl';
 
 const SEARCH_DEBOUNCE_MS = 280;
 
@@ -240,7 +241,7 @@ export function JudgmentsLibrary() {
               ) : (
                 <span
                   className={cn(
-                    'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                    'rounded-full px-2 py-0.5 text-xs font-semibold',
                     isSelected ? 'bg-white/15 text-white' : 'bg-[#E7E7E4] text-[#3A3A3A]/75',
                   )}
                 >
@@ -627,6 +628,9 @@ function JudgmentResultCard({ item, copied, onCopyCitation }: JudgmentResultCard
             )}
             <span>{copied ? 'Copied' : 'Copy citation'}</span>
           </Button>
+        )}
+        {item.authorityId && (
+          <AddToMatterControl authorityId={item.authorityId} caseTitle={item.caseTitle} />
         )}
       </div>
     </article>

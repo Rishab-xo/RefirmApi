@@ -43,7 +43,8 @@ function AppShellInner({ children }: { children: ReactNode }) {
   const inDraftSection =
     pathname.startsWith('/workspace') && searchParams.get('tab') === 'drafting';
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(inDraftSection);
+  // The sidebar rests as a thin icon rail (hover shows the full panel); ☰ pins it open.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [sidebarBeforeDraft, setSidebarBeforeDraft] = useState<boolean | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [prevPathname, setPrevPathname] = useState(pathname);

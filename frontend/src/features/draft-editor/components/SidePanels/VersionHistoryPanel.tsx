@@ -1,6 +1,6 @@
 'use client';
 
-import { BookmarkPlus, Clock, History, X } from 'lucide-react';
+import { ArrowLeft, BookmarkPlus, Clock, History, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -13,6 +13,8 @@ interface VersionHistoryPanelProps {
   versions: DraftVersionSnapshot[];
   onCreateCheckpoint: (label: string) => void;
   onSelectVersion: (snapshot: DraftVersionSnapshot) => void;
+  /** Shows a Back button that returns to the host's own side panel. */
+  onBack?: () => void;
 }
 
 const TRIGGER_LABELS: Record<VersionSnapshotTrigger, string> = {
@@ -44,6 +46,7 @@ export function VersionHistoryPanel({
   versions,
   onCreateCheckpoint,
   onSelectVersion,
+  onBack,
 }: VersionHistoryPanelProps) {
   const [checkpointLabel, setCheckpointLabel] = useState('');
 
@@ -63,12 +66,24 @@ export function VersionHistoryPanel({
     >
       <div className="flex items-center justify-between border-b border-[#E7E7E4]/85 px-4 py-3">
         <div className="flex items-center gap-2">
+          {onBack && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onBack}
+              aria-label="Back to the side panel"
+              title="Back"
+            >
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Back</span>
+            </Button>
+          )}
           <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#FFF5EF] text-[#963417]">
             <History size={14} aria-hidden="true" />
           </span>
           <div>
-            <h3 className="text-[13px] font-semibold text-[#111110]">Version History</h3>
-            <p className="text-[11px] text-[#3A3A3A]/65">
+            <h3 className="text-sm font-semibold text-[#111110]">Version History</h3>
+            <p className="text-xs text-[#3A3A3A]/65">
               {versions.length} saved snapshot{versions.length === 1 ? '' : 's'}
             </p>
           </div>
@@ -114,18 +129,18 @@ export function VersionHistoryPanel({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="inline-flex shrink-0 items-center rounded bg-[#111110] px-1.5 py-0.5 text-[10.5px] font-bold text-white tabular-nums">
+                      <span className="inline-flex shrink-0 items-center rounded bg-[#111110] px-1.5 py-0.5 text-[11.5px] font-bold text-white tabular-nums">
                         v{snap.versionNumber}
                       </span>
                       <span className="truncate text-xs font-semibold text-[#111110]">
                         {snap.label}
                       </span>
                     </div>
-                    <Badge variant="neutral" className="shrink-0 text-[10px]">
+                    <Badge variant="neutral" className="shrink-0 text-[11px]">
                       {TRIGGER_LABELS[snap.trigger]}
                     </Badge>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-[#3A3A3A]/65">
+                  <div className="flex items-center justify-between text-xs text-[#3A3A3A]/65">
                     <span className="inline-flex items-center gap-1">
                       <Clock size={11} aria-hidden="true" />
                       <span>{formatRelativeTime(snap.createdAt)}</span>

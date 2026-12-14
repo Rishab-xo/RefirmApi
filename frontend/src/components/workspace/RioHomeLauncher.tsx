@@ -35,7 +35,7 @@ export function RioHomeLauncher({ className }: { className?: string }) {
         className={
           assistantOpen
             ? 'inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/95 bg-white/92 text-[#111110] shadow-[0_10px_24px_rgba(150,52,23,0.16)] backdrop-blur-xl transition-transform hover:scale-105 sm:h-12 sm:w-12'
-            : 'rio-float-idle inline-flex h-12 w-12 items-center justify-center transition-transform hover:scale-105 sm:h-14 sm:w-14'
+            : 'rio-float-idle inline-flex h-12 w-12 items-center justify-center motion-safe:transition-transform motion-safe:hover:scale-105 sm:h-14 sm:w-14'
         }
       >
         {assistantOpen ? (

@@ -4,7 +4,7 @@ import type { Content } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { countWords } from '@/lib/drafting/markdownBridge';
-import type { LegalPageConfig } from '../extensions';
+import { ALLOW_LOCKED_BLOCK_EDIT_META, type LegalPageConfig } from '../extensions';
 import {
   appendVersionSnapshot,
   clearRecoveryRecord,
@@ -352,7 +352,12 @@ export function useDraftPersistence({
       if (!result) return false;
 
       setVersions(result.snapshots);
-      editor.commands.setContent(result.restored.contentJson as Content, { emitUpdate: true });
+      // A restore is an explicit whole-document replace, so it may replace locked server sections.
+      editor
+        .chain()
+        .setMeta(ALLOW_LOCKED_BLOCK_EDIT_META, true)
+        .setContent(result.restored.contentJson as Content, { emitUpdate: true })
+        .run();
       onRestoreState?.(result.restored);
       latestPropsRef.current.onNotify?.(
         `Restored v${result.restored.versionNumber} (saved backup checkpoint first)`,

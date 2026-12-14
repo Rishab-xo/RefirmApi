@@ -456,7 +456,7 @@ export function WorkspaceApp() {
                   <button
                     type="button"
                     onClick={() => openNewMatterDialog(null)}
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#111110] px-4 py-2 text-[13.5px] font-medium text-white shadow-sm transition-colors hover:bg-[#232323]"
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#111110] px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#232323]"
                   >
                     <Plus size={15} aria-hidden="true" />
                     <span>New matter</span>
@@ -475,7 +475,7 @@ export function WorkspaceApp() {
                         <button
                           type="button"
                           onClick={() => openNewMatterDialog(null)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111110] px-4 py-2 text-[13.5px] font-medium text-white shadow-sm transition-colors hover:bg-[#232323]"
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111110] px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#232323]"
                         >
                           <Plus size={15} aria-hidden="true" />
                           <span>New matter</span>

@@ -131,7 +131,7 @@ function VersionDiffCard({
               -{diffResult.stats.wordsRemoved} words
             </Badge>
             {viewMode === 'diff' && diffResult.stats.unchangedParagraphs > 0 && (
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11.5px] text-[#3A3A3A]">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[#3A3A3A]">
                 <input
                   type="checkbox"
                   checked={collapseUnchanged}
@@ -145,7 +145,7 @@ function VersionDiffCard({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto rounded-xl border border-[#E7E7E4] bg-[#FAF9F6] p-4 font-serif text-[13px] leading-relaxed text-[#111110]">
+        <div className="flex-1 overflow-y-auto rounded-xl border border-[#E7E7E4] bg-[#FAF9F6] p-4 font-serif text-sm leading-relaxed text-[#111110]">
           {viewMode === 'preview' ? (
             <div className="space-y-3 whitespace-pre-wrap">
               {snapshot.plainText.trim() || '(Empty snapshot)'}
@@ -165,7 +165,7 @@ function VersionDiffCard({
                     return (
                       <div
                         key={`${effectiveTarget}-collapse-${idx}`}
-                        className="rounded border border-dashed border-[#E7E7E4] bg-white/60 px-3 py-1 font-sans text-[11px] text-[#3A3A3A]/55 italic"
+                        className="rounded border border-dashed border-[#E7E7E4] bg-white/60 px-3 py-1 font-sans text-xs text-[#3A3A3A]/55 italic"
                       >
                         … unchanged section(s) collapsed …
                       </div>

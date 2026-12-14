@@ -84,7 +84,7 @@ export function AiAssistantDrawer({
   return (
     <aside
       aria-label="AI Legal Assistant"
-      className="flex h-full w-full min-w-0 flex-col border-l border-[#E7E7E4] bg-white sm:w-[340px] sm:shrink-0"
+      className="fixed inset-y-0 right-0 z-30 flex h-full w-full min-w-0 flex-col border-l border-[#E7E7E4] bg-white shadow-xl sm:static sm:z-auto sm:w-[340px] sm:shrink-0 sm:shadow-none"
     >
       <div className="flex items-center justify-between border-b border-[#E7E7E4]/85 px-4 py-3">
         <div className="flex items-center gap-2">
@@ -92,10 +92,10 @@ export function AiAssistantDrawer({
             <Sparkles size={14} aria-hidden="true" />
           </span>
           <div>
-            <h3 className="text-[13px] font-semibold text-[#111110]">AI Drafting Assistant</h3>
-            <p className="text-[11px] text-[#3A3A3A]/65">Redline-first · Never overwrites</p>
+            <h3 className="text-sm font-semibold text-[#111110]">AI Drafting Assistant</h3>
+            <p className="text-xs text-[#3A3A3A]/65">Redline-first · Never overwrites</p>
             {(groundedFileCount > 0 || groundedFieldCount > 0) && (
-              <p className="mt-0.5 text-[10.5px] font-medium text-emerald-700">
+              <p className="mt-0.5 text-[11.5px] font-medium text-emerald-700">
                 Grounded in {groundedFileCount} case file{groundedFileCount === 1 ? '' : 's'} +{' '}
                 {groundedFieldCount} matter field{groundedFieldCount === 1 ? '' : 's'}
               </p>
@@ -118,7 +118,7 @@ export function AiAssistantDrawer({
         <div className="flex flex-col gap-1">
           <label
             htmlFor={roleSelectId}
-            className="text-[10.5px] font-semibold tracking-wide text-[#3A3A3A]/70 uppercase"
+            className="text-[11.5px] font-semibold tracking-wide text-[#3A3A3A]/70 uppercase"
           >
             Representing
           </label>
@@ -139,7 +139,7 @@ export function AiAssistantDrawer({
         <div className="flex flex-col gap-1">
           <label
             htmlFor={toneSelectId}
-            className="text-[10.5px] font-semibold tracking-wide text-[#3A3A3A]/70 uppercase"
+            className="text-[11.5px] font-semibold tracking-wide text-[#3A3A3A]/70 uppercase"
           >
             Tone
           </label>
@@ -163,7 +163,7 @@ export function AiAssistantDrawer({
           type="button"
           disabled={isStreaming}
           onClick={() => onRunCommand({ command: 'summarize' })}
-          className="inline-flex items-center gap-1 rounded-full border border-[#E7E7E4] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#111110] hover:border-[#963417]/40 hover:bg-[#FFF8F4] disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-full border border-[#E7E7E4] bg-white px-2.5 py-1 text-xs font-medium text-[#111110] hover:border-[#963417]/40 hover:bg-[#FFF8F4] disabled:opacity-50"
         >
           <MessageSquareText size={12} aria-hidden="true" />
           <span>Summarize Draft</span>
@@ -173,7 +173,7 @@ export function AiAssistantDrawer({
           type="button"
           disabled={isStreaming}
           onClick={() => onRunCommand({ command: 'review' })}
-          className="inline-flex items-center gap-1 rounded-full border border-[#E7E7E4] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#111110] hover:border-[#963417]/40 hover:bg-[#FFF8F4] disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-full border border-[#E7E7E4] bg-white px-2.5 py-1 text-xs font-medium text-[#111110] hover:border-[#963417]/40 hover:bg-[#FFF8F4] disabled:opacity-50"
         >
           <FileCheck2 size={12} aria-hidden="true" />
           <span>Review for Risks</span>
@@ -189,7 +189,7 @@ export function AiAssistantDrawer({
                 'Check which standard Indian legal clauses or statutory verification / jurisdictional averments are missing from this draft.',
             })
           }
-          className="inline-flex items-center gap-1 rounded-full border border-[#E7E7E4] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#111110] hover:border-[#963417]/40 hover:bg-[#FFF8F4] disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-full border border-[#E7E7E4] bg-white px-2.5 py-1 text-xs font-medium text-[#111110] hover:border-[#963417]/40 hover:bg-[#FFF8F4] disabled:opacity-50"
         >
           <Sparkles size={12} aria-hidden="true" />
           <span>Check Missing Clauses</span>
@@ -214,14 +214,14 @@ export function AiAssistantDrawer({
         ) : (
           <>
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold tracking-wide text-[#3A3A3A]/60 uppercase">
+              <span className="text-xs font-semibold tracking-wide text-[#3A3A3A]/60 uppercase">
                 Analysis & Notes ({analysisCards.length})
               </span>
               <button
                 type="button"
                 disabled={isStreaming}
                 onClick={onClearCards}
-                className="inline-flex items-center gap-1 text-[11px] text-[#3A3A3A]/60 hover:text-[#111110] disabled:pointer-events-none disabled:opacity-40"
+                className="inline-flex items-center gap-1 text-xs text-[#3A3A3A]/60 hover:text-[#111110] disabled:pointer-events-none disabled:opacity-40"
               >
                 <Trash2 size={11} aria-hidden="true" />
                 <span>Clear</span>
@@ -297,7 +297,7 @@ export function AiAssistantDrawer({
           className="w-full resize-none rounded-lg border border-[#D4D3CE] bg-[#FAF9F6] px-2.5 py-2 text-xs text-[#111110] outline-none focus:border-[#963417] focus:bg-white"
         />
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10.5px] text-[#3A3A3A]/55">
+          <span className="text-[11.5px] text-[#3A3A3A]/55">
             {isStreaming ? 'Streaming live…' : 'Enter to send · Shift+Enter newline'}
           </span>
           {isStreaming ? (

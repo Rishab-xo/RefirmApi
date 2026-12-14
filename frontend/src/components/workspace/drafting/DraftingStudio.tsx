@@ -179,11 +179,19 @@ export function DraftingStudio({
     draftsResource.reload();
   };
 
+  /** Opens another server draft created from the editor (e.g. a `.docx` import). */
+  const handleOpenDraft = (opened: WorkspaceDraft) => {
+    setLocalDraft(opened);
+    draftsResource.reload();
+    onSelectDraft(opened.draftId, opened.workspaceId);
+  };
+
   // Rank backend templates by workspace draft usage first, then common court-ready templates.
   const mostUsedTemplates = useMemo(() => {
     if (templates.length === 0) return [];
     const usageCount = new Map<string, number>();
     for (const item of drafts) {
+      if (!item.templateId) continue;
       usageCount.set(item.templateId, (usageCount.get(item.templateId) ?? 0) + 1);
     }
     const commonOrder = [
@@ -270,6 +278,7 @@ export function DraftingStudio({
           draft={draft}
           matterContext={matterContext}
           onDraftChanged={handleDraftChanged}
+          onOpenDraft={handleOpenDraft}
           onBackToHub={onBackToHub}
         />
       );
@@ -462,16 +471,16 @@ export function DraftingStudio({
                     <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#FDE6D8]/75 text-[#963417]">
                       <Layers size={14} aria-hidden="true" />
                     </span>
-                    <span className="rounded-full bg-[#FAF6F2] px-2 py-0.5 text-[10.5px] font-medium text-[#963417]">
+                    <span className="rounded-full bg-[#FAF6F2] px-2 py-0.5 text-[11.5px] font-medium text-[#963417]">
                       v{item.version}
                     </span>
                   </div>
 
-                  <p className="line-clamp-2 text-[13.5px] leading-snug font-semibold text-[#111110]">
+                  <p className="line-clamp-2 text-sm leading-snug font-semibold text-[#111110]">
                     {item.title}
                   </p>
 
-                  <div className="flex items-center justify-between border-t border-[#E7E7E4]/70 pt-2 text-[11px] text-[#3A3A3A]/60">
+                  <div className="flex items-center justify-between border-t border-[#E7E7E4]/70 pt-2 text-xs text-[#3A3A3A]/60">
                     <span>{item.wordCount.toLocaleString('en-IN')}w</span>
                     <span>{item.updatedAt ? formatDateShort(item.updatedAt) : 'Template'}</span>
                   </div>
@@ -503,12 +512,12 @@ export function DraftingStudio({
                     onClick={() => onSelectBlank(item.id)}
                     className="text-left after:absolute after:inset-0 after:z-0"
                   >
-                    <p className="line-clamp-2 text-[13.5px] leading-snug font-semibold text-[#111110]">
+                    <p className="line-clamp-2 text-sm leading-snug font-semibold text-[#111110]">
                       {item.title || 'Untitled Draft'}
                     </p>
                   </button>
 
-                  <div className="flex items-center justify-between border-t border-[#E7E7E4]/70 pt-2 text-[11px] text-[#3A3A3A]/60">
+                  <div className="flex items-center justify-between border-t border-[#E7E7E4]/70 pt-2 text-xs text-[#3A3A3A]/60">
                     <span>Blank A4</span>
                     <span>{formatDateShort(item.updatedAt)}</span>
                   </div>

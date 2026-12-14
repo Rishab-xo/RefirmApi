@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiPath, createApiClient } from './client';
+import { apiPath, createApiClient, parseContentDispositionFilename } from './client';
 import { ApiError, toSafeServerMessage } from './errors';
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -90,5 +90,60 @@ describe('toSafeServerMessage', () => {
     expect(toSafeServerMessage('validation', { message: 'SQL error near SELECT' })).toBeNull();
     expect(toSafeServerMessage('validation', { message: '<b>x</b>' })).toBeNull();
     expect(toSafeServerMessage('server', { message: 'Anything' })).toBeNull();
+  });
+});
+
+describe('parseContentDispositionFilename', () => {
+  it('prefers RFC 5987 filename* over filename', () => {
+    expect(
+      parseContentDispositionFilename(
+        `attachment; filename="fallback.pdf"; filename*=UTF-8''Bail%20%E0%A4%85.pdf`,
+      ),
+    ).toBe('Bail अ.pdf');
+  });
+
+  it('reads a quoted or bare filename', () => {
+    expect(parseContentDispositionFilename('attachment; filename="Draft v3.docx"')).toBe(
+      'Draft v3.docx',
+    );
+    expect(parseContentDispositionFilename('attachment; filename=draft.pdf')).toBe('draft.pdf');
+  });
+
+  it('neutralises path separators and returns null when absent', () => {
+    expect(parseContentDispositionFilename('attachment; filename="../../etc/x.pdf"')).toBe(
+      '_.._etc_x.pdf',
+    );
+    expect(parseContentDispositionFilename('attachment')).toBeNull();
+    expect(parseContentDispositionFilename(null)).toBeNull();
+  });
+});
+
+describe('requestBlobWithFilename', () => {
+  it('returns the blob with the server filename, retrying once on 401', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(401, {}))
+      .mockResolvedValueOnce(
+        new Response(new Blob(['%PDF']), {
+          status: 200,
+          headers: { 'content-disposition': 'attachment; filename="Bail_Application.pdf"' },
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const getToken = vi.fn().mockResolvedValue('token');
+    const client = createApiClient(getToken);
+
+    const result = await client.requestBlobWithFilename('/x/export/pdf', 'fallback.pdf');
+    expect(result.filename).toBe('Bail_Application.pdf');
+    expect(await result.blob.text()).toBe('%PDF');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(getToken).toHaveBeenLastCalledWith({ skipCache: true });
+  });
+
+  it('falls back to the given filename when the header is missing', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(new Blob(['x']))));
+    const client = createApiClient(async () => 'token');
+    const result = await client.requestBlobWithFilename('/x', 'draft.docx');
+    expect(result.filename).toBe('draft.docx');
   });
 });

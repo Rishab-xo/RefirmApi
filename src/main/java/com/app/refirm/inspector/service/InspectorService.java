@@ -221,7 +221,7 @@ public class InspectorService {
                     Map<String, Set<String>> subClausesBySection = extractSubClausesFromArgumentDossier(dossier);
                     if (workspace.getLatestDraftingContext() != null && workspace.getLatestDraftingContext().statutePack() != null && !workspace.getLatestDraftingContext().statutePack().isEmpty()) {
                         Set<ArgumentMarkdownRenderer.ActSectionRef> citedRefs = ArgumentMarkdownRenderer.extractCitedActSectionRefs(dossier, renderedMarkdown);
-                        List<StatutePin> activePack = ArgumentMarkdownRenderer.filterToActivelyCitedStatutes(
+                        List<StatutePin> activePack = ArgumentMarkdownRenderer.filterToStrictlyCitedStatutes(
                                 workspace.getLatestDraftingContext().statutePack(),
                                 citedRefs
                         );

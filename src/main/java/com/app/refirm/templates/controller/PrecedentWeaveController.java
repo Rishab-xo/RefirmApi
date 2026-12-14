@@ -3,6 +3,7 @@ package com.app.refirm.templates.controller;
 import com.app.refirm.auth.AuthenticatedUserResolver;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PinPrecedentRequest;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PinPrecedentResponse;
+import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PinnedPrecedentDTO;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PrecedentSearchHitDTO;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.RecommendedPrecedentDTO;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.WeavePrecedentsApplyRequest;
@@ -57,6 +58,20 @@ public class PrecedentWeaveController {
     ) {
         String clerkUserId = getAuthenticatedUserId(headerUserId);
         return ResponseEntity.ok(searchAndRecommendService.recommendForWorkspace(workspaceId, draftId, clerkUserId, limit));
+    }
+
+    @GetMapping({
+            "/workspaces/{workspaceId}/precedents/pinned",
+            "/api/workspaces/{workspaceId}/precedents/pinned",
+            "/api/v1.0/workspaces/{workspaceId}/precedents/pinned"
+    })
+    public ResponseEntity<List<PinnedPrecedentDTO>> listPinnedPrecedents(
+            @PathVariable UUID workspaceId,
+            @RequestParam(value = "draftId", required = false) UUID draftId,
+            @RequestHeader(value = "X-Clerk-User-Id", required = false) String headerUserId
+    ) {
+        String clerkUserId = getAuthenticatedUserId(headerUserId);
+        return ResponseEntity.ok(searchAndRecommendService.listPinned(workspaceId, draftId, clerkUserId));
     }
 
     @PostMapping({

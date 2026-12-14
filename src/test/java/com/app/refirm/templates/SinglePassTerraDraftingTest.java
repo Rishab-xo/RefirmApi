@@ -461,7 +461,8 @@ class SinglePassTerraDraftingTest {
 
         DraftHealthReportDTO.DraftHealthIssue missingIssue = report.checks().stream()
                 .filter(c -> "MISSING_PARTICULARS".equals(c.code())).findFirst().orElseThrow();
-        assertTrue(missingIssue.remediation().contains("/particulars"));
-        assertTrue(missingIssue.remediation().contains("[FILL: ...] placeholders inside AI blocks"));
+        assertTrue(missingIssue.remediation().contains("Fields tab"));
+        assertTrue(missingIssue.remediation().contains("[FILL: ...] placeholders in the draft"));
+        assertFalse(missingIssue.remediation().contains("/particulars"));
     }
 }

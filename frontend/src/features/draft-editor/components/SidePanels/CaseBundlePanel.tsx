@@ -158,8 +158,8 @@ export function CaseBundlePanel({
             <MatterDossierIcon size={14} aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <h3 className="truncate text-[13px] font-semibold text-[#111110]">Case Bundle</h3>
-            <p className="truncate text-[11px] text-[#3A3A3A]/65">
+            <h3 className="truncate text-sm font-semibold text-[#111110]">Case Bundle</h3>
+            <p className="truncate text-xs text-[#3A3A3A]/65">
               {matterTitle ? matterTitle : `${activeBundleCount} grounded file(s)`}
             </p>
           </div>
@@ -177,7 +177,7 @@ export function CaseBundlePanel({
               <h4 className="text-xs font-semibold tracking-wide text-[#111110] uppercase">
                 Matter Fields
               </h4>
-              <p className="text-[11px] text-[#3A3A3A]/60">Live-bound to inline Smart Variables</p>
+              <p className="text-xs text-[#3A3A3A]/60">Live-bound to inline Smart Variables</p>
             </div>
             <Button
               variant="secondary"
@@ -198,14 +198,14 @@ export function CaseBundlePanel({
                   <div className="flex items-center justify-between">
                     <label
                       htmlFor={`sv-${spec.variableKey}`}
-                      className="text-[11.5px] font-medium text-[#232323]"
+                      className="text-xs font-medium text-[#232323]"
                     >
                       {spec.label}
                     </label>
                     <button
                       type="button"
                       onClick={() => handleInsertVariable(spec)}
-                      className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10.5px] font-medium text-[#963417] hover:bg-[#FFF5EF]"
+                      className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11.5px] font-medium text-[#963417] hover:bg-[#FFF5EF]"
                       title={`Insert {{${spec.label}}} at cursor`}
                     >
                       <Plus size={10} aria-hidden="true" />
@@ -232,7 +232,7 @@ export function CaseBundlePanel({
               <h4 className="text-xs font-semibold tracking-wide text-[#111110] uppercase">
                 AI Grounding Context
               </h4>
-              <p className="text-[11px] text-[#3A3A3A]/60">
+              <p className="text-xs text-[#3A3A3A]/60">
                 {activeBundleCount} of {bundleItems.length} item(s) active for AI
               </p>
             </div>
@@ -341,11 +341,11 @@ export function CaseBundlePanel({
                             />
                             <span className="truncate">{item.title}</span>
                           </span>
-                          <span className="shrink-0 text-[10px] text-[#3A3A3A]/55 tabular-nums">
+                          <span className="shrink-0 text-[11px] text-[#3A3A3A]/55 tabular-nums">
                             ~{tokenEst} tok
                           </span>
                         </div>
-                        <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-[#3A3A3A]/75">
+                        <p className="mt-1 line-clamp-2 text-xs leading-snug text-[#3A3A3A]/75">
                           {item.excerpt}
                         </p>
                       </div>

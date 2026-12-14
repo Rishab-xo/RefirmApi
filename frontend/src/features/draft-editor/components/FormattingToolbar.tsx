@@ -12,13 +12,15 @@ import {
   BookOpen,
   Braces,
   ChevronDown,
-  Highlighter,
+  Heading1,
+  Heading2,
+  Heading3,
   Italic,
   List,
   ListOrdered,
   ListTree,
   MoreHorizontal,
-  Palette,
+  Quote,
   Redo2,
   RemoveFormatting,
   SeparatorHorizontal,
@@ -32,6 +34,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/cn';
+import { TOOLBAR_GROUP_ATTRIBUTE, useToolbarOverflow } from '../hooks/useToolbarOverflow';
 
 interface FormattingToolbarProps {
   editor: Editor | null;
@@ -79,6 +82,13 @@ const HIGHLIGHT_COLORS = [
 
 const LINE_HEIGHTS = ['1.15', '1.5', '2.0'] as const;
 
+const MENU_ROW_CLASS =
+  'flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-xs font-medium text-[#111827] hover:bg-[#f8f9fa]';
+const MENU_SECTION_LABEL_CLASS =
+  'px-3 pt-1 pb-1 text-[11.5px] font-semibold tracking-wider text-[#6b7280] uppercase';
+const MENU_SELECT_CLASS =
+  'h-8 w-full rounded-md border border-[#e5e7eb] bg-white px-2 text-xs font-medium text-[#111827] outline-none hover:border-[#d1d5db] focus:border-[#9ca3af]';
+
 interface ToolbarEditorState {
   canUndo: boolean;
   canRedo: boolean;
@@ -95,6 +105,7 @@ interface ToolbarEditorState {
   align: 'left' | 'center' | 'right' | 'justify' | null;
   isBulletList: boolean;
   isOrderedList: boolean;
+  isBlockquote: boolean;
   inTable: boolean;
 }
 
@@ -114,6 +125,7 @@ const DEFAULT_TOOLBAR_STATE: ToolbarEditorState = {
   align: 'left',
   isBulletList: false,
   isOrderedList: false,
+  isBlockquote: false,
   inTable: false,
 };
 
@@ -143,10 +155,10 @@ function ToolbarIconButton({
       }}
       onClick={onClick}
       className={cn(
-        'inline-flex h-[34px] min-h-[34px] w-[34px] min-w-[34px] shrink-0 items-center justify-center rounded-lg text-sm transition-colors disabled:pointer-events-none disabled:opacity-40',
+        'inline-flex h-8 min-h-8 w-8 min-w-8 shrink-0 items-center justify-center rounded-md text-sm transition-colors disabled:pointer-events-none disabled:opacity-40 pointer-coarse:h-10 pointer-coarse:min-h-10 pointer-coarse:w-10 pointer-coarse:min-w-10',
         active
-          ? 'bg-[#111110] text-white shadow-xs'
-          : 'text-[#3A3A3A] hover:bg-[#F3EFEA] hover:text-[#111110]',
+          ? 'bg-[#111827] text-white'
+          : 'text-[#374151] hover:bg-[#f3f4f6] hover:text-[#111827]',
       )}
     >
       {children}
@@ -154,10 +166,44 @@ function ToolbarIconButton({
   );
 }
 
-type PopoverKind = 'color' | 'table' | 'more' | null;
+function ToolbarDivider() {
+  return <span className="mx-1 h-5 w-px shrink-0 bg-[#e5e7eb]" aria-hidden="true" />;
+}
+
+function MenuDivider() {
+  return <div className="my-1.5 h-px bg-[#e5e7eb]" />;
+}
+
+type PopoverKind = 'table' | 'more' | null;
+
+/** One button of the formatting row; shown in More when its group does not fit. */
+interface ToolbarAction {
+  label: string;
+  icon: ReactNode;
+  active?: boolean;
+  disabled?: boolean;
+  run: () => void;
+}
+
+interface ToolbarGroup {
+  id: string;
+  actions: ToolbarAction[];
+}
+
+interface TableMenuAction {
+  label: string;
+  run: () => void;
+  danger?: boolean;
+  separatorBefore?: boolean;
+}
+
+/** Undo / redo and bold / italic / underline / strike stay on the row at every width. */
+const ALWAYS_VISIBLE_GROUPS = 2;
 
 /**
- * Word-style single horizontal toolbar powered by Tiptap v3 `useEditorState`.
+ * Single-row formatting bar powered by Tiptap v3 `useEditorState`. The row keeps the everyday
+ * commands; text style, font, size, colour, highlight, footnotes and inserts live in More. On a
+ * narrow bar the row's groups collapse from the right into More instead of scrolling sideways.
  */
 export function FormattingToolbar({
   editor,
@@ -169,7 +215,6 @@ export function FormattingToolbar({
   const [menuCoords, setMenuCoords] = useState<{ x: number; y: number }>({ x: -9999, y: -9999 });
   const toolbarRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const colorTriggerRef = useRef<HTMLButtonElement>(null);
   const tableTriggerRef = useRef<HTMLButtonElement>(null);
   const moreTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -177,12 +222,7 @@ export function FormattingToolbar({
     if (!openMenu) return;
 
     const updatePosition = () => {
-      const anchor =
-        openMenu === 'color'
-          ? colorTriggerRef.current
-          : openMenu === 'table'
-            ? tableTriggerRef.current
-            : moreTriggerRef.current;
+      const anchor = openMenu === 'table' ? tableTriggerRef.current : moreTriggerRef.current;
       const floating = popoverRef.current;
       if (!anchor || !floating) return;
       void computePosition(anchor, floating, {
@@ -274,6 +314,7 @@ export function FormattingToolbar({
           align,
           isBulletList: instance.isActive('bulletList'),
           isOrderedList: instance.isActive('orderedList'),
+          isBlockquote: instance.isActive('blockquote'),
           inTable: instance.isActive('table'),
         };
       },
@@ -287,405 +328,270 @@ export function FormattingToolbar({
     });
   };
 
+  const toggleHeading = (level: 1 | 2 | 3) => {
+    editor?.chain().focus().toggleHeading({ level }).run();
+  };
+
+  const buttonGroups: ToolbarGroup[] = [
+    {
+      id: 'history',
+      actions: [
+        {
+          label: 'Undo',
+          icon: <Undo2 size={15} aria-hidden="true" />,
+          disabled: !state.canUndo,
+          run: () => editor?.chain().focus().undo().run(),
+        },
+        {
+          label: 'Redo',
+          icon: <Redo2 size={15} aria-hidden="true" />,
+          disabled: !state.canRedo,
+          run: () => editor?.chain().focus().redo().run(),
+        },
+      ],
+    },
+    {
+      id: 'marks',
+      actions: [
+        {
+          label: 'Bold',
+          icon: <Bold size={15} aria-hidden="true" />,
+          active: state.isBold,
+          run: () => editor?.chain().focus().toggleBold().run(),
+        },
+        {
+          label: 'Italic',
+          icon: <Italic size={15} aria-hidden="true" />,
+          active: state.isItalic,
+          run: () => editor?.chain().focus().toggleItalic().run(),
+        },
+        {
+          label: 'Underline',
+          icon: <UnderlineIcon size={15} aria-hidden="true" />,
+          active: state.isUnderline,
+          run: () => editor?.chain().focus().toggleUnderline().run(),
+        },
+        {
+          label: 'Strikethrough',
+          icon: <Strikethrough size={15} aria-hidden="true" />,
+          active: state.isStrike,
+          run: () => editor?.chain().focus().toggleStrike().run(),
+        },
+      ],
+    },
+    {
+      id: 'headings',
+      actions: [
+        {
+          label: 'Heading 1',
+          icon: <Heading1 size={15} aria-hidden="true" />,
+          active: state.blockType === 'h1',
+          run: () => toggleHeading(1),
+        },
+        {
+          label: 'Heading 2',
+          icon: <Heading2 size={15} aria-hidden="true" />,
+          active: state.blockType === 'h2',
+          run: () => toggleHeading(2),
+        },
+        {
+          label: 'Heading 3',
+          icon: <Heading3 size={15} aria-hidden="true" />,
+          active: state.blockType === 'h3',
+          run: () => toggleHeading(3),
+        },
+      ],
+    },
+    {
+      id: 'lists',
+      actions: [
+        {
+          label: 'Bulleted list',
+          icon: <List size={15} aria-hidden="true" />,
+          active: state.isBulletList,
+          run: () => editor?.chain().focus().toggleBulletList().run(),
+        },
+        {
+          label: 'Numbered list',
+          icon: <ListOrdered size={15} aria-hidden="true" />,
+          active: state.isOrderedList,
+          run: () => editor?.chain().focus().toggleOrderedList().run(),
+        },
+        {
+          label: 'Quote',
+          icon: <Quote size={15} aria-hidden="true" />,
+          active: state.isBlockquote,
+          run: () => editor?.chain().focus().toggleBlockquote().run(),
+        },
+      ],
+    },
+    {
+      id: 'alignment',
+      actions: [
+        {
+          label: 'Align left',
+          icon: <AlignLeft size={15} aria-hidden="true" />,
+          active: state.align === 'left',
+          run: () => editor?.chain().focus().setTextAlign('left').run(),
+        },
+        {
+          label: 'Align center',
+          icon: <AlignCenter size={15} aria-hidden="true" />,
+          active: state.align === 'center',
+          run: () => editor?.chain().focus().setTextAlign('center').run(),
+        },
+        {
+          label: 'Align right',
+          icon: <AlignRight size={15} aria-hidden="true" />,
+          active: state.align === 'right',
+          run: () => editor?.chain().focus().setTextAlign('right').run(),
+        },
+        {
+          label: 'Justify',
+          icon: <AlignJustify size={15} aria-hidden="true" />,
+          active: state.align === 'justify',
+          run: () => editor?.chain().focus().setTextAlign('justify').run(),
+        },
+      ],
+    },
+  ];
+
+  const tableActions: TableMenuAction[] = [
+    {
+      label: 'Insert 3×3 table',
+      run: () =>
+        editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+    },
+    ...(state.inTable
+      ? [
+          {
+            label: 'Add Row Below',
+            separatorBefore: true,
+            run: () => editor?.chain().focus().addRowAfter().run(),
+          },
+          { label: 'Add Col After', run: () => editor?.chain().focus().addColumnAfter().run() },
+          { label: 'Delete Row', run: () => editor?.chain().focus().deleteRow().run() },
+          { label: 'Delete Col', run: () => editor?.chain().focus().deleteColumn().run() },
+          {
+            label: 'Delete Table',
+            danger: true,
+            run: () => editor?.chain().focus().deleteTable().run(),
+          },
+        ]
+      : []),
+  ];
+
+  // The button groups, then the table menu, collapse from the right into More.
+  const tableGroupIndex = buttonGroups.length;
+  const visibleGroupCount = useToolbarOverflow(
+    toolbarRef,
+    moreTriggerRef,
+    tableGroupIndex + 1,
+    ALWAYS_VISIBLE_GROUPS,
+  );
+  const overflowActions = buttonGroups.slice(visibleGroupCount).flatMap((group) => group.actions);
+  const tableInOverflow = visibleGroupCount <= tableGroupIndex;
+
+  const renderTableActions = () =>
+    tableActions.map((action) => (
+      <div key={action.label}>
+        {action.separatorBefore && <MenuDivider />}
+        <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            action.run();
+            setOpenMenu(null);
+          }}
+          className={
+            action.danger
+              ? 'flex w-full items-center rounded-md px-3 py-1.5 text-left text-xs font-medium text-red-600 hover:bg-red-50 pointer-coarse:py-2.5'
+              : cn(MENU_ROW_CLASS, 'pointer-coarse:py-2.5')
+          }
+        >
+          {action.label}
+        </button>
+      </div>
+    ));
+
   return (
     <div
       ref={toolbarRef}
       role="toolbar"
       aria-label="Document formatting toolbar"
-      className="relative z-20 flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-[#E7E7E4]/85 bg-white/95 px-3 py-1.5 backdrop-blur-md sm:px-4 2xl:flex-wrap"
+      className="relative z-20 flex h-[42px] shrink-0 flex-nowrap items-center gap-0.5 overflow-hidden border-b border-[#e5e7eb] bg-white px-3 pointer-coarse:h-[50px] sm:px-4"
     >
-      <ToolbarIconButton
-        label="Undo"
-        disabled={!state.canUndo}
-        onClick={() => editor?.chain().focus().undo().run()}
-      >
-        <Undo2 size={15} aria-hidden="true" />
-      </ToolbarIconButton>
-      <ToolbarIconButton
-        label="Redo"
-        disabled={!state.canRedo}
-        onClick={() => editor?.chain().focus().redo().run()}
-      >
-        <Redo2 size={15} aria-hidden="true" />
-      </ToolbarIconButton>
-
-      <span className="mx-1 h-5 w-px shrink-0 bg-[#E7E7E4]" aria-hidden="true" />
-
-      {/* Block type selector */}
-      <select
-        aria-label="Text block style"
-        value={state.blockType}
-        onChange={(event) => {
-          if (!editor) return;
-          const next = event.target.value;
-          if (next === 'p') editor.chain().focus().setParagraph().run();
-          else
-            editor
-              .chain()
-              .focus()
-              .toggleHeading({ level: Number(next[1]) as 1 | 2 | 3 })
-              .run();
-        }}
-        className="h-[34px] shrink-0 rounded-lg border border-[#E7E7E4] bg-white px-2 text-xs font-medium text-[#111110] outline-none hover:border-[#D4D3CE]"
-      >
-        <option value="p">Paragraph</option>
-        <option value="h1">Heading 1</option>
-        <option value="h2">Heading 2</option>
-        <option value="h3">Heading 3</option>
-      </select>
-
-      {/* Font family selector */}
-      <select
-        aria-label="Font family"
-        value={state.fontFamily}
-        onChange={(event) => {
-          if (!editor) return;
-          editor.chain().focus().setFontFamily(event.target.value).run();
-        }}
-        className="hidden h-[34px] max-w-[138px] shrink-0 rounded-lg border border-[#E7E7E4] bg-white px-2 text-xs font-medium text-[#111110] outline-none hover:border-[#D4D3CE] sm:inline-block"
-      >
-        {FONT_FAMILIES.map((font) => (
-          <option key={font.label} value={font.value}>
-            {font.label}
-          </option>
-        ))}
-      </select>
-
-      {/* Font size selector */}
-      <select
-        aria-label="Font size"
-        value={state.fontSize}
-        onChange={(event) => {
-          if (!editor) return;
-          editor.chain().focus().setFontSize(event.target.value).run();
-        }}
-        className="hidden h-[34px] shrink-0 rounded-lg border border-[#E7E7E4] bg-white px-1.5 text-xs font-medium text-[#111110] outline-none hover:border-[#D4D3CE] md:inline-block"
-      >
-        {FONT_SIZES.map((size) => (
-          <option key={size} value={size}>
-            {size}
-          </option>
-        ))}
-      </select>
-
-      <span className="mx-1 h-5 w-px shrink-0 bg-[#E7E7E4]" aria-hidden="true" />
-
-      {/* Inline formatting */}
-      <ToolbarIconButton
-        label="Bold"
-        active={state.isBold}
-        onClick={() => editor?.chain().focus().toggleBold().run()}
-      >
-        <Bold size={15} aria-hidden="true" />
-      </ToolbarIconButton>
-      <ToolbarIconButton
-        label="Italic"
-        active={state.isItalic}
-        onClick={() => editor?.chain().focus().toggleItalic().run()}
-      >
-        <Italic size={15} aria-hidden="true" />
-      </ToolbarIconButton>
-      <ToolbarIconButton
-        label="Underline"
-        active={state.isUnderline}
-        onClick={() => editor?.chain().focus().toggleUnderline().run()}
-      >
-        <UnderlineIcon size={15} aria-hidden="true" />
-      </ToolbarIconButton>
-      <ToolbarIconButton
-        label="Strikethrough"
-        active={state.isStrike}
-        onClick={() => editor?.chain().focus().toggleStrike().run()}
-      >
-        <Strikethrough size={15} aria-hidden="true" />
-      </ToolbarIconButton>
-
-      {/* Text Color & Highlight Swatches Popover */}
-      <div className="relative shrink-0">
-        <button
-          ref={colorTriggerRef}
-          type="button"
-          title="Text color & highlight"
-          aria-label="Text color and highlight"
-          aria-expanded={openMenu === 'color'}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => toggleMenu('color')}
-          className={cn(
-            'inline-flex h-[34px] min-h-[34px] min-w-[34px] items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors',
-            openMenu === 'color' || state.highlightColor
-              ? 'bg-[#F3EFEA] text-[#111110]'
-              : 'text-[#3A3A3A] hover:bg-[#F3EFEA] hover:text-[#111110]',
-          )}
+      {buttonGroups.slice(0, visibleGroupCount).map((group, index) => (
+        <div
+          key={group.id}
+          {...{ [TOOLBAR_GROUP_ATTRIBUTE]: index }}
+          className="flex shrink-0 items-center gap-0.5"
         >
-          <Palette size={14} style={{ color: state.textColor }} aria-hidden="true" />
-          <Highlighter
-            size={13}
-            className={state.highlightColor ? 'text-[#963417]' : 'text-[#3A3A3A]/65'}
-            aria-hidden="true"
-          />
-          <ChevronDown size={12} aria-hidden="true" />
-        </button>
-
-        {openMenu === 'color' &&
-          typeof document !== 'undefined' &&
-          createPortal(
-            <div
-              ref={popoverRef}
-              style={{
-                position: 'fixed',
-                left: `${menuCoords.x}px`,
-                top: `${menuCoords.y}px`,
-                zIndex: 1450,
-              }}
-              className="w-[216px] rounded-xl border border-[#E7E7E4] bg-white p-3 shadow-lg"
+          {index > 0 && <ToolbarDivider />}
+          {group.actions.map((action) => (
+            <ToolbarIconButton
+              key={action.label}
+              label={action.label}
+              active={action.active}
+              disabled={action.disabled}
+              onClick={action.run}
             >
-              <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-[#3A3A3A]/70 uppercase">
-                <span>Text Color</span>
-                <button
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => editor?.chain().focus().unsetColor().run()}
-                  className="text-[11px] font-medium text-[#963417] normal-case hover:underline"
-                >
-                  Reset
-                </button>
-              </div>
-              <div className="mb-3 flex items-center gap-1.5">
-                {TEXT_COLORS.map((swatch) => (
-                  <button
-                    key={swatch.value}
-                    type="button"
-                    title={swatch.label}
-                    aria-label={`Text color ${swatch.label}`}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      editor?.chain().focus().setColor(swatch.value).run();
-                      setOpenMenu(null);
-                    }}
-                    style={{ backgroundColor: swatch.value }}
-                    className={cn(
-                      'h-6 w-6 rounded-full border transition-transform hover:scale-110',
-                      state.textColor === swatch.value
-                        ? 'border-[#111110] ring-2 ring-[#963417]/35'
-                        : 'border-black/15',
-                    )}
-                  />
-                ))}
-              </div>
-
-              <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-[#3A3A3A]/70 uppercase">
-                <span>Highlight</span>
-                <button
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => {
-                    editor?.chain().focus().unsetHighlight().run();
-                    setOpenMenu(null);
-                  }}
-                  className="text-[11px] font-medium text-[#963417] normal-case hover:underline"
-                >
-                  Clear
-                </button>
-              </div>
-              <div className="flex items-center gap-1.5">
-                {HIGHLIGHT_COLORS.map((swatch) => (
-                  <button
-                    key={swatch.value}
-                    type="button"
-                    title={`Highlight ${swatch.label}`}
-                    aria-label={`Highlight ${swatch.label}`}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      editor?.chain().focus().toggleHighlight({ color: swatch.value }).run();
-                      setOpenMenu(null);
-                    }}
-                    style={{ backgroundColor: swatch.value }}
-                    className={cn(
-                      'h-6 w-6 rounded-md border transition-transform hover:scale-110',
-                      state.highlightColor === swatch.value
-                        ? 'border-[#111110] ring-2 ring-[#963417]/35'
-                        : 'border-black/15',
-                    )}
-                  />
-                ))}
-              </div>
-            </div>,
-            document.body,
-          )}
-      </div>
-
-      <span className="mx-1 h-5 w-px shrink-0 bg-[#E7E7E4]" aria-hidden="true" />
-
-      {/* Alignment */}
-      <ToolbarIconButton
-        label="Align left"
-        active={state.align === 'left'}
-        onClick={() => editor?.chain().focus().setTextAlign('left').run()}
-      >
-        <AlignLeft size={15} aria-hidden="true" />
-      </ToolbarIconButton>
-      <ToolbarIconButton
-        label="Align center"
-        active={state.align === 'center'}
-        onClick={() => editor?.chain().focus().setTextAlign('center').run()}
-      >
-        <AlignCenter size={15} aria-hidden="true" />
-      </ToolbarIconButton>
-      <ToolbarIconButton
-        label="Align right"
-        active={state.align === 'right'}
-        onClick={() => editor?.chain().focus().setTextAlign('right').run()}
-      >
-        <AlignRight size={15} aria-hidden="true" />
-      </ToolbarIconButton>
-      <ToolbarIconButton
-        label="Justify"
-        active={state.align === 'justify'}
-        onClick={() => editor?.chain().focus().setTextAlign('justify').run()}
-      >
-        <AlignJustify size={15} aria-hidden="true" />
-      </ToolbarIconButton>
-
-      <span className="mx-1 h-5 w-px shrink-0 bg-[#E7E7E4]" aria-hidden="true" />
-
-      {/* Lists */}
-      <ToolbarIconButton
-        label="Bulleted list"
-        active={state.isBulletList}
-        onClick={() => editor?.chain().focus().toggleBulletList().run()}
-      >
-        <List size={15} aria-hidden="true" />
-      </ToolbarIconButton>
-      <ToolbarIconButton
-        label="Numbered list"
-        active={state.isOrderedList}
-        onClick={() => editor?.chain().focus().toggleOrderedList().run()}
-      >
-        <ListOrdered size={15} aria-hidden="true" />
-      </ToolbarIconButton>
-
-      <ToolbarIconButton
-        label="Insert footnote"
-        onClick={() => editor?.chain().focus().addFootnote().run()}
-      >
-        <Superscript size={15} aria-hidden="true" />
-      </ToolbarIconButton>
+              {action.icon}
+            </ToolbarIconButton>
+          ))}
+        </div>
+      ))}
 
       {/* Table Menu */}
-      <div className="relative shrink-0">
-        <button
-          ref={tableTriggerRef}
-          type="button"
-          title="Table options"
-          aria-label="Table options"
-          aria-expanded={openMenu === 'table'}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => toggleMenu('table')}
-          className={cn(
-            'inline-flex h-[34px] min-h-[34px] min-w-[34px] items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors',
-            state.inTable || openMenu === 'table'
-              ? 'bg-[#111110] text-white'
-              : 'text-[#3A3A3A] hover:bg-[#F3EFEA] hover:text-[#111110]',
-          )}
+      {!tableInOverflow && (
+        <div
+          {...{ [TOOLBAR_GROUP_ATTRIBUTE]: tableGroupIndex }}
+          className="relative flex shrink-0 items-center gap-0.5"
         >
-          <TableIcon size={14} aria-hidden="true" />
-          <ChevronDown size={12} aria-hidden="true" />
-        </button>
+          <ToolbarDivider />
+          <button
+            ref={tableTriggerRef}
+            type="button"
+            title="Table options"
+            aria-label="Table options"
+            aria-expanded={openMenu === 'table'}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => toggleMenu('table')}
+            className={cn(
+              'inline-flex h-8 min-h-8 min-w-8 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors pointer-coarse:h-10 pointer-coarse:min-h-10',
+              state.inTable || openMenu === 'table'
+                ? 'bg-[#111827] text-white'
+                : 'text-[#374151] hover:bg-[#f3f4f6] hover:text-[#111827]',
+            )}
+          >
+            <TableIcon size={14} aria-hidden="true" />
+            <ChevronDown size={12} aria-hidden="true" />
+          </button>
 
-        {openMenu === 'table' &&
-          typeof document !== 'undefined' &&
-          createPortal(
-            <div
-              ref={popoverRef}
-              style={{
-                position: 'fixed',
-                left: `${menuCoords.x}px`,
-                top: `${menuCoords.y}px`,
-                zIndex: 1450,
-              }}
-              className="min-w-[180px] rounded-xl border border-[#E7E7E4] bg-white p-1.5 shadow-lg"
-            >
-              <button
-                type="button"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  editor
-                    ?.chain()
-                    .focus()
-                    .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
-                    .run();
-                  setOpenMenu(null);
+          {openMenu === 'table' &&
+            typeof document !== 'undefined' &&
+            createPortal(
+              <div
+                ref={popoverRef}
+                style={{
+                  position: 'fixed',
+                  left: `${menuCoords.x}px`,
+                  top: `${menuCoords.y}px`,
+                  zIndex: 1450,
                 }}
-                className="flex w-full items-center rounded-lg px-3 py-1.5 text-left text-xs font-medium text-[#111110] hover:bg-[#FAF6F2]"
+                className="min-w-[180px] rounded-lg border border-[#e5e7eb] bg-white p-1 shadow-lg"
               >
-                Insert 3×3 table
-              </button>
-              {state.inTable && (
-                <>
-                  <div className="my-1 h-px bg-[#E7E7E4]" />
-                  <button
-                    type="button"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      editor?.chain().focus().addRowAfter().run();
-                      setOpenMenu(null);
-                    }}
-                    className="flex w-full items-center rounded-lg px-3 py-1.5 text-left text-xs text-[#3A3A3A] hover:bg-[#FAF6F2]"
-                  >
-                    Add Row Below
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      editor?.chain().focus().addColumnAfter().run();
-                      setOpenMenu(null);
-                    }}
-                    className="flex w-full items-center rounded-lg px-3 py-1.5 text-left text-xs text-[#3A3A3A] hover:bg-[#FAF6F2]"
-                  >
-                    Add Col After
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      editor?.chain().focus().deleteRow().run();
-                      setOpenMenu(null);
-                    }}
-                    className="flex w-full items-center rounded-lg px-3 py-1.5 text-left text-xs text-[#3A3A3A] hover:bg-[#FAF6F2]"
-                  >
-                    Delete Row
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      editor?.chain().focus().deleteColumn().run();
-                      setOpenMenu(null);
-                    }}
-                    className="flex w-full items-center rounded-lg px-3 py-1.5 text-left text-xs text-[#3A3A3A] hover:bg-[#FAF6F2]"
-                  >
-                    Delete Col
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      editor?.chain().focus().deleteTable().run();
-                      setOpenMenu(null);
-                    }}
-                    className="flex w-full items-center rounded-lg px-3 py-1.5 text-left text-xs font-medium text-red-600 hover:bg-red-50"
-                  >
-                    Delete Table
-                  </button>
-                </>
-              )}
-            </div>,
-            document.body,
-          )}
-      </div>
+                {renderTableActions()}
+              </div>,
+              document.body,
+            )}
+        </div>
+      )}
 
-      {/* Overflow (...) Menu: Page Break, Clear Formatting, Line Spacing */}
+      {/* Spacer keeps More pinned to the right edge of the row. */}
+      <span className="min-w-0 flex-1" aria-hidden="true" />
+
+      {/* More formatting: text style, font, size, colour, highlight, footnote, inserts, spacing */}
       <div className="relative shrink-0">
         <button
           ref={moreTriggerRef}
@@ -696,10 +602,10 @@ export function FormattingToolbar({
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => toggleMenu('more')}
           className={cn(
-            'inline-flex h-[34px] min-h-[34px] w-[34px] min-w-[34px] items-center justify-center rounded-lg transition-colors',
+            'inline-flex h-8 min-h-8 w-8 min-w-8 items-center justify-center rounded-md transition-colors pointer-coarse:h-10 pointer-coarse:min-h-10 pointer-coarse:w-10 pointer-coarse:min-w-10',
             openMenu === 'more'
-              ? 'bg-[#111110] text-white'
-              : 'text-[#3A3A3A] hover:bg-[#F3EFEA] hover:text-[#111110]',
+              ? 'bg-[#111827] text-white'
+              : 'text-[#374151] hover:bg-[#f3f4f6] hover:text-[#111827]',
           )}
         >
           <MoreHorizontal size={15} aria-hidden="true" />
@@ -716,8 +622,186 @@ export function FormattingToolbar({
                 top: `${menuCoords.y}px`,
                 zIndex: 1450,
               }}
-              className="min-w-[205px] rounded-xl border border-[#E7E7E4] bg-white p-1.5 shadow-lg"
+              className="max-h-[min(75vh,640px)] w-[248px] overflow-y-auto rounded-lg border border-[#e5e7eb] bg-white p-1 shadow-lg"
             >
+              {/* Row buttons that did not fit on a narrow toolbar */}
+              {overflowActions.length > 0 && (
+                <>
+                  <div className={MENU_SECTION_LABEL_CLASS}>Formatting</div>
+                  <div className="flex flex-wrap gap-0.5 px-2 pb-1.5">
+                    {overflowActions.map((action) => (
+                      <ToolbarIconButton
+                        key={action.label}
+                        label={action.label}
+                        active={action.active}
+                        disabled={action.disabled}
+                        onClick={action.run}
+                      >
+                        {action.icon}
+                      </ToolbarIconButton>
+                    ))}
+                  </div>
+                  <MenuDivider />
+                </>
+              )}
+              {tableInOverflow && (
+                <>
+                  <div className={MENU_SECTION_LABEL_CLASS}>Table</div>
+                  {renderTableActions()}
+                  <MenuDivider />
+                </>
+              )}
+
+              {/* Text style, font and size */}
+              <div className={MENU_SECTION_LABEL_CLASS}>Text</div>
+              <div className="flex flex-col gap-1.5 px-3 pb-1.5">
+                <select
+                  aria-label="Text block style"
+                  value={state.blockType}
+                  onChange={(event) => {
+                    if (!editor) return;
+                    const next = event.target.value;
+                    if (next === 'p') editor.chain().focus().setParagraph().run();
+                    else
+                      editor
+                        .chain()
+                        .focus()
+                        .toggleHeading({ level: Number(next[1]) as 1 | 2 | 3 })
+                        .run();
+                  }}
+                  className={MENU_SELECT_CLASS}
+                >
+                  <option value="p">Paragraph</option>
+                  <option value="h1">Heading 1</option>
+                  <option value="h2">Heading 2</option>
+                  <option value="h3">Heading 3</option>
+                </select>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    aria-label="Font family"
+                    value={state.fontFamily}
+                    onChange={(event) => {
+                      if (!editor) return;
+                      editor.chain().focus().setFontFamily(event.target.value).run();
+                    }}
+                    className={cn(MENU_SELECT_CLASS, 'min-w-0 flex-1')}
+                  >
+                    {FONT_FAMILIES.map((font) => (
+                      <option key={font.label} value={font.value}>
+                        {font.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Font size"
+                    value={state.fontSize}
+                    onChange={(event) => {
+                      if (!editor) return;
+                      editor.chain().focus().setFontSize(event.target.value).run();
+                    }}
+                    className={cn(MENU_SELECT_CLASS, 'w-[72px] shrink-0')}
+                  >
+                    {FONT_SIZES.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <MenuDivider />
+
+              {/* Text colour & highlight */}
+              <div className="px-3 py-1">
+                <div className="mb-1.5 flex items-center justify-between text-[11.5px] font-semibold tracking-wider text-[#6b7280] uppercase">
+                  <span>Text Color</span>
+                  <button
+                    type="button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => editor?.chain().focus().unsetColor().run()}
+                    className="text-xs font-medium tracking-normal text-[#374151] normal-case hover:underline"
+                  >
+                    Reset
+                  </button>
+                </div>
+                <div className="mb-2.5 flex items-center gap-1.5">
+                  {TEXT_COLORS.map((swatch) => (
+                    <button
+                      key={swatch.value}
+                      type="button"
+                      title={swatch.label}
+                      aria-label={`Text color ${swatch.label}`}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        editor?.chain().focus().setColor(swatch.value).run();
+                        setOpenMenu(null);
+                      }}
+                      style={{ backgroundColor: swatch.value }}
+                      className={cn(
+                        'h-6 w-6 rounded-full border transition-transform hover:scale-110',
+                        state.textColor === swatch.value
+                          ? 'border-[#111827] ring-2 ring-[#111827]/25'
+                          : 'border-black/15',
+                      )}
+                    />
+                  ))}
+                </div>
+
+                <div className="mb-1.5 flex items-center justify-between text-[11.5px] font-semibold tracking-wider text-[#6b7280] uppercase">
+                  <span>Highlight</span>
+                  <button
+                    type="button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      editor?.chain().focus().unsetHighlight().run();
+                      setOpenMenu(null);
+                    }}
+                    className="text-xs font-medium tracking-normal text-[#374151] normal-case hover:underline"
+                  >
+                    Clear
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5 pb-1">
+                  {HIGHLIGHT_COLORS.map((swatch) => (
+                    <button
+                      key={swatch.value}
+                      type="button"
+                      title={`Highlight ${swatch.label}`}
+                      aria-label={`Highlight ${swatch.label}`}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        editor?.chain().focus().toggleHighlight({ color: swatch.value }).run();
+                        setOpenMenu(null);
+                      }}
+                      style={{ backgroundColor: swatch.value }}
+                      className={cn(
+                        'h-6 w-6 rounded-md border transition-transform hover:scale-110',
+                        state.highlightColor === swatch.value
+                          ? 'border-[#111827] ring-2 ring-[#111827]/25'
+                          : 'border-black/15',
+                      )}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <MenuDivider />
+
+              {/* Inserts */}
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  editor?.chain().focus().addFootnote().run();
+                  setOpenMenu(null);
+                }}
+                className={MENU_ROW_CLASS}
+              >
+                <Superscript size={14} aria-hidden="true" />
+                <span>Insert Footnote</span>
+              </button>
+
               <button
                 type="button"
                 onMouseDown={(event) => event.preventDefault()}
@@ -725,13 +809,13 @@ export function FormattingToolbar({
                   editor?.chain().focus().setPageBreak().run();
                   setOpenMenu(null);
                 }}
-                className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-xs font-medium text-[#111110] hover:bg-[#FAF6F2]"
+                className={cn(MENU_ROW_CLASS, 'justify-between')}
               >
                 <span className="inline-flex items-center gap-2">
                   <SeparatorHorizontal size={14} aria-hidden="true" />
                   <span>Insert Page Break</span>
                 </span>
-                <span className="text-[10.5px] text-[#3A3A3A]/55">Ctrl+Enter</span>
+                <span className="text-[11.5px] text-[#6b7280]">Ctrl+Enter</span>
               </button>
 
               <button
@@ -741,7 +825,7 @@ export function FormattingToolbar({
                   editor?.chain().focus().insertCauseTitle().run();
                   setOpenMenu(null);
                 }}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs font-medium text-[#111110] hover:bg-[#FAF6F2]"
+                className={MENU_ROW_CLASS}
               >
                 <StatutePillarIcon size={14} aria-hidden="true" />
                 <span>Insert Cause Title</span>
@@ -755,7 +839,7 @@ export function FormattingToolbar({
                     setOpenMenu(null);
                     onOpenClauseLibrary();
                   }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs font-medium text-[#111110] hover:bg-[#FAF6F2]"
+                  className={MENU_ROW_CLASS}
                 >
                   <BookOpen size={14} aria-hidden="true" />
                   <span>Insert Clause…</span>
@@ -770,7 +854,7 @@ export function FormattingToolbar({
                     setOpenMenu(null);
                     onOpenSmartVariablePicker();
                   }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs font-medium text-[#111110] hover:bg-[#FAF6F2]"
+                  className={MENU_ROW_CLASS}
                 >
                   <Braces size={14} aria-hidden="true" />
                   <span>Insert Smart Variable…</span>
@@ -784,7 +868,7 @@ export function FormattingToolbar({
                   editor?.chain().focus().insertTableOfContents().run();
                   setOpenMenu(null);
                 }}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs font-medium text-[#111110] hover:bg-[#FAF6F2]"
+                className={MENU_ROW_CLASS}
               >
                 <ListTree size={14} aria-hidden="true" />
                 <span>Insert Table of Contents</span>
@@ -797,7 +881,7 @@ export function FormattingToolbar({
                   editor?.chain().focus().unsetAllMarks().clearNodes().run();
                   setOpenMenu(null);
                 }}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs font-medium text-[#111110] hover:bg-[#FAF6F2]"
+                className={MENU_ROW_CLASS}
               >
                 <RemoveFormatting size={14} aria-hidden="true" />
                 <span>Clear Formatting</span>
@@ -811,17 +895,15 @@ export function FormattingToolbar({
                     setOpenMenu(null);
                     onOpenPageSetup();
                   }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs font-medium text-[#111110] hover:bg-[#FAF6F2]"
+                  className={MENU_ROW_CLASS}
                 >
                   <Settings2 size={14} aria-hidden="true" />
                   <span>Page Setup…</span>
                 </button>
               )}
 
-              <div className="my-1.5 h-px bg-[#E7E7E4]" />
-              <div className="px-3 py-1 text-[10.5px] font-semibold tracking-wider text-[#3A3A3A]/60 uppercase">
-                Line Spacing
-              </div>
+              <MenuDivider />
+              <div className={MENU_SECTION_LABEL_CLASS}>Line Spacing</div>
               <div className="flex items-center gap-1 px-2 pb-1">
                 {LINE_HEIGHTS.map((lh) => (
                   <button
@@ -835,8 +917,8 @@ export function FormattingToolbar({
                     className={cn(
                       'flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors',
                       state.lineHeight === lh
-                        ? 'bg-[#111110] text-white'
-                        : 'bg-[#FAF6F2] text-[#3A3A3A] hover:bg-[#F3EFEA]',
+                        ? 'bg-[#111827] text-white'
+                        : 'bg-[#f8f9fa] text-[#374151] hover:bg-[#f3f4f6]',
                     )}
                   >
                     {lh}

@@ -39,6 +39,21 @@ export interface ApiClient {
     options?: Omit<RequestOptions, 'method' | 'body'>,
   ): Promise<T>;
   delete<T>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>): Promise<T>;
+  /**
+   * Fetches a binary file (e.g. a server export) with the same bearer-token and
+   * 401-retry handling as `request`, and returns it with the filename taken from
+   * `Content-Disposition` (`filename*=` preferred over `filename=`), or `fallbackFilename`.
+   */
+  requestBlobWithFilename(
+    path: string,
+    fallbackFilename: string,
+    options?: Omit<RequestOptions, 'body' | 'responseType'>,
+  ): Promise<BlobWithFilename>;
+}
+
+export interface BlobWithFilename {
+  blob: Blob;
+  filename: string;
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -124,16 +139,44 @@ async function parseBody<T>(response: Response, responseType: ResponseType): Pro
   }
 }
 
+/** Strips path separators and control characters so a server filename can't escape the download. */
+function sanitizeDownloadFilename(name: string): string {
+  const cleaned = name.replace(/[\\/<>:"|?*\u0000-\u001f\u007f]/g, '_').trim();
+  return cleaned.replace(/^\.+/, '').slice(0, 200);
+}
+
+/**
+ * Reads the download filename from a `Content-Disposition` header.
+ * Prefers RFC 5987 `filename*=UTF-8''...` over plain `filename=`; returns null when absent or unusable.
+ */
+export function parseContentDispositionFilename(header: string | null): string | null {
+  if (!header) return null;
+
+  const extended = /filename\*\s*=\s*([^;]+)/i.exec(header);
+  if (extended?.[1]) {
+    const value = extended[1].trim().replace(/^"(.*)"$/, '$1');
+    const encoded = value.includes("''") ? value.slice(value.indexOf("''") + 2) : value;
+    try {
+      const decoded = sanitizeDownloadFilename(decodeURIComponent(encoded));
+      if (decoded) return decoded;
+    } catch {
+      // Malformed percent-encoding: fall through to plain `filename=`.
+    }
+  }
+
+  const plain = /filename\s*=\s*("((?:[^"\\]|\\.)*)"|[^;]+)/i.exec(header);
+  if (plain) {
+    const raw = plain[2] !== undefined ? plain[2].replace(/\\(.)/g, '$1') : (plain[1] ?? '').trim();
+    const cleaned = sanitizeDownloadFilename(raw);
+    if (cleaned) return cleaned;
+  }
+  return null;
+}
+
 export function createApiClient(getToken: TokenGetter): ApiClient {
-  async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-    const {
-      method = 'GET',
-      body,
-      query,
-      responseType = 'json',
-      signal,
-      timeoutMs = DEFAULT_TIMEOUT_MS,
-    } = options;
+  /** Sends the request (refreshing the token once on 401) and returns the successful response. */
+  async function execute(path: string, options: RequestOptions): Promise<Response> {
+    const { method = 'GET', body, query, signal, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
 
     const url = buildUrl(path, query);
 
@@ -185,7 +228,29 @@ export function createApiClient(getToken: TokenGetter): ApiClient {
       throw new ApiError(kind, message, response.status);
     }
 
-    return parseBody<T>(response, responseType);
+    return response;
+  }
+
+  async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    const response = await execute(path, options);
+    return parseBody<T>(response, options.responseType ?? 'json');
+  }
+
+  async function requestBlobWithFilename(
+    path: string,
+    fallbackFilename: string,
+    options: Omit<RequestOptions, 'body' | 'responseType'> = {},
+  ): Promise<BlobWithFilename> {
+    const response = await execute(path, options);
+    const filename =
+      parseContentDispositionFilename(response.headers.get('content-disposition')) ??
+      fallbackFilename;
+    try {
+      return { blob: await response.blob(), filename };
+    } catch {
+      if (options.signal?.aborted) throw new ApiError('aborted', defaultMessageFor('aborted'));
+      throw new ApiError('network', defaultMessageFor('network'));
+    }
   }
 
   return {
@@ -195,5 +260,6 @@ export function createApiClient(getToken: TokenGetter): ApiClient {
     patch: (path, body, options) => request(path, { ...options, method: 'PATCH', body }),
     put: (path, body, options) => request(path, { ...options, method: 'PUT', body }),
     delete: (path, options) => request(path, { ...options, method: 'DELETE' }),
+    requestBlobWithFilename,
   };
 }

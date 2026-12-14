@@ -18,6 +18,7 @@ import com.app.refirm.templates.controller.dto.DraftHealthReportDTO;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.CounselCitationInput;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PinPrecedentRequest;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PinPrecedentResponse;
+import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PinnedPrecedentDTO;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.PrecedentSearchHitDTO;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.RecommendedPrecedentDTO;
 import com.app.refirm.templates.controller.dto.PrecedentWeaveDTOs.WeaveMode;
@@ -816,6 +817,92 @@ class PrecedentWeaveAndSearchTest {
         assertTrue(res.unverifiedAuthoritiesFlagged().isEmpty());
         assertTrue(res.cleanedText().contains("(2024) SCC OnLine SC 5"));
         assertTrue(res.cleanedText().contains("[2024] INSC 5"));
+    }
+
+    @Test
+    @DisplayName("12. Pinned list: hydrates SC_VERIFIED from the index and COUNSEL_SUPPLIED from the ratio map, with draft flags, zero LLM")
+    void pinnedListHydratesVerifiedAndCounselWithDraftFlags() throws Exception {
+        String counselId = PrecedentWorkspaceSearchAndRecommendService.buildCounselAuthorityId(
+                "Harpreet Singh v. State of Punjab", "2025 LiveLaw (PH) 118");
+        workspace.setLatestDraftingContext(new DraftingContext(
+                "Bail u/s 482 BNSS", null, List.of(new StatutePin("BNSS", "482", "Anticipatory Bail")), null,
+                List.of(), null, null, null, Map.of(counselId, "Custodial interrogation unnecessary where recovery is complete.")));
+
+        PrecedentIndexRecord sibbia = buildScRecord("sc_sibbia", "Gurbaksh Singh Sibbia v. State of Punjab",
+                "(1980) 2 SCC 565", List.of("1980 INSC 68"), "CLAIMANT_PETITIONER", "Discretion must not be fettered.");
+        when(precedentIndexRepository.findByAuthorityIds(List.of("sc_sibbia", "sc_gone")))
+                .thenReturn(List.of(sibbia));
+        when(savedAuthorityRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtDesc(workspaceId, clerkUserId))
+                .thenReturn(List.of(
+                        new WorkspaceSavedAuthority(workspaceId, clerkUserId, counselId,
+                                "Harpreet Singh v. State of Punjab", "2025 LiveLaw (PH) 118"),
+                        new WorkspaceSavedAuthority(workspaceId, clerkUserId, "sc_sibbia", "stale title", "stale"),
+                        new WorkspaceSavedAuthority(workspaceId, clerkUserId, "sc_gone", "Removed v. Index", "2001 X 1")));
+
+        WorkspaceDraft draft = buildDraftWithBlocks("1. Grounds text.", "PRAYER: Grant bail.", List.of(counselId), "plan");
+        draft.setVerificationReport(new DraftVerificationReport(
+                0, List.of(), 0, List.of(), List.of("sc_sibbia"), List.of(), Instant.now(),
+                List.of(), List.of(), "plan", List.of(counselId)));
+        when(draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserId(draftId, workspaceId, clerkUserId))
+                .thenReturn(Optional.of(draft));
+
+        List<PinnedPrecedentDTO> pinned = searchAndRecommendService.listPinned(workspaceId, draftId, clerkUserId);
+        assertEquals(3, pinned.size());
+
+        PinnedPrecedentDTO counsel = pinned.get(0);
+        assertEquals(counselId, counsel.id());
+        assertEquals("COUNSEL_SUPPLIED", counsel.sourceType());
+        assertEquals("2025 LiveLaw (PH) 118", counsel.reportedCitation());
+        assertNull(counsel.neutralCitation());
+        assertEquals("Custodial interrogation unnecessary where recovery is complete.", counsel.oneLineRatio());
+        assertTrue(counsel.readyToWeave());
+        assertFalse(counsel.alreadyCitedInDraft());
+
+        PinnedPrecedentDTO sc = pinned.get(1);
+        assertEquals("SC_VERIFIED", sc.sourceType());
+        assertEquals("Gurbaksh Singh Sibbia v. State of Punjab", sc.caseTitle());
+        assertEquals("1980 INSC 68", sc.neutralCitation());
+        assertEquals("(1980) 2 SCC 565", sc.reportedCitation());
+        assertTrue(sc.alreadyCitedInDraft());
+        assertFalse(sc.readyToWeave());
+
+        assertEquals("SAVED_UNRESOLVED", pinned.get(2).sourceType());
+
+        // Same contract through the controller alias; no draftId means no draft lookup and false flags.
+        mockMvc.perform(get("/api/v1.0/workspaces/" + workspaceId + "/precedents/pinned"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].sourceType").value("COUNSEL_SUPPLIED"))
+                .andExpect(jsonPath("$[0].readyToWeave").value(false))
+                .andExpect(jsonPath("$[1].alreadyCitedInDraft").value(false));
+        verifyNoInteractions(conversationClient, reasoningClient);
+        verify(savedAuthorityRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("13. Pinned list: 401 unauthenticated, 403 spoofed header, 404 for a draft outside the workspace or a foreign workspace")
+    void pinnedListEnforcesOwnershipAndDraftScope() throws Exception {
+        UUID foreignDraft = UUID.randomUUID();
+        when(draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserId(foreignDraft, workspaceId, clerkUserId))
+                .thenReturn(Optional.empty());
+        UUID foreignWorkspace = UUID.randomUUID();
+        when(workspaceRepository.findByWorkspaceIdAndClerkUserId(foreignWorkspace, clerkUserId))
+                .thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/workspaces/" + workspaceId + "/precedents/pinned")
+                        .param("draftId", foreignDraft.toString()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/workspaces/" + foreignWorkspace + "/precedents/pinned"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/workspaces/" + workspaceId + "/precedents/pinned")
+                        .header("X-Clerk-User-Id", "victim_user"))
+                .andExpect(status().isForbidden());
+
+        SecurityContextHolder.clearContext();
+        mockMvc.perform(get("/api/workspaces/" + workspaceId + "/precedents/pinned"))
+                .andExpect(status().isUnauthorized());
+
+        verify(savedAuthorityRepository, never()).findByWorkspaceIdAndClerkUserIdOrderByCreatedAtDesc(any(), any());
     }
 
     private static void authenticateAs(String userId) {

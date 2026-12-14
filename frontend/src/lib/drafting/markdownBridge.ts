@@ -1,86 +1,101 @@
 import { marked } from 'marked';
 import TurndownService from 'turndown';
 
-const turndown = new TurndownService({
+const BASE_TURNDOWN_OPTIONS: TurndownService.Options = {
   headingStyle: 'atx',
   bulletListMarker: '-',
   codeBlockStyle: 'fenced',
-});
+};
 
-// Preserve table structure cleanly in Markdown exports when possible.
-turndown.addRule('tableCellSpacing', {
-  filter: ['th', 'td'],
-  replacement(content) {
-    return ` ${content.replace(/\n+/g, ' ').trim()} |`;
-  },
-});
+/**
+ * Creates a Turndown instance with the shared legal-editor rules (tables, page breaks,
+ * TOC, cause title, smart variables). `options` override the base Turndown options.
+ */
+export function createLegalTurndownService(options: TurndownService.Options = {}): TurndownService {
+  const service = new TurndownService({ ...BASE_TURNDOWN_OPTIONS, ...options });
+  registerLegalRules(service);
+  return service;
+}
 
-turndown.addRule('tableRow', {
-  filter: 'tr',
-  replacement(content, node) {
-    const row = `|${content}\n`;
-    const isHeader =
-      node.parentNode?.nodeName === 'THEAD' ||
-      (node.parentNode?.firstChild === node &&
-        Array.from(node.childNodes).some((c) => c.nodeName === 'TH'));
-    if (isHeader) {
-      const cols = Array.from(node.childNodes).filter(
-        (c) => c.nodeName === 'TH' || c.nodeName === 'TD',
-      ).length;
-      const divider = cols > 0 ? `|${' --- |'.repeat(cols)}\n` : '';
-      return row + divider;
-    }
-    return row;
-  },
-});
+function registerLegalRules(turndown: TurndownService): void {
+  // Preserve table structure cleanly in Markdown exports when possible.
+  turndown.addRule('tableCellSpacing', {
+    filter: ['th', 'td'],
+    replacement(content) {
+      return ` ${content.replace(/\n+/g, ' ').trim()} |`;
+    },
+  });
 
-turndown.addRule('tableBlock', {
-  filter: 'table',
-  replacement(content) {
-    return `\n\n${content.trim()}\n\n`;
-  },
-});
+  turndown.addRule('tableRow', {
+    filter: 'tr',
+    replacement(content, node) {
+      const row = `|${content}\n`;
+      const isHeader =
+        node.parentNode?.nodeName === 'THEAD' ||
+        (node.parentNode?.firstChild === node &&
+          Array.from(node.childNodes).some((c) => c.nodeName === 'TH'));
+      if (isHeader) {
+        const cols = Array.from(node.childNodes).filter(
+          (c) => c.nodeName === 'TH' || c.nodeName === 'TD',
+        ).length;
+        const divider = cols > 0 ? `|${' --- |'.repeat(cols)}\n` : '';
+        return row + divider;
+      }
+      return row;
+    },
+  });
 
-turndown.addRule('pageBreakBlock', {
-  filter: (node) => node.nodeName === 'DIV' && node.getAttribute('data-type') === 'page-break',
-  replacement() {
-    return '\n\n---\n\n';
-  },
-});
+  turndown.addRule('tableBlock', {
+    filter: 'table',
+    replacement(content) {
+      return `\n\n${content.trim()}\n\n`;
+    },
+  });
 
-turndown.addRule('tocBlock', {
-  filter: (node) =>
-    node.nodeName === 'DIV' && node.getAttribute('data-type') === 'table-of-contents-block',
-  replacement() {
-    return '\n\n[Table of Contents]\n\n';
-  },
-});
+  turndown.addRule('pageBreakBlock', {
+    filter: (node) => node.nodeName === 'DIV' && node.getAttribute('data-type') === 'page-break',
+    replacement() {
+      return '\n\n---\n\n';
+    },
+  });
 
-turndown.addRule('causeTitleBlock', {
-  filter: (node) => node.nodeName === 'DIV' && node.getAttribute('data-type') === 'cause-title',
-  replacement(_content, node) {
-    const el = node as HTMLElement;
-    const lines = [
-      el.dataset.courtName,
-      el.dataset.jurisdiction,
-      el.dataset.caseNumber,
-      'IN THE MATTER OF:',
-      el.dataset.petitionerName &&
-        `${el.dataset.petitionerName} (${el.dataset.petitionerDetails ?? ''}) ... ${el.dataset.petitionerRole ?? 'PETITIONER'}`,
-      'VERSUS',
-      el.dataset.respondentName &&
-        `${el.dataset.respondentName} (${el.dataset.respondentDetails ?? ''}) ... ${el.dataset.respondentRole ?? 'RESPONDENT'}`,
-    ].filter(Boolean);
-    return `\n\n${lines.join('\n\n')}\n\n`;
-  },
-});
+  turndown.addRule('tocBlock', {
+    filter: (node) =>
+      node.nodeName === 'DIV' && node.getAttribute('data-type') === 'table-of-contents-block',
+    replacement() {
+      return '\n\n[Table of Contents]\n\n';
+    },
+  });
 
-turndown.addRule('smartVariableInline', {
-  filter: (node) => node.nodeName === 'SPAN' && node.getAttribute('data-type') === 'smart-variable',
-  replacement(content) {
-    return content;
-  },
-});
+  turndown.addRule('causeTitleBlock', {
+    filter: (node) => node.nodeName === 'DIV' && node.getAttribute('data-type') === 'cause-title',
+    replacement(_content, node) {
+      const el = node as HTMLElement;
+      const lines = [
+        el.dataset.courtName,
+        el.dataset.jurisdiction,
+        el.dataset.caseNumber,
+        'IN THE MATTER OF:',
+        el.dataset.petitionerName &&
+          `${el.dataset.petitionerName} (${el.dataset.petitionerDetails ?? ''}) ... ${el.dataset.petitionerRole ?? 'PETITIONER'}`,
+        'VERSUS',
+        el.dataset.respondentName &&
+          `${el.dataset.respondentName} (${el.dataset.respondentDetails ?? ''}) ... ${el.dataset.respondentRole ?? 'RESPONDENT'}`,
+      ].filter(Boolean);
+      return `\n\n${lines.join('\n\n')}\n\n`;
+    },
+  });
+
+  turndown.addRule('smartVariableInline', {
+    filter: (node) =>
+      node.nodeName === 'SPAN' && node.getAttribute('data-type') === 'smart-variable',
+    replacement(content) {
+      return content;
+    },
+  });
+}
+
+const turndown = createLegalTurndownService();
 
 /** Counts words from plain text cleanly across English and Devanagari text. */
 export function countWords(text: string): number {
@@ -102,10 +117,14 @@ function stripUnsafeHtml(html: string): string {
  * Converts backend template Markdown into clean HTML for the Tiptap v3 editor.
  * Preserves headings, lists, tables, emphasis, and [FILL: ...] / [AI DRAFT BLOCK: ...] cues.
  */
-export function markdownToEditorHtml(markdown: string): string {
+export function markdownToEditorHtml(markdown: string, options: { breaks?: boolean } = {}): string {
   const source = markdown.trim();
   if (!source) return '<p></p>';
-  const rendered = marked.parse(source, { gfm: true, breaks: false, async: false });
+  const rendered = marked.parse(source, {
+    gfm: true,
+    breaks: options.breaks ?? false,
+    async: false,
+  });
   return stripUnsafeHtml(typeof rendered === 'string' ? rendered : '<p></p>');
 }
 

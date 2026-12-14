@@ -62,6 +62,8 @@ interface InspectorPaneProps {
   /** Called with the raw response after an argument-sheet citation change. */
   onArgumentMutated?: (result: Record<string, unknown>) => void;
   onParticularSelect?: (key: string) => void;
+  /** When true, shows only the Statutes view (omits redundant Particulars/Cited/Relevant sub-tabs). */
+  statutesOnly?: boolean;
 }
 
 /** Authorities, statutes and particulars backing a draft or argument sheet. */
@@ -73,6 +75,7 @@ export function InspectorPane({
   onDraftMutated,
   onArgumentMutated,
   onParticularSelect,
+  statutesOnly = false,
 }: InspectorPaneProps) {
   const client = useApiClient();
   const showToast = useToast();
@@ -92,7 +95,9 @@ export function InspectorPane({
   const data =
     override && override.source === resource.data ? override.data : (resource.data ?? null);
 
-  const [tab, setTab] = useState<InspectorTab>(isArgument ? 'CITED' : 'PARTICULARS');
+  const [tab, setTab] = useState<InspectorTab>(
+    statutesOnly ? 'STATUTES' : isArgument ? 'CITED' : 'PARTICULARS',
+  );
   const [busy, setBusy] = useState(false);
   const [drawer, setDrawer] = useState<DrawerEntry | null>(null);
   const [statute, setStatute] = useState<StatuteProvision | null>(null);
@@ -177,44 +182,48 @@ export function InspectorPane({
   ];
 
   return (
-    <aside className="flex flex-col bg-white" aria-label="Inspector" aria-busy={busy}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3 text-xs text-gray-500">
-        <div>
-          {counts ? (
-            <>
-              <strong className="font-semibold text-gray-900">
-                {counts.citedAuthoritiesCount} authorit
-                {counts.citedAuthoritiesCount === 1 ? 'y' : 'ies'} cited
-              </strong>{' '}
-              · {counts.statutesCount} statute{counts.statutesCount === 1 ? '' : 's'}
-            </>
-          ) : (
-            <span>Loading…</span>
-          )}
-        </div>
-        {!isArgument && counts && counts.missingParticularsCount > 0 && (
-          <Badge variant="warning">{counts.missingParticularsCount} missing</Badge>
-        )}
-      </div>
-
-      <div className="border-b border-gray-100 px-4 py-2.5">
-        <TabList label="Inspector sections" className="w-full">
-          {tabs.map((item) => (
-            <Tab
-              key={item.id}
-              selected={tab === item.id}
-              className="flex-1 text-xs"
-              onClick={() => setTab(item.id)}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-              {item.count !== undefined && (
-                <span className="text-xs text-gray-500">{item.count}</span>
+    <aside className="flex flex-col bg-white" aria-label={statutesOnly ? 'Pinned statutes' : 'Inspector'} aria-busy={busy}>
+      {!statutesOnly && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3 text-xs text-gray-500">
+            <div>
+              {counts ? (
+                <>
+                  <strong className="font-semibold text-gray-900">
+                    {counts.citedAuthoritiesCount} authorit
+                    {counts.citedAuthoritiesCount === 1 ? 'y' : 'ies'} cited
+                  </strong>{' '}
+                  · {counts.statutesCount} statute{counts.statutesCount === 1 ? '' : 's'}
+                </>
+              ) : (
+                <span>Loading…</span>
               )}
-            </Tab>
-          ))}
-        </TabList>
-      </div>
+            </div>
+            {!isArgument && counts && counts.missingParticularsCount > 0 && (
+              <Badge variant="warning">{counts.missingParticularsCount} missing</Badge>
+            )}
+          </div>
+
+          <div className="border-b border-gray-100 px-4 py-2.5">
+            <TabList label="Inspector sections" className="w-full">
+              {tabs.map((item) => (
+                <Tab
+                  key={item.id}
+                  selected={tab === item.id}
+                  className="flex-1 text-xs"
+                  onClick={() => setTab(item.id)}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                  {item.count !== undefined && (
+                    <span className="text-xs text-gray-500">{item.count}</span>
+                  )}
+                </Tab>
+              ))}
+            </TabList>
+          </div>
+        </>
+      )}
 
       {resource.loading && !data ? (
         <StateView kind="loading" compact title="Loading inspector…" />

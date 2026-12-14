@@ -9,6 +9,8 @@ export interface DropdownMenuItem {
   className?: string;
   /** Marks the currently selected value. */
   selected?: boolean;
+  /** Renders a 1px hairline divider above this item. */
+  separatorBefore?: boolean;
 }
 
 interface DropdownMenuProps {
@@ -104,7 +106,16 @@ export function DropdownMenu({
             }
           }}
         >
-          {items.map((item) => (
+          {items.flatMap((item) => [
+            ...(item.separatorBefore
+              ? [
+                  <li
+                    key={`${item.key}__separator`}
+                    role="separator"
+                    className="my-1 h-px bg-[#e5e7eb]"
+                  />,
+                ]
+              : []),
             <li key={item.key} role="none">
               <button
                 type="button"
@@ -121,8 +132,8 @@ export function DropdownMenu({
               >
                 {item.label}
               </button>
-            </li>
-          ))}
+            </li>,
+          ])}
         </ul>
       )}
     </div>

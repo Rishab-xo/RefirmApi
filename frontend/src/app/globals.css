@@ -25,7 +25,8 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* Type scale (rem). Use ONLY these font sizes. */
+  /* Type scale (rem). Use ONLY these font sizes.
+     The court document canvas is sized in pt (editor-canvas.css) and is not affected. */
   --text-xs: 0.75rem; /* 12px — badges, meta */
   --text-sm: 0.8125rem; /* 13px — secondary text, buttons-sm */
   --text-base: 0.875rem; /* 14px — body in app screens */
@@ -498,9 +499,9 @@
   .rio-blink-overlay {
     animation: rio-blink-overlay 5.5s step-end infinite;
   }
-}
 
-.group:hover .rio-blink-happy {
-  animation: none;
-  opacity: 1;
+  .group:hover .rio-blink-happy {
+    animation: none;
+    opacity: 1;
+  }
 }

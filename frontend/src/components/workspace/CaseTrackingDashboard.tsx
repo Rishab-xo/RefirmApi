@@ -480,7 +480,7 @@ export function CaseTrackingDashboard({
                   <button
                     type="button"
                     onClick={onCreateMatter}
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-4 py-2 text-[13px] font-medium text-[#111110] shadow-xs backdrop-blur-md transition-colors hover:bg-white"
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-4 py-2 text-sm font-medium text-[#111110] shadow-xs backdrop-blur-md transition-colors hover:bg-white"
                   >
                     <Plus size={14} aria-hidden="true" />
                     <span>New matter</span>
@@ -488,7 +488,7 @@ export function CaseTrackingDashboard({
                   <button
                     type="button"
                     onClick={() => openTrackModal()}
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#111110] px-4 py-2 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-[#232323]"
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#111110] px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#232323]"
                   >
                     <Plus size={14} aria-hidden="true" />
                     <span>Track CNR Case</span>
@@ -501,7 +501,7 @@ export function CaseTrackingDashboard({
                     aria-label={calendarOpen ? 'Close Court Calendar' : 'Open Court Calendar'}
                     title={calendarOpen ? 'Close Court Calendar' : 'Open Court Calendar'}
                     className={cn(
-                      'relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-medium shadow-xs backdrop-blur-md transition-colors',
+                      'relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium shadow-xs backdrop-blur-md transition-colors',
                       calendarOpen
                         ? 'border-[#963417]/25 bg-[#FBE4D6]/85 text-[#963417] hover:bg-[#FBE4D6]'
                         : 'border-white/90 bg-white/75 text-[#111110] hover:bg-white',
@@ -581,7 +581,7 @@ export function CaseTrackingDashboard({
                         aria-selected={active}
                         onClick={() => setActiveTab(tab.id)}
                         className={cn(
-                          'cursor-pointer border-b-2 pb-3 text-[13px] font-medium whitespace-nowrap transition-colors',
+                          'cursor-pointer border-b-2 pb-3 text-sm font-medium whitespace-nowrap transition-colors',
                           active
                             ? 'border-[#D94E24] font-semibold text-[#111110]'
                             : 'border-transparent text-[#3A3A3A]/70 hover:text-[#111110]',
@@ -598,7 +598,7 @@ export function CaseTrackingDashboard({
                     <button
                       type="button"
                       onClick={() => setSelectedDayKey(null)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#FBE4D6]/85 px-2.5 py-1 text-[11px] font-semibold text-[#963417]"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#FBE4D6]/85 px-2.5 py-1 text-xs font-semibold text-[#963417]"
                     >
                       <span>Date: {selectedDayKey}</span>
                       <X size={11} aria-hidden="true" />
@@ -612,7 +612,7 @@ export function CaseTrackingDashboard({
                       aria-haspopup="menu"
                       aria-expanded={sortMenuOpen}
                       onClick={() => setSortMenuOpen((open) => !open)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/85 bg-white/75 px-3.5 py-1.5 text-[13px] font-medium text-[#111110] shadow-xs transition-all hover:bg-white"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/85 bg-white/75 px-3.5 py-1.5 text-sm font-medium text-[#111110] shadow-xs transition-all hover:bg-white"
                     >
                       <span className="text-[#3A3A3A]/70">Sort by:</span>
                       <span className="font-semibold">{currentSortLabel}</span>
@@ -645,7 +645,7 @@ export function CaseTrackingDashboard({
                                 setSortMenuOpen(false);
                               }}
                               className={cn(
-                                'flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] transition-colors',
+                                'flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors',
                                 selected
                                   ? 'bg-[#FBE4D6]/80 font-semibold text-[#963417]'
                                   : 'font-medium text-[#111110] hover:bg-white',
@@ -747,7 +747,7 @@ export function CaseTrackingDashboard({
                   <div className="hidden md:block">
                     <table className="w-full table-fixed border-collapse text-left text-sm">
                       <thead>
-                        <tr className="border-b border-[#111110]/6 text-[11.5px] font-medium text-[#3A3A3A]/65">
+                        <tr className="border-b border-[#111110]/6 text-xs font-medium text-[#3A3A3A]/65">
                           <th className="w-[38%] py-3 pr-3 pl-5">Matter / Case &amp; CNR</th>
                           <th className="w-[15%] px-3 py-3">Case Type</th>
                           <th className="w-[18%] px-3 py-3">Hearing Date</th>
@@ -782,17 +782,17 @@ export function CaseTrackingDashboard({
                                   </div>
                                   <div className="mt-1 flex flex-wrap items-center gap-2">
                                     {row.cnr ? (
-                                      <span className="rounded-md bg-[#F3F2EF] px-2 py-0.5 font-mono text-[11px] font-medium text-[#232323]">
+                                      <span className="rounded-md bg-[#F3F2EF] px-2 py-0.5 font-mono text-xs font-medium text-[#232323]">
                                         {row.cnr}
                                       </span>
                                     ) : (
-                                      <span className="text-[11px] font-medium text-[#963417]">
+                                      <span className="text-xs font-medium text-[#963417]">
                                         No CNR linked
                                       </span>
                                     )}
                                     {row.courtName && (
                                       <span
-                                        className="truncate text-[11.5px] text-[#3A3A3A]/65"
+                                        className="truncate text-xs text-[#3A3A3A]/65"
                                         title={row.courtName}
                                       >
                                         {row.courtName}
@@ -817,7 +817,7 @@ export function CaseTrackingDashboard({
                                     </span>
                                     <span
                                       className={cn(
-                                        'text-[10.5px] font-medium',
+                                        'text-[11.5px] font-medium',
                                         row.hearingTiming === 'future'
                                           ? 'text-[#963417]'
                                           : 'text-[#9A4A0B]',
@@ -837,7 +837,7 @@ export function CaseTrackingDashboard({
                                 <span
                                   title={row.caseStatus}
                                   className={cn(
-                                    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap',
+                                    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
                                     row.statusTone === 'upcoming'
                                       ? 'bg-[#FBE4D6] text-[#963417]'
                                       : row.statusTone === 'stale'
@@ -974,7 +974,7 @@ export function CaseTrackingDashboard({
                               <span
                                 title={row.caseStatus}
                                 className={cn(
-                                  'rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap',
+                                  'rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
                                   row.statusTone === 'upcoming'
                                     ? 'bg-[#FBE4D6] text-[#963417]'
                                     : row.statusTone === 'stale'
@@ -1002,7 +1002,7 @@ export function CaseTrackingDashboard({
                           </div>
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#3A3A3A]/75">
                             {row.cnr ? (
-                              <span className="rounded bg-[#F3F2EF] px-2 py-0.5 font-mono text-[11px] text-[#232323]">
+                              <span className="rounded bg-[#F3F2EF] px-2 py-0.5 font-mono text-xs text-[#232323]">
                                 {row.cnr}
                               </span>
                             ) : (
@@ -1049,7 +1049,7 @@ export function CaseTrackingDashboard({
                             <span
                               title={row.caseStatus}
                               className={cn(
-                                'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap',
+                                'shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
                                 row.statusTone === 'upcoming'
                                   ? 'bg-[#FBE4D6] text-[#963417]'
                                   : row.statusTone === 'stale'
@@ -1064,7 +1064,7 @@ export function CaseTrackingDashboard({
                           </div>
                           <div className="flex flex-wrap items-center gap-2 text-xs text-[#3A3A3A]/75">
                             {row.cnr ? (
-                              <span className="rounded bg-[#F3F2EF] px-2 py-0.5 font-mono text-[11px] font-medium text-[#232323]">
+                              <span className="rounded bg-[#F3F2EF] px-2 py-0.5 font-mono text-xs font-medium text-[#232323]">
                                 {row.cnr}
                               </span>
                             ) : (
@@ -1182,7 +1182,7 @@ export function CaseTrackingDashboard({
                 </div>
 
                 {/* Weekday Headings */}
-                <div className="mb-1.5 grid grid-cols-7 text-center text-[11px] font-medium text-[#3A3A3A]/60">
+                <div className="mb-1.5 grid grid-cols-7 text-center text-xs font-medium text-[#3A3A3A]/60">
                   {WEEKDAYS.map((day) => (
                     <span key={day}>{day}</span>
                   ))}
@@ -1247,7 +1247,7 @@ export function CaseTrackingDashboard({
                           setSelectedDayKey(null);
                           setActiveTab('upcoming');
                         }}
-                        className="inline-flex cursor-pointer items-center gap-0.5 text-[11.5px] font-medium text-[#3A3A3A]/75 hover:text-[#963417]"
+                        className="inline-flex cursor-pointer items-center gap-0.5 text-xs font-medium text-[#3A3A3A]/75 hover:text-[#963417]"
                       >
                         <span>View All</span>
                         <ArrowRight size={11} aria-hidden="true" />
@@ -1271,7 +1271,7 @@ export function CaseTrackingDashboard({
                               idx === 0 ? 'bg-[#D94E24]' : 'bg-[#B5ADA5]',
                             )}
                           />
-                          <span className="w-[74px] shrink-0 text-[11px] font-medium text-[#3A3A3A]/75">
+                          <span className="w-[74px] shrink-0 text-xs font-medium text-[#3A3A3A]/75">
                             {item.parsedHearingDate
                               ? formatFullDateWithYear(item.parsedHearingDate)
                               : '—'}
@@ -1280,7 +1280,7 @@ export function CaseTrackingDashboard({
                             <div className="truncate text-xs font-semibold text-[#111110] group-hover:text-[#963417]">
                               {item.caseTitle}
                             </div>
-                            <div className="truncate text-[11px] text-[#3A3A3A]/65">
+                            <div className="truncate text-xs text-[#3A3A3A]/65">
                               {item.courtName || item.caseStatus}
                             </div>
                           </div>
@@ -1296,7 +1296,7 @@ export function CaseTrackingDashboard({
                             ? 'No upcoming hearings on this date'
                             : 'No upcoming hearings'}
                       </p>
-                      <p className="mt-1 text-[11px] leading-relaxed text-[#3A3A3A]/70">
+                      <p className="mt-1 text-xs leading-relaxed text-[#3A3A3A]/70">
                         {tabCounts.totalLinked === 0
                           ? 'Link a 16-character eCourts CNR to populate your court calendar.'
                           : 'Your tracked cases have no future hearing dates on record. Refresh a case to check eCourts for updates.'}
@@ -1366,12 +1366,12 @@ function CaseSpotlightCard({
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-medium text-[#3A3A3A]/70">{dateLabel}</span>
               {isFuture && row.parsedHearingDate && (
-                <span className="rounded-full bg-[#FBE4D6] px-2 py-0.5 text-[10.5px] font-semibold text-[#963417]">
+                <span className="rounded-full bg-[#FBE4D6] px-2 py-0.5 text-[11.5px] font-semibold text-[#963417]">
                   {formatCountdown(row.parsedHearingDate, today)}
                 </span>
               )}
               {isPast && (
-                <span className="rounded-full border border-[#E6B87A]/40 bg-[#FBEAD2] px-2 py-0.5 text-[10.5px] font-semibold text-[#9A4A0B]">
+                <span className="rounded-full border border-[#E6B87A]/40 bg-[#FBEAD2] px-2 py-0.5 text-[11.5px] font-semibold text-[#9A4A0B]">
                   Outdated · Sync needed
                 </span>
               )}
@@ -1398,7 +1398,7 @@ function CaseSpotlightCard({
             {row.caseTitle}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md bg-[#FBE4D6]/85 px-2 py-0.5 text-[11px] font-medium text-[#963417]">
+            <span className="rounded-md bg-[#FBE4D6]/85 px-2 py-0.5 text-xs font-medium text-[#963417]">
               {row.caseType}
             </span>
             {row.cnr && (
@@ -1406,7 +1406,7 @@ function CaseSpotlightCard({
                 {row.cnr}
               </span>
             )}
-            <span className="text-[11px] text-[#3A3A3A]/65">
+            <span className="text-xs text-[#3A3A3A]/65">
               {formatSyncedLabel(row.lastSyncedAt)}
             </span>
           </div>
@@ -1480,7 +1480,7 @@ function CaseSpotlightCard({
           {/* Stage 1: Linked */}
           <div className="relative flex flex-col items-center text-center">
             {currentStageIndex > 1 ? (
-              <span className="flex h-5 w-5 items-center justify-center rounded-full border border-[#D94E24] bg-[#D94E24] text-[10px] font-bold text-white">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full border border-[#D94E24] bg-[#D94E24] text-[11px] font-bold text-white">
                 ✓
               </span>
             ) : (
@@ -1489,7 +1489,7 @@ function CaseSpotlightCard({
               </span>
             )}
             <span className="mt-1.5 text-xs font-semibold text-[#111110]">Linked</span>
-            <span className="mt-0.5 text-[11px] text-[#3A3A3A]/65">
+            <span className="mt-0.5 text-xs text-[#3A3A3A]/65">
               {row.isLinked ? row.cnr || 'Matter tracked' : 'Awaiting CNR'}
             </span>
           </div>
@@ -1497,7 +1497,7 @@ function CaseSpotlightCard({
           {/* Stage 2: Active Stage (Ringed Active Dot, never checkmark while active) */}
           <div className="relative flex min-w-0 flex-col items-center text-center">
             {currentStageIndex > 2 ? (
-              <span className="flex h-5 w-5 items-center justify-center rounded-full border border-[#D94E24] bg-[#D94E24] text-[10px] font-bold text-white">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full border border-[#D94E24] bg-[#D94E24] text-[11px] font-bold text-white">
                 ✓
               </span>
             ) : currentStageIndex === 2 ? (
@@ -1516,7 +1516,7 @@ function CaseSpotlightCard({
             >
               {row.isLinked ? row.caseStatus : 'Active Stage'}
             </span>
-            <span className="mt-0.5 text-[11px] text-[#3A3A3A]/65">
+            <span className="mt-0.5 text-xs text-[#3A3A3A]/65">
               {row.parsedHearingDate
                 ? formatFullDateWithYear(row.parsedHearingDate)
                 : 'No hearing date'}
@@ -1526,7 +1526,7 @@ function CaseSpotlightCard({
           {/* Stage 3: Disposed */}
           <div className="relative flex flex-col items-center text-center">
             {currentStageIndex >= 3 ? (
-              <span className="flex h-5 w-5 items-center justify-center rounded-full border border-[#D94E24] bg-[#D94E24] text-[10px] font-bold text-white">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full border border-[#D94E24] bg-[#D94E24] text-[11px] font-bold text-white">
                 ✓
               </span>
             ) : (
@@ -1540,7 +1540,7 @@ function CaseSpotlightCard({
             >
               Disposed
             </span>
-            <span className="mt-0.5 text-[11px] text-[#3A3A3A]/65">Final resolution</span>
+            <span className="mt-0.5 text-xs text-[#3A3A3A]/65">Final resolution</span>
           </div>
         </div>
       </div>

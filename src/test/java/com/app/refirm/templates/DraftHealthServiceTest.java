@@ -378,6 +378,20 @@ class DraftHealthServiceTest {
     }
 
     @Test
+    @DisplayName("MISSING_PARTICULARS remediation is advocate-facing UI copy, not an API route")
+    void missingParticularsRemediationUsesUiWording() {
+        DraftHealthReportDTO report = evaluateAuditDraft("", "const_art226_writ_petition_mandamus",
+                Map.of(), List.of(), "Writ petition. [FILL: date of representation]");
+        String remediation = report.checks().stream()
+                .filter(c -> "MISSING_PARTICULARS".equals(c.code()))
+                .map(DraftHealthReportDTO.DraftHealthIssue::remediation)
+                .findFirst()
+                .orElseThrow();
+        assertEquals("Fill missing fields in the Fields tab and resolve any [FILL: ...] placeholders in the draft before court export.", remediation);
+        assertFalse(remediation.contains("PATCH"));
+    }
+
+    @Test
     @DisplayName("Audit P1#5: GST s.107 free-text date only WARNs; SCN service date is never read as order communication")
     void gstLimitationFreeTextFallbackIsWarningOnly() {
         DraftHealthReportDTO freeText = evaluateAuditDraft("", "tax_gst_sec107_first_appeal", Map.of(), List.of(),
