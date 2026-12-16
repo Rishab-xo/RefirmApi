@@ -24,15 +24,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.beans.factory.annotation.Autowired   ;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.web.server.ResponseStatusException;
 import com.app.refirm.workspace.util.JsonFenceSanitizer;
 
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
@@ -59,6 +63,7 @@ public class ArgumentPrepService {
     private final WorkspacePageSearchService pageSearchService;
     private final WorkspaceContextNoteRepository contextNoteRepository;
     private final DomainStatuteFilter domainStatuteFilter;
+    private final TransactionOperations transactionOperations;
 
     @Autowired
     public ArgumentPrepService(
@@ -74,7 +79,8 @@ public class ArgumentPrepService {
             @Autowired(required = false) DocumentIntegrityPromptFormatter integrityFormatter,
             @Autowired(required = false) WorkspacePageSearchService pageSearchService,
             @Autowired(required = false) WorkspaceContextNoteRepository contextNoteRepository,
-            @Autowired(required = false) DomainStatuteFilter domainStatuteFilter
+            @Autowired(required = false) DomainStatuteFilter domainStatuteFilter,
+            @Autowired(required = false) TransactionOperations transactionOperations
     ) {
         this.workspaceRepository = workspaceRepository;
         this.documentRepository = documentRepository;
@@ -89,6 +95,28 @@ public class ArgumentPrepService {
         this.pageSearchService = pageSearchService;
         this.contextNoteRepository = contextNoteRepository;
         this.domainStatuteFilter = domainStatuteFilter != null ? domainStatuteFilter : new DomainStatuteFilter();
+        this.transactionOperations = transactionOperations;
+    }
+
+    public ArgumentPrepService(
+            LegalWorkspaceRepository workspaceRepository,
+            WorkspaceDocumentRepository documentRepository,
+            WorkspaceArgumentSheetRepository argumentSheetRepository,
+            PrecedentAuthorityProvider precedentProvider,
+            AuthorityFirewallSanitizer firewallSanitizer,
+            ArgumentMarkdownRenderer markdownRenderer,
+            ChatClient chatClient,
+            ObjectMapper objectMapper,
+            LegalRetrievalService legalRetrievalService,
+            DocumentIntegrityPromptFormatter integrityFormatter,
+            WorkspacePageSearchService pageSearchService,
+            WorkspaceContextNoteRepository contextNoteRepository,
+            DomainStatuteFilter domainStatuteFilter
+    ) {
+        this(workspaceRepository, documentRepository, argumentSheetRepository,
+                precedentProvider, firewallSanitizer, markdownRenderer, chatClient, objectMapper,
+                legalRetrievalService, integrityFormatter, pageSearchService, contextNoteRepository,
+                domainStatuteFilter, null);
     }
 
     public ArgumentPrepService(
@@ -152,7 +180,6 @@ public class ArgumentPrepService {
     /**
      * Method 1: Generates an end-to-end Courtroom Argument Sheet for a workspace.
      */
-    @Transactional
     public WorkspaceArgumentSheet generateArgumentSheet(
             UUID workspaceId,
             String clerkUserId,
@@ -391,14 +418,13 @@ public class ArgumentPrepService {
 
         log.info("Generated argument sheet v{} for workspace '{}' with perspective '{}' (terra={})",
                 nextVersion, workspaceId, targetPerspective, usedTerraPath);
-        return argumentSheetRepository.save(sheet);
+        return executeInTransaction(() -> argumentSheetRepository.save(sheet));
     }
 
     /**
      * Method 2: Appends a targeted Rebuttal to an existing Argument Sheet countering an opponent's contention.
      * Strictly preserves existing submissions, issues, and locked submission IDs.
      */
-    @Transactional
     public WorkspaceArgumentSheet appendTargetedRebuttal(
             UUID workspaceId,
             UUID sheetId,
@@ -408,6 +434,7 @@ public class ArgumentPrepService {
         WorkspaceArgumentSheet sheet = argumentSheetRepository
                 .findBySheetIdAndWorkspaceIdAndClerkUserId(sheetId, workspaceId, clerkUserId)
                 .orElseThrow(() -> new IllegalArgumentException("Argument sheet not found: " + sheetId));
+        final int snapshotVersion = sheet.getVersion();
 
         LegalWorkspace workspace = workspaceRepository
                 .findByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId)
@@ -558,33 +585,50 @@ public class ArgumentPrepService {
         );
         RebuttalMatrixItem sanitizedRebuttal = sanitizedSingle.rebuttalMatrix().get(0);
 
-        existingRebuttals.add(sanitizedRebuttal);
+        final List<StatutePin> finalAllowedStatutes = List.copyOf(allowedStatutes);
+        final boolean isStale = sheet.isStaleComparedTo(workspace);
+        return executeInTransaction(() -> {
+            WorkspaceArgumentSheet freshSheet = lockSheetForUpdate(sheetId, workspaceId, clerkUserId);
 
-        ArgumentDossier updatedDossier = new ArgumentDossier(
-                sheet.getArgumentDossier().openingPitch60Seconds(),
-                sheet.getArgumentDossier().framedIssues(),
-                sheet.getArgumentDossier().coreSubmissions(),
-                existingRebuttals,
-                sheet.getArgumentDossier().benchGrillQuestions(),
-                sheet.getArgumentDossier().preHearingEvidenceChecklist()
-        );
+            if (freshSheet.getVersion() != snapshotVersion) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Argument sheet was changed while the rebuttal was being generated; please retry."
+                );
+            }
 
-        sheet.setArgumentDossier(updatedDossier);
-        sheet.setVersion(sheet.getVersion() + 1);
-        sheet.setUpdatedAt(Instant.now());
+            List<RebuttalMatrixItem> freshRebuttals = new ArrayList<>(
+                    freshSheet.getArgumentDossier() != null && freshSheet.getArgumentDossier().rebuttalMatrix() != null
+                            ? freshSheet.getArgumentDossier().rebuttalMatrix()
+                            : List.of()
+            );
+            freshRebuttals.add(sanitizedRebuttal);
 
-        boolean isStale = sheet.isStaleComparedTo(workspace);
-        String renderedMarkdown = markdownRenderer.renderToMarkdown(
-                sheet.getTitle(),
-                sheet.getPartyPerspective(),
-                updatedDossier,
-                isStale,
-                allowedStatutes
-        );
-        sheet.setRenderedMarkdown(renderedMarkdown);
+            ArgumentDossier updatedDossier = new ArgumentDossier(
+                    freshSheet.getArgumentDossier().openingPitch60Seconds(),
+                    freshSheet.getArgumentDossier().framedIssues(),
+                    freshSheet.getArgumentDossier().coreSubmissions(),
+                    freshRebuttals,
+                    freshSheet.getArgumentDossier().benchGrillQuestions(),
+                    freshSheet.getArgumentDossier().preHearingEvidenceChecklist()
+            );
 
-        log.info("Appended targeted rebuttal '{}' to sheet '{}', new version: {}", nextRebuttalId, sheetId, sheet.getVersion());
-        return argumentSheetRepository.save(sheet);
+            freshSheet.setArgumentDossier(updatedDossier);
+            freshSheet.setVersion(freshSheet.getVersion() + 1);
+            freshSheet.setUpdatedAt(Instant.now());
+
+            String renderedMarkdown = markdownRenderer.renderToMarkdown(
+                    freshSheet.getTitle(),
+                    freshSheet.getPartyPerspective(),
+                    updatedDossier,
+                    isStale,
+                    finalAllowedStatutes
+            );
+            freshSheet.setRenderedMarkdown(renderedMarkdown);
+
+            log.info("Appended targeted rebuttal '{}' to sheet '{}', new version: {}", nextRebuttalId, sheetId, freshSheet.getVersion());
+            return argumentSheetRepository.save(freshSheet);
+        });
     }
 
     /**
@@ -2111,5 +2155,25 @@ public class ArgumentPrepService {
             }
         }
         return new TopicCluster("sheet_" + sheet.getSheetId(), sheetSig, orderedIds, tokens);
+    }
+
+    private WorkspaceArgumentSheet lockSheetForUpdate(UUID sheetId, UUID workspaceId, String clerkUserId) {
+        Optional<WorkspaceArgumentSheet> locked = argumentSheetRepository
+                .findBySheetIdAndWorkspaceIdAndClerkUserIdForUpdate(sheetId, workspaceId, clerkUserId);
+        if (locked != null && locked.isPresent()) {
+            return locked.get();
+        }
+        if (transactionOperations == null) {
+            return argumentSheetRepository.findBySheetIdAndWorkspaceIdAndClerkUserId(sheetId, workspaceId, clerkUserId)
+                    .orElseThrow(() -> new IllegalArgumentException("Argument sheet not found: " + sheetId));
+        }
+        throw new IllegalArgumentException("Argument sheet not found: " + sheetId);
+    }
+
+    private <T> T executeInTransaction(Supplier<T> action) {
+        if (transactionOperations != null) {
+            return transactionOperations.execute(status -> action.get());
+        }
+        return action.get();
     }
 }

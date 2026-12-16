@@ -35,6 +35,66 @@ public interface WorkspaceDocumentRepository extends JpaRepository<WorkspaceDocu
             @Param("cutoff") Instant cutoff
     );
 
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE WorkspaceDocument d
+            SET d.ingestionStatus = :failedStatus,
+                d.failureReason = :failureReason,
+                d.updatedAt = :now
+            WHERE d.ingestionStatus = :staleStatus
+              AND COALESCE(d.updatedAt, d.createdAt) < :cutoff
+              AND d.deletedAt IS NULL
+            """)
+    int markStaleDocumentsFailed(
+            @Param("staleStatus") IngestionStatus staleStatus,
+            @Param("failedStatus") IngestionStatus failedStatus,
+            @Param("failureReason") String failureReason,
+            @Param("cutoff") Instant cutoff,
+            @Param("now") Instant now
+    );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE WorkspaceDocument d
+            SET d.ingestionStatus = :failedStatus,
+                d.failureReason = :failureReason,
+                d.updatedAt = :now
+            WHERE d.ingestionStatus = :staleStatus
+              AND COALESCE(d.updatedAt, d.createdAt) < :cutoff
+              AND d.deletedAt IS NULL
+              AND d.documentId NOT IN :excludedDocumentIds
+            """)
+    int markStaleDocumentsFailedExcludingIds(
+            @Param("staleStatus") IngestionStatus staleStatus,
+            @Param("failedStatus") IngestionStatus failedStatus,
+            @Param("failureReason") String failureReason,
+            @Param("cutoff") Instant cutoff,
+            @Param("now") Instant now,
+            @Param("excludedDocumentIds") Collection<UUID> excludedDocumentIds
+    );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE WorkspaceDocument d
+            SET d.ingestionStatus = :failedStatus,
+                d.failureReason = :failureReason,
+                d.updatedAt = :now
+            WHERE d.documentId IN :documentIds
+              AND d.clerkUserId = :clerkUserId
+              AND d.ingestionStatus = :staleStatus
+              AND COALESCE(d.updatedAt, d.createdAt) < :cutoff
+              AND d.deletedAt IS NULL
+            """)
+    int markStaleDocumentsFailedByIdsAndUser(
+            @Param("documentIds") Collection<UUID> documentIds,
+            @Param("clerkUserId") String clerkUserId,
+            @Param("staleStatus") IngestionStatus staleStatus,
+            @Param("failedStatus") IngestionStatus failedStatus,
+            @Param("failureReason") String failureReason,
+            @Param("cutoff") Instant cutoff,
+            @Param("now") Instant now
+    );
+
     @Query("""
             SELECT d FROM WorkspaceDocument d
             WHERE d.workspaceId = :workspaceId

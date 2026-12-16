@@ -246,15 +246,16 @@ class UserDocumentsProductionHardeningTest {
         assertEquals(0, resolvedOnFailure);
         assertTrue(doc.isStorageDeletePending());
 
-        // 3. Scheduled sweep succeeds on 3rd attempt -> clears storageDeletePending = false
-        service.scheduledRetryPendingStorageDeletions();
+        // 3. Retry sweep succeeds on 3rd attempt -> clears storageDeletePending = false
+        int resolvedOnSuccess = service.retryPendingStorageDeletions();
+        assertEquals(1, resolvedOnSuccess);
         assertFalse(doc.isStorageDeletePending());
 
-        // Verify @Scheduled annotation & configurable property
-        Method scheduledMethod = UserDocumentStorageService.class.getMethod("scheduledRetryPendingStorageDeletions");
-        Scheduled scheduled = scheduledMethod.getAnnotation(Scheduled.class);
-        assertNotNull(scheduled);
-        assertEquals("${app.storage.document.delete-retry-interval-ms:300000}", scheduled.fixedDelayString());
+        // Verify UserDocumentStorageService no longer has any @Scheduled polling method
+        for (Method m : UserDocumentStorageService.class.getDeclaredMethods()) {
+            assertNull(m.getAnnotation(Scheduled.class),
+                    "UserDocumentStorageService must not declare @Scheduled on " + m.getName());
+        }
     }
 
     @Test

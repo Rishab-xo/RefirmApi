@@ -264,6 +264,10 @@ public class TemplateDraftController {
         String clerkUserId = getAuthenticatedUserId(headerUserId);
         WorkspaceDraft draft = draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserId(draftId, workspaceId, clerkUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Draft not found: " + draftId));
+        if (draftService != null && draftService.recoverStaleDraftIfNeeded(draft)) {
+            draft = draftRepository.findByDraftIdAndWorkspaceIdAndClerkUserId(draftId, workspaceId, clerkUserId)
+                    .orElse(draft);
+        }
         LegalWorkspace workspace = workspaceRepository.findByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId).orElse(null);
         WorkspaceArgumentSheet latestSheet = resolveLatestArgumentSheet(workspaceId, clerkUserId);
         boolean stale = draft.isStaleComparedTo(workspace, latestSheet);

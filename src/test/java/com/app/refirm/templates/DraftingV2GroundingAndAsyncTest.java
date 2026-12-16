@@ -362,20 +362,24 @@ class DraftingV2GroundingAndAsyncTest {
 
     @Test
     void staleWatchdogMarksAbandonedPopulatingDraftsAsFailed() {
-        WorkspaceDraft stuck = new WorkspaceDraft();
-        stuck.setDraftId(draftId);
-        stuck.setWorkspaceId(workspaceId);
-        stuck.setClerkUserId(clerkUserId);
-        stuck.setPopulationStatus(DraftPopulationStatus.POPULATING);
-        stuck.setUpdatedAt(Instant.now().minusSeconds(900));
-
-        when(draftRepository.findStalePopulatingDraftsBefore(any(Instant.class))).thenReturn(List.of(stuck));
+        when(draftRepository.markStalePopulatingDraftsFailed(
+                eq(DraftPopulationStatus.POPULATING),
+                eq(DraftPopulationStatus.FAILED),
+                anyString(),
+                any(Instant.class),
+                any(Instant.class)
+        )).thenReturn(1);
 
         HybridTemplateDraftService service = createService(false, directExecutor());
         service.recoverStalePopulatingDrafts();
 
-        assertEquals(DraftPopulationStatus.FAILED, stuck.getPopulationStatus());
-        assertNotNull(stuck.getPopulationError());
-        verify(draftRepository).saveAll(List.of(stuck));
+        verify(draftRepository).markStalePopulatingDraftsFailed(
+                eq(DraftPopulationStatus.POPULATING),
+                eq(DraftPopulationStatus.FAILED),
+                contains("timed out"),
+                any(Instant.class),
+                any(Instant.class)
+        );
+        verify(draftRepository, never()).saveAll(any());
     }
 }

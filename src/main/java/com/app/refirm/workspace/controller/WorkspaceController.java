@@ -481,7 +481,8 @@ public class WorkspaceController {
     ) {
         String clerkUserId = resolveUserWithTestFallback(headerUserId);
         try {
-            return ResponseEntity.ok(orchestratorService.listWorkspaceDocuments(workspaceId, clerkUserId));
+            return ResponseEntity.ok(orchestratorService.listWorkspaceDocuments(
+                    workspaceId, clerkUserId, asyncIngestionService));
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
         }

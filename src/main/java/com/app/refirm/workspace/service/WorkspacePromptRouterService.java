@@ -25,10 +25,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Instant;
 import java.util.*;
+import java.util.function.Supplier;
 
 /**
  * Core Prompt Router implementing View 1B (Wireframes 1A & 1B).
@@ -48,6 +49,7 @@ public class WorkspacePromptRouterService {
     private final HybridTemplateDraftService draftService;
     private final ArgumentPrepService argumentPrepService;
     private final WorkspaceDocumentRepository documentRepository;
+    private final TransactionOperations transactionOperations;
 
     @Autowired
     public WorkspacePromptRouterService(
@@ -57,7 +59,8 @@ public class WorkspacePromptRouterService {
             @Autowired(required = false) TemplateRecommendationService recommendationService,
             @Autowired(required = false) HybridTemplateDraftService draftService,
             @Autowired(required = false) ArgumentPrepService argumentPrepService,
-            @Autowired(required = false) WorkspaceDocumentRepository documentRepository
+            @Autowired(required = false) WorkspaceDocumentRepository documentRepository,
+            @Autowired(required = false) TransactionOperations transactionOperations
     ) {
         this.workspaceRepository = workspaceRepository;
         this.orchestratorService = orchestratorService;
@@ -66,6 +69,19 @@ public class WorkspacePromptRouterService {
         this.draftService = draftService;
         this.argumentPrepService = argumentPrepService;
         this.documentRepository = documentRepository;
+        this.transactionOperations = transactionOperations;
+    }
+
+    public WorkspacePromptRouterService(
+            LegalWorkspaceRepository workspaceRepository,
+            WorkspaceOrchestratorService orchestratorService,
+            WorkspaceAssistantService assistantService,
+            TemplateRecommendationService recommendationService,
+            HybridTemplateDraftService draftService,
+            ArgumentPrepService argumentPrepService,
+            WorkspaceDocumentRepository documentRepository
+    ) {
+        this(workspaceRepository, orchestratorService, assistantService, recommendationService, draftService, argumentPrepService, documentRepository, null);
     }
 
     public WorkspacePromptRouterService(
@@ -76,10 +92,9 @@ public class WorkspacePromptRouterService {
             HybridTemplateDraftService draftService,
             ArgumentPrepService argumentPrepService
     ) {
-        this(workspaceRepository, orchestratorService, assistantService, recommendationService, draftService, argumentPrepService, null);
+        this(workspaceRepository, orchestratorService, assistantService, recommendationService, draftService, argumentPrepService, null, null);
     }
 
-    @Transactional
     public WorkspacePromptResponse handlePrompt(
             UUID workspaceId,
             String clerkUserId,
@@ -127,13 +142,18 @@ public class WorkspacePromptRouterService {
             outcome = new RoutingOutcome(workspace, "Prompt processed.", List.of(), null);
         }
 
-        if (workspace.getPrimaryDomain() == null || workspace.getPrimaryDomain() == LegalDomain.UNKNOWN) {
-            workspace.setPrimaryDomain(LegalDomain.CONSUMER);
-        }
-
-        appendConversationTurnsIfMissing(workspace, promptText, outcome.answerMarkdown());
-        workspace.setUpdatedAt(Instant.now());
-        workspace = workspaceRepository.save(workspace);
+        final UUID resolvedWorkspaceId = workspace.getWorkspaceId();
+        final RoutingOutcome finalOutcome = outcome;
+        workspace = executeInTransaction(() -> {
+            LegalWorkspace fresh = workspaceRepository.findByWorkspaceIdAndClerkUserIdForUpdate(resolvedWorkspaceId, clerkUserId)
+                    .orElseThrow(() -> new IllegalArgumentException("Workspace not found: " + resolvedWorkspaceId));
+            if (fresh.getPrimaryDomain() == null || fresh.getPrimaryDomain() == LegalDomain.UNKNOWN) {
+                fresh.setPrimaryDomain(LegalDomain.CONSUMER);
+            }
+            appendConversationTurnsIfMissing(fresh, promptText, finalOutcome.answerMarkdown());
+            fresh.setUpdatedAt(Instant.now());
+            return workspaceRepository.save(fresh);
+        });
 
         List<NextStepSuggestionCard> nextCards = buildNextStepCards(workspace);
         LegalDomain domain = workspace.getPrimaryDomain() != null ? workspace.getPrimaryDomain() : LegalDomain.CONSUMER;
@@ -414,6 +434,13 @@ public class WorkspacePromptRouterService {
         boolean hasDisputeVerbs = lower.matches("(?is).*\\b(purchased|bought|ordered|booked|delivered|defective|damaged|refused|denied|failed|delayed|refund|repudiated|negligence|cheated)\\b.*");
         boolean hasParties = lower.matches("(?is).*\\b(builder|dealer|seller|hospital|doctor|airline|bank|insurance|company|opposite party|complainant)\\b.*");
         return (hasCurrencyOrNumbers && hasDisputeVerbs) || (hasDisputeVerbs && hasParties);
+    }
+
+    private <T> T executeInTransaction(Supplier<T> action) {
+        if (transactionOperations != null) {
+            return transactionOperations.execute(status -> action.get());
+        }
+        return action.get();
     }
 }
 
