@@ -495,11 +495,11 @@ public class PrecedentIndexRepository {
                 UNION
                 SELECT lpi.authority_id
                 FROM legal_precedent_index lpi
-                WHERE LOWER(lpi.case_title) LIKE CAST(:lowerWild AS TEXT) ESCAPE '\\'
+                WHERE lpi.case_title ILIKE CAST(:lowerWild AS TEXT) ESCAPE '\\'
                 UNION
                 SELECT lpi.authority_id
                 FROM legal_precedent_index lpi
-                WHERE LOWER(lpi.primary_citation) LIKE CAST(:lowerWild AS TEXT) ESCAPE '\\'
+                WHERE lpi.primary_citation ILIKE CAST(:lowerWild AS TEXT) ESCAPE '\\'
             ),
             params AS (
                 SELECT
