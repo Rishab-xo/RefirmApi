@@ -73,10 +73,10 @@ public class JudgmentLibraryService {
                         namedJdbcTemplate,
                         () -> {
                             Long total = namedJdbcTemplate.queryForObject(
-                                    "SELECT COUNT(*) FROM legal_precedent_index WHERE :topicSlug = ANY(topic_slugs)",
+                                    "SELECT COUNT(*) FROM legal_precedent_index WHERE topic_slugs @> ARRAY[CAST(:topicSlug AS TEXT)]",
                                     params, Long.class);
                             Long sc = namedJdbcTemplate.queryForObject(
-                                    "SELECT COUNT(*) FROM legal_precedent_index WHERE :topicSlug = ANY(topic_slugs) AND court_code = 'SC'",
+                                    "SELECT COUNT(*) FROM legal_precedent_index WHERE topic_slugs @> ARRAY[CAST(:topicSlug AS TEXT)] AND court_code = 'SC'",
                                     params, Long.class);
                             return new long[]{total != null ? total : 0L, sc != null ? sc : 0L};
                         },
@@ -140,7 +140,7 @@ public class JudgmentLibraryService {
                             namedJdbcTemplate,
                             () -> {
                                 Long c = namedJdbcTemplate.queryForObject(
-                                        "SELECT COUNT(*) FROM legal_precedent_index WHERE :topicSlug = ANY(topic_slugs) AND :issueSlug = ANY(issue_tags)",
+                                        "SELECT COUNT(*) FROM legal_precedent_index WHERE topic_slugs @> ARRAY[CAST(:topicSlug AS TEXT)] AND issue_tags @> ARRAY[CAST(:issueSlug AS TEXT)]",
                                         params, Long.class);
                                 return c != null ? c : 0L;
                             },
