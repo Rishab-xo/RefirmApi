@@ -20,7 +20,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.web.server.ResponseStatusException;
@@ -411,6 +410,14 @@ public class UserDocumentStorageService {
             return documentRepository.findByClerkUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(clerkUserId);
         });
 
+        if (asyncIngestionService != null
+                && asyncIngestionService.recoverStaleDocumentsIfNeeded(clerkUserId, docs) > 0) {
+            docs = executeInTransaction(() -> workspaceId != null
+                    ? documentRepository.findByWorkspaceIdAndClerkUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(
+                            workspaceId, clerkUserId)
+                    : documentRepository.findByClerkUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(clerkUserId));
+        }
+
         return docs.stream()
                 .filter(d -> d.getDeletedAt() == null && d.getIngestionStatus() != IngestionStatus.DELETED)
                 .map(UserDocumentResponse::from)
@@ -519,21 +526,6 @@ public class UserDocumentStorageService {
 
         if (plan.shouldDeleteFromS3()) {
             attemptS3DeleteAndClearPending(plan.documentId(), plan.storageKey());
-        }
-    }
-
-    /**
-     * Periodically retries physical S3 cleanup for soft-deleted documents with {@code storage_delete_pending = true}.
-     */
-    @Scheduled(fixedDelayString = "${app.storage.document.delete-retry-interval-ms:300000}")
-    public void scheduledRetryPendingStorageDeletions() {
-        try {
-            int resolved = retryPendingStorageDeletions();
-            if (resolved > 0) {
-                log.info("Scheduled S3 deletion retry resolved {} pending document(s).", resolved);
-            }
-        } catch (Exception e) {
-            log.warn("Scheduled S3 deletion retry sweep failed: {}", e.getMessage());
         }
     }
 

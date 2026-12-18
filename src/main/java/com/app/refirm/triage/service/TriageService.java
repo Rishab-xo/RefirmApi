@@ -18,13 +18,16 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 @Service
 @Slf4j
@@ -47,10 +50,12 @@ public class TriageService {
     private final ObjectMapper objectMapper;
     private final LegalRetrievalService legalRetrievalService;
     private final BriefGenerationService briefGenerationService;
+    private final TransactionOperations transactionOperations;
 
     // Cache of the most recent fact checklist per session to feed the Extractor
     private final Map<UUID, FactChecklist> sessionChecklists = new ConcurrentHashMap<>();
 
+    @Autowired
     public TriageService(
             @Qualifier("lunaChatClient") ChatClient chatClient,
             @Qualifier("extractionChatClient") ChatClient extractionClient,
@@ -59,7 +64,8 @@ public class TriageService {
             TriageSessionRepo sessionRepo,
             ObjectMapper objectMapper,
             LegalRetrievalService legalRetrievalService,
-            BriefGenerationService briefGenerationService) {
+            BriefGenerationService briefGenerationService,
+            @Autowired(required = false) TransactionOperations transactionOperations) {
 
         this.chatClient = chatClient;
         this.extractionClient = extractionClient;
@@ -69,6 +75,20 @@ public class TriageService {
         this.objectMapper = objectMapper;
         this.legalRetrievalService = legalRetrievalService;
         this.briefGenerationService = briefGenerationService;
+        this.transactionOperations = transactionOperations;
+    }
+
+    public TriageService(
+            ChatClient chatClient,
+            ChatClient extractionClient,
+            ChatClient conversationClient,
+            ChatMemory chatMemory,
+            TriageSessionRepo sessionRepo,
+            ObjectMapper objectMapper,
+            LegalRetrievalService legalRetrievalService,
+            BriefGenerationService briefGenerationService) {
+        this(chatClient, extractionClient, conversationClient, chatMemory, sessionRepo,
+                objectMapper, legalRetrievalService, briefGenerationService, null);
     }
 
     public CategorizationResult classifyIntake(String userStory) {
@@ -204,34 +224,52 @@ public class TriageService {
                 .orElseThrow(() -> new IllegalArgumentException("Session not found or access denied: " + sessionId));
     }
 
-    @Transactional
     public TriageEvaluation processIntakeMessage(UUID sessionId, String clerkUserId, String userMessage) {
-        TriageSession session = getOrCreateSession(sessionId, clerkUserId);
-
-        if (session.isComplete()) {
-            FactChecklist cachedChecklist = sessionChecklists.computeIfAbsent(
+        IntakeSessionSnapshot snapshot = executeInTransaction(() -> {
+            TriageSession session = getOrCreateSession(sessionId, clerkUserId);
+            if (session.isComplete()) {
+                FactChecklist cachedChecklist = sessionChecklists.computeIfAbsent(
+                        sessionId, id -> rehydrateChecklistFromSession(session)
+                );
+                return new IntakeSessionSnapshot(
+                        true,
+                        new TriageEvaluation(
+                                true,
+                                "Intake is already complete.",
+                                session.getIssueCategory(),
+                                session.isEmergency(),
+                                List.of(),
+                                cachedChecklist
+                        ),
+                        session.isEmergency(),
+                        cachedChecklist,
+                        session.getIssueCategory()
+                );
+            }
+            FactChecklist previousChecklist = sessionChecklists.computeIfAbsent(
                     sessionId, id -> rehydrateChecklistFromSession(session)
             );
-            return new TriageEvaluation(
-                    true,
-                    "Intake is already complete.",
-                    session.getIssueCategory(),
+            return new IntakeSessionSnapshot(
+                    false,
+                    null,
                     session.isEmergency(),
-                    List.of(),
-                    cachedChecklist
+                    previousChecklist,
+                    session.getIssueCategory()
             );
+        });
+
+        if (snapshot.alreadyComplete()) {
+            return snapshot.earlyReturnEvaluation();
         }
 
         // ═══════════════════════════════════════════════
         // STAGE 1: DETERMINISTIC EMERGENCY OVERRIDE & CHECKLIST REHYDRATION
         // ═══════════════════════════════════════════════
         boolean keywordEmergency = detectEmergencyKeywords(userMessage);
-        boolean sessionEmergency = session.isEmergency() || keywordEmergency;
+        boolean sessionEmergency = snapshot.sessionEmergency() || keywordEmergency;
 
-        FactChecklist previousChecklist = sessionChecklists.computeIfAbsent(
-                sessionId, id -> rehydrateChecklistFromSession(session)
-        );
-        LegalCategory currentCategory = session.getIssueCategory();
+        FactChecklist previousChecklist = snapshot.previousChecklist();
+        LegalCategory currentCategory = snapshot.currentCategory();
 
         // ═══════════════════════════════════════════════
         // STAGE 2: BACK-OFFICE EXTRACTION (Stateless & Silent, gpt-6-luna)
@@ -285,24 +323,35 @@ public class TriageService {
         // ═══════════════════════════════════════════════
         // STAGE 5: PERSIST STATE & HANDOFF LOCK
         // ═══════════════════════════════════════════════
-        appendTurn(session, "USER", userMessage);
-        appendTurn(session, "AI", conversationalReply);
-        session.setIssueCategory(resolvedCategory);
-        session.setEmergency(isEmergency);
-        session.setComplete(isNowComplete);
-        session.setStatus(isNowComplete ? "READY_FOR_DRAFTING" : "IN_PROGRESS");
+        final LegalCategory finalCategory = resolvedCategory;
+        final boolean finalEmergency = isEmergency;
+        final boolean finalIsNowComplete = isNowComplete;
+        executeInTransaction(() -> {
+            TriageSession freshSession = sessionRepo.findBySessionIdForUpdate(sessionId)
+                    .orElseThrow(() -> new IllegalArgumentException("Session not found: " + sessionId));
 
-        // Convert gatheredFacts Map to JSON String safely before saving to database entity
-        if (extractedState.factChecklist() != null && extractedState.factChecklist().gatheredFacts() != null) {
-            try {
-                String factsJson = objectMapper.writeValueAsString(extractedState.factChecklist().gatheredFacts());
-                session.setGatheredFacts(factsJson);
-            } catch (Exception e) {
-                log.error("Failed to serialize gathered facts to JSON", e);
+            appendTurn(freshSession, "USER", userMessage);
+            appendTurn(freshSession, "AI", conversationalReply);
+            freshSession.setIssueCategory(finalCategory);
+            freshSession.setEmergency(freshSession.isEmergency() || finalEmergency);
+            if (!freshSession.isComplete()) {
+                freshSession.setComplete(finalIsNowComplete);
+                freshSession.setStatus(finalIsNowComplete ? "READY_FOR_DRAFTING" : "IN_PROGRESS");
             }
-        }
 
-        sessionRepo.save(session);
+            // Convert gatheredFacts Map to JSON String safely before saving to database entity
+            if (extractedState.factChecklist() != null && extractedState.factChecklist().gatheredFacts() != null) {
+                try {
+                    String factsJson = objectMapper.writeValueAsString(extractedState.factChecklist().gatheredFacts());
+                    freshSession.setGatheredFacts(factsJson);
+                } catch (Exception e) {
+                    log.error("Failed to serialize gathered facts to JSON", e);
+                }
+            }
+
+            sessionRepo.save(freshSession);
+            return null;
+        });
 
         if (isNowComplete) {
             sessionChecklists.remove(sessionId);
@@ -493,4 +542,19 @@ public class TriageService {
         sessionRepo.save(session);
         sessionChecklists.remove(sessionId);
     }
+
+    private <T> T executeInTransaction(Supplier<T> action) {
+        if (transactionOperations != null) {
+            return transactionOperations.execute(status -> action.get());
+        }
+        return action.get();
+    }
+
+    private record IntakeSessionSnapshot(
+            boolean alreadyComplete,
+            TriageEvaluation earlyReturnEvaluation,
+            boolean sessionEmergency,
+            FactChecklist previousChecklist,
+            LegalCategory currentCategory
+    ) {}
 }

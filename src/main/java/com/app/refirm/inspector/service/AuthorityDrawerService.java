@@ -117,7 +117,6 @@ public class AuthorityDrawerService {
                 corpusRegistry, pageRepository, null, null, null, null);
     }
 
-    @Transactional(readOnly = true)
     public InAppJudgmentDrawerResponse getDrawer(UUID workspaceId, String clerkUserId, String authorityId) {
         LegalWorkspace workspace = workspaceRepository.findByWorkspaceIdAndClerkUserId(workspaceId, clerkUserId)
                 .orElseThrow(() -> new IllegalArgumentException("Workspace not found: " + workspaceId));
@@ -333,7 +332,6 @@ public class AuthorityDrawerService {
         );
     }
 
-    @Transactional(readOnly = true)
     public InAppJudgmentDrawerResponse getCorpusAuthorityDrawer(String authorityId) {
         return buildCorpusAuthorityDrawer(authorityId);
     }

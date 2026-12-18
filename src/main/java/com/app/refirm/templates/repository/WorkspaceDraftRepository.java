@@ -57,6 +57,65 @@ public interface WorkspaceDraftRepository extends JpaRepository<WorkspaceDraft, 
         return findStalePopulatingDraftsBefore(DraftPopulationStatus.POPULATING, cutoff);
     }
 
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE WorkspaceDraft d
+            SET d.populationStatus = :failedStatus,
+                d.populationError = :populationError,
+                d.updatedAt = :now
+            WHERE d.populationStatus = :staleStatus
+              AND d.updatedAt < :cutoff
+            """)
+    int markStalePopulatingDraftsFailed(
+            @Param("staleStatus") DraftPopulationStatus staleStatus,
+            @Param("failedStatus") DraftPopulationStatus failedStatus,
+            @Param("populationError") String populationError,
+            @Param("cutoff") Instant cutoff,
+            @Param("now") Instant now
+    );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE WorkspaceDraft d
+            SET d.populationStatus = :failedStatus,
+                d.populationError = :populationError,
+                d.updatedAt = :now
+            WHERE d.populationStatus = :staleStatus
+              AND d.updatedAt < :cutoff
+              AND d.draftId NOT IN :excludedDraftIds
+            """)
+    int markStalePopulatingDraftsFailedExcludingIds(
+            @Param("staleStatus") DraftPopulationStatus staleStatus,
+            @Param("failedStatus") DraftPopulationStatus failedStatus,
+            @Param("populationError") String populationError,
+            @Param("cutoff") Instant cutoff,
+            @Param("now") Instant now,
+            @Param("excludedDraftIds") java.util.Collection<UUID> excludedDraftIds
+    );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE WorkspaceDraft d
+            SET d.populationStatus = :failedStatus,
+                d.populationError = :populationError,
+                d.updatedAt = :now
+            WHERE d.draftId = :draftId
+              AND d.workspaceId = :workspaceId
+              AND d.clerkUserId = :clerkUserId
+              AND d.populationStatus = :staleStatus
+              AND d.updatedAt < :cutoff
+            """)
+    int markStalePopulatingDraftFailed(
+            @Param("draftId") UUID draftId,
+            @Param("workspaceId") UUID workspaceId,
+            @Param("clerkUserId") String clerkUserId,
+            @Param("staleStatus") DraftPopulationStatus staleStatus,
+            @Param("failedStatus") DraftPopulationStatus failedStatus,
+            @Param("populationError") String populationError,
+            @Param("cutoff") Instant cutoff,
+            @Param("now") Instant now
+    );
+
     @Modifying
     @Query("DELETE FROM WorkspaceDraft d WHERE d.workspaceId = :workspaceId AND d.clerkUserId = :clerkUserId")
     void deleteByWorkspaceIdAndClerkUserId(@Param("workspaceId") UUID workspaceId, @Param("clerkUserId") String clerkUserId);

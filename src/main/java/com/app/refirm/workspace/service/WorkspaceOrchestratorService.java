@@ -987,6 +987,41 @@ public class WorkspaceOrchestratorService {
                 .toList();
     }
 
+    /**
+     * Lists all documents and ingestion statuses for a tenant-owned workspace, performing
+     * request-time conditional stale recovery (in a separate short transaction) only when the
+     * already-loaded rows contain stale {@code PROCESSING} or {@code UPLOADING} documents.
+     */
+    public List<com.app.refirm.workspace.controller.dto.WorkspaceDocumentDTO> listWorkspaceDocuments(
+            UUID workspaceId,
+            String clerkUserId,
+            WorkspaceAsyncIngestionService asyncIngestionService
+    ) {
+        record LoadedWorkspaceDocuments(int ledgerVersion, List<WorkspaceDocument> docs) {}
+
+        LoadedWorkspaceDocuments initial = executeInTransaction(() -> {
+            requireOwnedWorkspace(workspaceId, clerkUserId);
+            int ledgerVersion = getFactLedgerVersion(workspaceId, clerkUserId);
+            List<WorkspaceDocument> docs = documentRepository
+                    .findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(workspaceId, clerkUserId);
+            return new LoadedWorkspaceDocuments(ledgerVersion, docs);
+        });
+
+        List<WorkspaceDocument> docs = initial.docs();
+        int ledgerVersion = initial.ledgerVersion();
+        if (asyncIngestionService != null
+                && asyncIngestionService.recoverStaleDocumentsIfNeeded(clerkUserId, docs) > 0) {
+            docs = executeInTransaction(() ->
+                    documentRepository.findByWorkspaceIdAndClerkUserIdOrderByCreatedAtAsc(workspaceId, clerkUserId));
+        }
+
+        final int finalLedgerVersion = ledgerVersion;
+        return docs.stream()
+                .filter(WorkspaceDocument::isActive)
+                .map(doc -> com.app.refirm.workspace.controller.dto.WorkspaceDocumentDTO.from(doc, finalLedgerVersion))
+                .toList();
+    }
+
     public DocumentIngestionTelemetry computeTelemetry(List<ExtractedPage> pages, long elapsedMs) {
         return computeTelemetry(pages, elapsedMs, List.of());
     }

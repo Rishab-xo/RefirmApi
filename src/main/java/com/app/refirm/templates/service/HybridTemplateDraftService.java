@@ -56,7 +56,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
@@ -521,6 +520,7 @@ public class HybridTemplateDraftService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "blocks array is required");
         }
         WorkspaceDraft draft = lockDraftForUpdate(draftId, workspaceId, clerkUserId);
+        releaseIfStalePopulatingLocked(draft);
         if (draft.getPopulationStatus() == DraftPopulationStatus.POPULATING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot replace blocks while AI population is in progress.");
         }
@@ -762,6 +762,7 @@ public class HybridTemplateDraftService {
                         "Use block /commands on blank or imported drafts"
                 );
             }
+            releaseIfStalePopulatingLocked(draft);
             if (draft.getPopulationStatus() == DraftPopulationStatus.POPULATING) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "AI narrative population is in progress for this draft; refine this section after it completes.");
@@ -966,23 +967,98 @@ public class HybridTemplateDraftService {
     }
 
     @EventListener(ApplicationReadyEvent.class)
-    @Scheduled(fixedDelayString = "${refirm.drafting.stale-watchdog-ms:600000}")
     public void recoverStalePopulatingDrafts() {
         try {
-            Instant cutoff = Instant.now().minus(stalePopulatingMinutes, ChronoUnit.MINUTES);
-            List<WorkspaceDraft> stale = draftRepository.findStalePopulatingDraftsBefore(cutoff);
-            if (stale != null && !stale.isEmpty()) {
-                for (WorkspaceDraft draft : stale) {
-                    draft.setPopulationStatus(DraftPopulationStatus.FAILED);
-                    draft.setPopulationError("Draft population timed out (>" + stalePopulatingMinutes + " minutes); retryable.");
-                    draft.setUpdatedAt(Instant.now());
-                }
-                draftRepository.saveAll(stale);
-                log.warn("Recovered {} stale POPULATING draft(s) as FAILED.", stale.size());
+            int recovered = executeInTransaction(() -> {
+                Instant now = Instant.now();
+                Instant cutoff = now.minus(stalePopulatingMinutes, ChronoUnit.MINUTES);
+                Set<UUID> activeIds = Set.copyOf(activeRunTokens.keySet());
+                String error = stalePopulationError();
+                return activeIds.isEmpty()
+                        ? draftRepository.markStalePopulatingDraftsFailed(
+                                DraftPopulationStatus.POPULATING,
+                                DraftPopulationStatus.FAILED,
+                                error,
+                                cutoff,
+                                now
+                        )
+                        : draftRepository.markStalePopulatingDraftsFailedExcludingIds(
+                                DraftPopulationStatus.POPULATING,
+                                DraftPopulationStatus.FAILED,
+                                error,
+                                cutoff,
+                                now,
+                                activeIds
+                        );
+            });
+            if (recovered > 0) {
+                log.warn("Recovered {} stale POPULATING draft(s) as FAILED.", recovered);
             }
         } catch (Exception e) {
             log.debug("Skipped stale draft watchdog sweep: {}", e.getMessage());
         }
+    }
+
+    /**
+     * Inspects an already-loaded draft and, if it is {@code POPULATING} past the stale threshold
+     * without an active local run token, conditionally transitions it to {@code FAILED}.
+     *
+     * @return {@code true} if recovery occurred and the caller should re-read the draft
+     */
+    public boolean recoverStaleDraftIfNeeded(WorkspaceDraft loadedDraft) {
+        if (loadedDraft == null || loadedDraft.getDraftId() == null
+                || loadedDraft.getWorkspaceId() == null || loadedDraft.getClerkUserId() == null) {
+            return false;
+        }
+        Instant now = Instant.now();
+        Instant cutoff = now.minus(stalePopulatingMinutes, ChronoUnit.MINUTES);
+        if (!isPopulatingDraftStale(loadedDraft, cutoff)) {
+            return false;
+        }
+        String error = stalePopulationError();
+        int updated = executeInTransaction(() -> draftRepository.markStalePopulatingDraftFailed(
+                loadedDraft.getDraftId(),
+                loadedDraft.getWorkspaceId(),
+                loadedDraft.getClerkUserId(),
+                DraftPopulationStatus.POPULATING,
+                DraftPopulationStatus.FAILED,
+                error,
+                cutoff,
+                now
+        ));
+        if (updated > 0) {
+            log.warn("Recovered stale POPULATING draft {} as FAILED on read.", loadedDraft.getDraftId());
+            return true;
+        }
+        return false;
+    }
+
+    private void releaseIfStalePopulatingLocked(WorkspaceDraft draft) {
+        if (draft == null || draft.getPopulationStatus() != DraftPopulationStatus.POPULATING) {
+            return;
+        }
+        Instant now = Instant.now();
+        Instant cutoff = now.minus(stalePopulatingMinutes, ChronoUnit.MINUTES);
+        if (!isPopulatingDraftStale(draft, cutoff)) {
+            return;
+        }
+        draft.setPopulationStatus(DraftPopulationStatus.FAILED);
+        draft.setPopulationError(stalePopulationError());
+        draft.setUpdatedAt(now);
+        draftRepository.save(draft);
+        log.warn("Released stale POPULATING draft {} as FAILED prior to mutation.", draft.getDraftId());
+    }
+
+    private boolean isPopulatingDraftStale(WorkspaceDraft draft, Instant cutoff) {
+        return draft != null
+                && draft.getPopulationStatus() == DraftPopulationStatus.POPULATING
+                && draft.getUpdatedAt() != null
+                && draft.getUpdatedAt().isBefore(cutoff)
+                && (draft.getDraftId() == null || !activeRunTokens.containsKey(draft.getDraftId()));
+    }
+
+    private String stalePopulationError() {
+        return "Draft population timed out (>" + stalePopulatingMinutes + " minutes); retryable.";
     }
 
     private PopulationRunSnapshot preparePopulationStart(UUID workspaceId, UUID draftId, String clerkUserId) {
@@ -990,6 +1066,7 @@ public class HybridTemplateDraftService {
                 .orElseThrow(() -> new IllegalArgumentException("Workspace not found: " + workspaceId));
 
         WorkspaceDraft draft = lockDraftForUpdate(draftId, workspaceId, clerkUserId);
+        releaseIfStalePopulatingLocked(draft);
         if (draft.getPopulationStatus() == DraftPopulationStatus.POPULATING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "AI narrative population is already in progress for this draft.");
         }

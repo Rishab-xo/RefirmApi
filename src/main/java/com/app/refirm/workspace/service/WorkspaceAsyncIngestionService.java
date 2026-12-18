@@ -41,7 +41,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
@@ -62,6 +61,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
@@ -83,6 +83,14 @@ public class WorkspaceAsyncIngestionService {
     private static final List<IngestionStatus> USABLE_STATUSES = List.of(
             IngestionStatus.READY, IngestionStatus.READY_WITH_WARNINGS
     );
+    public static final long STALE_PROCESSING_MINUTES = 15L;
+    public static final long STALE_UPLOADING_MINUTES = 60L;
+    public static final String STALE_PROCESSING_FAILURE_REASON =
+            "Processing timed out or server restarted (>15 minutes); retryable.";
+    public static final String STALE_UPLOADING_FAILURE_REASON =
+            "Presigned upload expired after 60 minutes without confirmation.";
+
+    private final Set<UUID> inFlightDocumentIds = ConcurrentHashMap.newKeySet();
 
     private final LegalWorkspaceRepository workspaceRepository;
     private final WorkspaceDocumentRepository documentRepository;
@@ -491,6 +499,9 @@ public class WorkspaceAsyncIngestionService {
      */
     public void processAsyncDocument(UUID workspaceId, UUID documentId, String clerkUserId) {
         long startNs = System.nanoTime();
+        if (documentId != null) {
+            inFlightDocumentIds.add(documentId);
+        }
         try {
             WorkspaceDocument processingDoc = executeInTransaction(() -> {
                 WorkspaceDocument doc = documentRepository
@@ -655,41 +666,127 @@ public class WorkspaceAsyncIngestionService {
                     "Async OCR/indexing failed: " + e.getMessage(),
                     DocumentIngestionTelemetry.empty()
             );
+        } finally {
+            if (documentId != null) {
+                inFlightDocumentIds.remove(documentId);
+            }
         }
     }
 
+    public boolean isDocumentInFlight(UUID documentId) {
+        return documentId != null && inFlightDocumentIds.contains(documentId);
+    }
+
     @EventListener(ApplicationReadyEvent.class)
-    @Scheduled(fixedDelayString = "${refirm.ingestion.stale-watchdog-ms:600000}")
     public void recoverStaleJobs() {
         try {
-            Instant processingCutoff = Instant.now().minus(15, ChronoUnit.MINUTES);
-            List<WorkspaceDocument> staleProcessing = documentRepository
-                    .findStaleDocumentsByStatusBefore(IngestionStatus.PROCESSING, processingCutoff);
-            for (WorkspaceDocument doc : staleProcessing) {
-                doc.setIngestionStatus(IngestionStatus.FAILED);
-                doc.setFailureReason("Processing timed out or server restarted (>15 minutes); retryable.");
-                doc.setUpdatedAt(Instant.now());
-            }
-            if (!staleProcessing.isEmpty()) {
-                documentRepository.saveAll(staleProcessing);
-                log.warn("Recovered {} stale PROCESSING document(s) as retryable FAILED.", staleProcessing.size());
-            }
+            executeInTransaction(() -> {
+                Instant now = Instant.now();
+                Instant processingCutoff = now.minus(STALE_PROCESSING_MINUTES, ChronoUnit.MINUTES);
+                Set<UUID> inFlight = Set.copyOf(inFlightDocumentIds);
+                int recoveredProcessing = inFlight.isEmpty()
+                        ? documentRepository.markStaleDocumentsFailed(
+                                IngestionStatus.PROCESSING,
+                                IngestionStatus.FAILED,
+                                STALE_PROCESSING_FAILURE_REASON,
+                                processingCutoff,
+                                now
+                        )
+                        : documentRepository.markStaleDocumentsFailedExcludingIds(
+                                IngestionStatus.PROCESSING,
+                                IngestionStatus.FAILED,
+                                STALE_PROCESSING_FAILURE_REASON,
+                                processingCutoff,
+                                now,
+                                inFlight
+                        );
+                if (recoveredProcessing > 0) {
+                    log.warn("Recovered {} stale PROCESSING document(s) as retryable FAILED.", recoveredProcessing);
+                }
 
-            Instant uploadingCutoff = Instant.now().minus(60, ChronoUnit.MINUTES);
-            List<WorkspaceDocument> staleUploading = documentRepository
-                    .findStaleDocumentsByStatusBefore(IngestionStatus.UPLOADING, uploadingCutoff);
-            for (WorkspaceDocument doc : staleUploading) {
-                doc.setIngestionStatus(IngestionStatus.FAILED);
-                doc.setFailureReason("Presigned upload expired after 60 minutes without confirmation.");
-                doc.setUpdatedAt(Instant.now());
-            }
-            if (!staleUploading.isEmpty()) {
-                documentRepository.saveAll(staleUploading);
-                log.warn("Marked {} abandoned UPLOADING document(s) as FAILED.", staleUploading.size());
-            }
+                Instant uploadingCutoff = now.minus(STALE_UPLOADING_MINUTES, ChronoUnit.MINUTES);
+                int recoveredUploading = documentRepository.markStaleDocumentsFailed(
+                        IngestionStatus.UPLOADING,
+                        IngestionStatus.FAILED,
+                        STALE_UPLOADING_FAILURE_REASON,
+                        uploadingCutoff,
+                        now
+                );
+                if (recoveredUploading > 0) {
+                    log.warn("Marked {} abandoned UPLOADING document(s) as FAILED.", recoveredUploading);
+                }
+                return null;
+            });
         } catch (Exception e) {
             log.debug("Skipped stale job watchdog sweep (schema/startup condition): {}", e.getMessage());
         }
+    }
+
+    /**
+     * Checks an already-loaded list of documents for stale {@code PROCESSING} or {@code UPLOADING}
+     * states (excluding documents currently in-flight on this JVM) and conditionally transitions
+     * only those IDs to {@code FAILED} in a short transaction.
+     *
+     * @return number of documents recovered (0 if none were stale or all were already updated)
+     */
+    public int recoverStaleDocumentsIfNeeded(String clerkUserId, List<WorkspaceDocument> loadedDocuments) {
+        if (clerkUserId == null || clerkUserId.isBlank() || loadedDocuments == null || loadedDocuments.isEmpty()) {
+            return 0;
+        }
+        Instant now = Instant.now();
+        Instant processingCutoff = now.minus(STALE_PROCESSING_MINUTES, ChronoUnit.MINUTES);
+        Instant uploadingCutoff = now.minus(STALE_UPLOADING_MINUTES, ChronoUnit.MINUTES);
+
+        List<UUID> staleProcessingIds = new ArrayList<>();
+        List<UUID> staleUploadingIds = new ArrayList<>();
+        for (WorkspaceDocument doc : loadedDocuments) {
+            if (doc == null || doc.getDocumentId() == null || doc.getDeletedAt() != null) {
+                continue;
+            }
+            Instant ts = doc.getUpdatedAt() != null ? doc.getUpdatedAt() : doc.getCreatedAt();
+            if (ts == null) {
+                continue;
+            }
+            if (doc.getIngestionStatus() == IngestionStatus.PROCESSING
+                    && !inFlightDocumentIds.contains(doc.getDocumentId())
+                    && ts.isBefore(processingCutoff)) {
+                staleProcessingIds.add(doc.getDocumentId());
+            } else if (doc.getIngestionStatus() == IngestionStatus.UPLOADING
+                    && ts.isBefore(uploadingCutoff)) {
+                staleUploadingIds.add(doc.getDocumentId());
+            }
+        }
+
+        if (staleProcessingIds.isEmpty() && staleUploadingIds.isEmpty()) {
+            return 0;
+        }
+
+        return executeInTransaction(() -> {
+            int recovered = 0;
+            if (!staleProcessingIds.isEmpty()) {
+                recovered += documentRepository.markStaleDocumentsFailedByIdsAndUser(
+                        staleProcessingIds,
+                        clerkUserId,
+                        IngestionStatus.PROCESSING,
+                        IngestionStatus.FAILED,
+                        STALE_PROCESSING_FAILURE_REASON,
+                        processingCutoff,
+                        now
+                );
+            }
+            if (!staleUploadingIds.isEmpty()) {
+                recovered += documentRepository.markStaleDocumentsFailedByIdsAndUser(
+                        staleUploadingIds,
+                        clerkUserId,
+                        IngestionStatus.UPLOADING,
+                        IngestionStatus.FAILED,
+                        STALE_UPLOADING_FAILURE_REASON,
+                        uploadingCutoff,
+                        now
+                );
+            }
+            return recovered;
+        });
     }
 
     private void completeFromSha256CacheHit(

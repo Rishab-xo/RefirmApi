@@ -196,9 +196,86 @@ class StagingUploadCleanupJobTest {
         assertEquals(UploadSessionStatus.EXPIRED, succeeding.getStatus());
 
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
-        verify(sessionRepository).findByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(
+        verify(sessionRepository, atLeastOnce()).findByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(
                 eq(UploadSessionStatus.INITIATED), any(Instant.class), pageableCaptor.capture());
         assertEquals(BATCH_SIZE, pageableCaptor.getValue().getPageSize());
+    }
+
+    @Test
+    @DisplayName("Test 10: 120 expired sessions with batch size 50 drain in 3 rounds")
+    void drains120SessionsAcrossMultipleRounds() {
+        for (int i = 0; i < 120; i++) {
+            UploadSession s = newSession(
+                    UploadSessionStatus.INITIATED,
+                    Instant.now().minusSeconds(60 + i),
+                    false
+            );
+            sessions.put(s.getUploadSessionId(), s);
+        }
+
+        int resolved = cleanupJob.cleanupAbandonedStagingUploads();
+
+        assertEquals(120, resolved);
+        assertTrue(sessions.values().stream().allMatch(s -> s.getStatus() == UploadSessionStatus.EXPIRED));
+        assertTrue(sessions.values().stream().noneMatch(UploadSession::isStagingCleanupPending));
+        // 3 productive rounds (50 + 50 + 20) + 1 empty round that stops the loop
+        verify(sessionRepository, times(4))
+                .findByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(
+                        eq(UploadSessionStatus.INITIATED), any(Instant.class), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("Test 11: Permanent failures stop immediately when zero progress occurs")
+    void permanentFailuresStopOnZeroProgress() {
+        UploadSession failing = newSession(UploadSessionStatus.REJECTED, Instant.now().plusSeconds(60), true);
+        sessions.put(failing.getUploadSessionId(), failing);
+        doThrow(new DocumentStorageException("Permanent S3 failure"))
+                .when(storagePort).deleteObject(failing.getStagingKey());
+
+        int resolved = cleanupJob.cleanupAbandonedStagingUploads();
+
+        assertEquals(0, resolved);
+        verify(sessionRepository, times(1))
+                .findByStagingCleanupPendingTrueOrderByUpdatedAtAsc(any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("Test 12: Round cap is honored when backlog exceeds maxRounds * batchSize")
+    void roundCapIsHonored() {
+        StagingUploadCleanupJob cappedJob = new StagingUploadCleanupJob(sessionRepository, storagePort, BATCH_SIZE, 2);
+        for (int i = 0; i < 120; i++) {
+            UploadSession s = newSession(
+                    UploadSessionStatus.INITIATED,
+                    Instant.now().minusSeconds(60 + i),
+                    false
+            );
+            sessions.put(s.getUploadSessionId(), s);
+        }
+
+        int resolved = cappedJob.cleanupAbandonedStagingUploads();
+
+        assertEquals(100, resolved);
+        verify(sessionRepository, times(2))
+                .findByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(
+                        eq(UploadSessionStatus.INITIATED), any(Instant.class), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("Test 13: Failed pending cleanup retry rotates updatedAt behind newer work")
+    void failedPendingRetryUpdatesUpdatedAt() {
+        Instant oldUpdatedAt = Instant.now().minusSeconds(3600);
+        UploadSession failing = newSession(UploadSessionStatus.REJECTED, Instant.now().plusSeconds(60), true);
+        failing.setUpdatedAt(oldUpdatedAt);
+        sessions.put(failing.getUploadSessionId(), failing);
+
+        doThrow(new DocumentStorageException("Transient S3 error"))
+                .when(storagePort).deleteObject(failing.getStagingKey());
+
+        int resolved = cleanupJob.cleanupAbandonedStagingUploads();
+
+        assertEquals(0, resolved);
+        assertTrue(failing.isStagingCleanupPending());
+        assertTrue(failing.getUpdatedAt().isAfter(oldUpdatedAt));
     }
 
     private static UploadSession newSession(UploadSessionStatus status, Instant expiresAt, boolean pendingCleanup) {

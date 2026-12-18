@@ -11,7 +11,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -36,23 +35,27 @@ public class StagingUploadCleanupJob {
     private static final Logger log = LoggerFactory.getLogger(StagingUploadCleanupJob.class);
     private static final int DEFAULT_BATCH_SIZE = 50;
     private static final int MAX_BATCH_SIZE = 100;
+    private static final int DEFAULT_MAX_ROUNDS = 20;
 
     private final UploadSessionRepository sessionRepository;
     private final WorkspaceStoragePort storagePort;
     private final TransactionOperations transactionOperations;
     private final int batchSize;
+    private final int maxRounds;
 
     @Autowired
     public StagingUploadCleanupJob(
             UploadSessionRepository sessionRepository,
             @Autowired(required = false) WorkspaceStoragePort storagePort,
             @Autowired(required = false) TransactionOperations transactionOperations,
-            @Value("${app.upload.cleanup-batch-size:50}") int batchSize
+            @Value("${app.upload.cleanup-batch-size:50}") int batchSize,
+            @Value("${refirm.maintenance.staging-cleanup-max-rounds:20}") int maxRounds
     ) {
         this.sessionRepository = sessionRepository;
         this.storagePort = storagePort;
         this.transactionOperations = transactionOperations;
         this.batchSize = normalizeBatchSize(batchSize);
+        this.maxRounds = normalizeMaxRounds(maxRounds);
     }
 
     public StagingUploadCleanupJob(
@@ -60,24 +63,22 @@ public class StagingUploadCleanupJob {
             WorkspaceStoragePort storagePort,
             int batchSize
     ) {
-        this(sessionRepository, storagePort, null, batchSize);
+        this(sessionRepository, storagePort, null, batchSize, DEFAULT_MAX_ROUNDS);
     }
 
-    @Scheduled(fixedDelayString = "${app.upload.cleanup-interval-ms:300000}")
-    public void scheduledCleanup() {
-        try {
-            int cleaned = cleanupAbandonedStagingUploads();
-            if (cleaned > 0) {
-                log.info("Scheduled staging upload cleanup resolved {} session(s).", cleaned);
-            }
-        } catch (Exception e) {
-            log.warn("Scheduled staging upload cleanup sweep failed: {}", e.getMessage());
-        }
+    public StagingUploadCleanupJob(
+            UploadSessionRepository sessionRepository,
+            WorkspaceStoragePort storagePort,
+            int batchSize,
+            int maxRounds
+    ) {
+        this(sessionRepository, storagePort, null, batchSize, maxRounds);
     }
 
     /**
-     * Executes a bounded sweep of expired {@code INITIATED} sessions and sessions with
-     * {@code stagingCleanupPending = true}.
+     * Executes a bounded multi-round sweep of expired {@code INITIATED} sessions and sessions with
+     * {@code stagingCleanupPending = true}, stopping when a round makes no progress or when
+     * {@code maxRounds} is reached.
      *
      * @return number of sessions whose staging cleanup was resolved in this sweep
      */
@@ -87,8 +88,32 @@ public class StagingUploadCleanupJob {
             return 0;
         }
 
+        int totalResolved = 0;
+        int rounds = 0;
+        boolean hitRoundCap = false;
+        while (rounds < maxRounds) {
+            rounds++;
+            int resolvedInRound = runCleanupBatch();
+            totalResolved += resolvedInRound;
+            if (resolvedInRound == 0) {
+                break;
+            }
+            if (rounds == maxRounds) {
+                hitRoundCap = true;
+            }
+        }
+        if (hitRoundCap) {
+            log.warn("Staging upload cleanup reached maxRounds={} (resolved={}); remaining work deferred to next sweep.",
+                    maxRounds, totalResolved);
+        } else {
+            log.debug("Staging upload cleanup completed in {} round(s): resolved={}", rounds, totalResolved);
+        }
+        return totalResolved;
+    }
+
+    private int runCleanupBatch() {
         Instant now = Instant.now();
-        log.debug("Starting staging upload cleanup: batchSize={}, cutoff={}", batchSize, now);
+        log.debug("Starting staging upload cleanup batch: batchSize={}, cutoff={}", batchSize, now);
 
         int resolved = 0;
         Set<UUID> processedInSweep = new HashSet<>();
@@ -182,6 +207,15 @@ public class StagingUploadCleanupJob {
         if (!deleted) {
             log.warn("Staging cleanup retry pending: uploadSessionId={}, userId={}, stagingKey={}, status={}",
                     fresh.getUploadSessionId(), fresh.getClerkUserId(), fresh.getStagingKey(), fresh.getStatus());
+            executeInTransaction(() -> {
+                sessionRepository.findById(sessionId).ifPresent(s -> {
+                    if (s.isStagingCleanupPending()) {
+                        s.setUpdatedAt(Instant.now());
+                        sessionRepository.save(s);
+                    }
+                });
+                return null;
+            });
             return false;
         }
 
@@ -228,6 +262,10 @@ public class StagingUploadCleanupJob {
             return DEFAULT_BATCH_SIZE;
         }
         return Math.min(batchSize, MAX_BATCH_SIZE);
+    }
+
+    private static int normalizeMaxRounds(int maxRounds) {
+        return maxRounds > 0 ? maxRounds : DEFAULT_MAX_ROUNDS;
     }
 
     private <T> T executeInTransaction(Supplier<T> action) {
