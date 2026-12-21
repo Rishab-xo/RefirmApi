@@ -2,6 +2,10 @@
 
 These rules apply **unconditionally on every task and across the entire repository** (`RefirmApi`), for all production code, configurations, and tests.
 
+## 0. Never Modify Backend Files Without Explicit Permission
+- **Ask before touching the backend:** Do **NOT** create, edit, delete, or otherwise modify any backend files — including Java sources/tests under `src/`, `pom.xml`, Maven wrapper files (`mvnw`, `mvnw.cmd`, `.mvn/`), Spring Boot properties/configs, database schemas/migrations, or server/API routes (such as `frontend/src/app/api/`) — without asking the user and receiving explicit permission first.
+- **If a task requires backend changes:** Explain what backend change is needed and ask for confirmation before making any edits (read-only inspection of backend files to verify API contracts is allowed).
+
 ## 1. Reuse Existing Design Patterns
 - **Match the repository's architecture and idioms:** Follow the established layered structure (`controller` + `dto` → `service` → `domain` / `entity` / `repository` / `ingestion`) and Spring Boot constructor-based dependency injection.
 - **Extend via existing abstractions:** Implement or compose the project's existing interfaces, provider/strategy beans, DTO/record mappers, and shared utilities (e.g., `DocumentPageExtractor`, `PageOcrProvider`, `DocumentOkfIndexer`, `PrecedentAuthorityProvider`, `JsonFenceSanitizer`, `GlobalExceptionHandler`) instead of duplicating logic or introducing parallel ad-hoc patterns.
